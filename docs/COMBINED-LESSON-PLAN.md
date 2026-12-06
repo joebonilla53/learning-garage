@@ -1,8 +1,8 @@
-# Combined 4-Week Lesson Plan — Lucito Learning
+# Combined 4-Week Lesson Plan — Learning Garage
 
 **Baseline:** Pre-reader, counts to ~20 (needs one-to-one and cardinality practice). Strong interest in cars/environmental print.
 
-**Daily structure (10–15 min):** 1 mode of the app + offline real-object activity. Parent co-play for first week.
+**Daily structure (10–15 min):** Today's Drive in the app (words, counting, letters) + offline real-object activity. Parent co-play for first week.
 
 ## Week 1: Numbers 1–5 + Letters A–E + Sight Words Week 1
 - App: Counting mode (tap each object, hear count, match number) + Letter sounds A–E + Sight words (a, and, away, big, blue...).

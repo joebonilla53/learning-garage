@@ -1,7 +1,9 @@
-# Requirements — Lucito Learning
+# Requirements — Learning Garage
+
+Requirement IDs, owners and tests: see [ACE-PLAN.md](ACE-PLAN.md).
 
 ## Problem
-Lucito is 5, a pre-reader, and counts to about 20 (one-to-one counting still needs practice). He recognizes environmental print (Texas on signs, Toyota on cars) and loves cars. He needs short, audio-first practice that feels like play, and his parent needs a quick way to see what he's learning.
+The first learner is a 5-year-old pre-reader who counts to about 20 (one-to-one counting still needs practice), recognizes environmental print on signs and cars, and loves cars. The child needs short, audio-first practice that feels like play, and the parent needs a quick way to see what's being learned.
 
 ## Goals
 1. **Sight words:** learn the 40 Dolch pre-primer words over 4 weeks (10 per week).
@@ -12,6 +14,8 @@ Lucito is 5, a pre-reader, and counts to about 20 (one-to-one counting still nee
 6. **Parent check-in:** one screen showing progress, accuracy, what needs practice, and recent play days.
 7. **Check on learning:** Friday Word Race (8 of 10 to unlock the next week); counting and letters level up at 80% of the last 10 answers.
 8. Zero cost, no accounts, works offline after first load.
+9. **Today's Drive:** one guided 10-minute session a day.
+10. **Privacy:** no child personal details in the repo; the child's name lives only on the device.
 
 ## Non-goals (for now)
 - No accounts, logins, or cloud sync (on-device storage only).
@@ -20,7 +24,7 @@ Lucito is 5, a pre-reader, and counts to about 20 (one-to-one counting still nee
 - Older age groups: planned, see ROADMAP.md.
 
 ## Success criteria
-- Lucito can open the app and finish a 5–10 minute session on his own.
-- After 4 weeks he passes the Word Race for all 4 weeks.
-- He reaches counting level 4 (to 20) and letters level 4 (U–Z).
-- His parent can answer "what is he working on and what does he need help with?" from the check-in screen in under a minute.
+- The child can open the app and finish Today's Drive alone.
+- After 4 weeks the child passes the Word Race for all 4 weeks.
+- The child reaches counting level 4 (to 20) and letters level 4 (U–Z).
+- A parent can answer "what is being practiced and what needs help?" from the check-in screen in under a minute.

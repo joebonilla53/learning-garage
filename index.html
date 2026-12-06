@@ -3,7 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Lucito Learning</title>
+<title>Learning Garage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1a2a4a">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(160deg, #1a2a4a 0%, #0d1b2a 100%); color:#fff; min-height:100vh; overflow-x:hidden; touch-action: manipulation; }
@@ -19,6 +22,13 @@
   .btn { display:flex; align-items:center; justify-content:center; gap: 14px; width:100%; min-height: 96px; padding: 18px; margin: 14px 0; border:none; border-radius: 24px; font-size: 1.5rem; font-weight:bold; cursor:pointer; color:#fff; background: linear-gradient(135deg, #4fc3f7, #0288d1); box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
   .btn .ico { font-size: 2.4rem; }
   .btn:active, .card:active, .opt:active { transform: scale(0.96); }
+  .btn.drive { min-height: 130px; font-size: 1.9rem; background: linear-gradient(135deg, #ef5350, #c62828); }
+  .road { flex:1; margin: 0 12px; height: 18px; background:#37474f; border-radius: 9px; position:relative; }
+  .road > div { height:100%; border-radius: 9px; background: linear-gradient(90deg, #ffd54f, #ff8f00); transition: width .4s; }
+  .road > span { position:absolute; top:-14px; font-size: 1.6rem; transition: left .4s; }
+  .field { display:flex; gap: 8px; margin-top: 8px; }
+  .field input { flex:1; font-size: 1.1rem; padding: 10px; border-radius: 10px; border: none; }
+  .field button { font-size: 1rem; padding: 10px 16px; border-radius: 10px; border:none; background:#4fc3f7; color:#0d1b2a; font-weight:bold; }
   .btn.green { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
   .btn.orange { background: linear-gradient(135deg, #ffb74d, #ef6c00); }
   .btn.purple { background: linear-gradient(135deg, #ba68c8, #7b1fa2); }
@@ -33,8 +43,8 @@
   .card.wrong, .opt.wrong { border-color: #ef5350; background: #ffebee; }
   .feedback { text-align:center; font-size: 1.5rem; font-weight: bold; min-height: 2rem; margin: 10px 0; }
   .objects { display:flex; flex-wrap:wrap; justify-content:center; gap: 10px; margin: 12px 0; min-height: 140px; }
-  .object { font-size: 3rem; cursor:pointer; user-select:none; transition: opacity .2s; position:relative; }
-  .object.many { font-size: 2.3rem; }
+  .object { font-size: 4rem; padding: 4px; cursor:pointer; user-select:none; transition: opacity .2s; position:relative; }
+  .object.many { font-size: 3rem; }
   .object.done { opacity: 0.45; }
   .opts { display:flex; flex-wrap:wrap; justify-content:center; gap: 14px; margin-top: 10px; }
   .opt { min-width: 120px; min-height: 120px; border-radius: 24px; border: 5px solid transparent; background:#ffd54f; color:#333; font-size: 3rem; font-weight: 900; cursor:pointer; }
@@ -54,6 +64,7 @@
   .legend { font-size: .85rem; opacity: .8; margin-top: 6px; }
   table.days { width:100%; border-collapse: collapse; font-size: .95rem; }
   table.days td, table.days th { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.1); text-align:left; }
+  .road.hidden-road { visibility: hidden; }
   .gate-q { font-size: 2rem; text-align:center; margin: 20px 0; }
   .btn.danger { background: #b71c1c; }
   @media (max-width: 400px) { .card { font-size: 2rem; min-height: 120px; } .opt { min-width: 100px; min-height: 100px; } }
@@ -65,7 +76,8 @@
 <div id="home" class="screen active">
   <div class="topbar"><span></span><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="mascot">🚙</div>
-  <h1>Lucito Learning</h1>
+  <h1 id="homeTitle">Learning Garage</h1>
+  <button class="btn drive" onclick="startDrive()"><span class="ico">🚦</span> Today's Drive</button>
   <button class="btn" onclick="startWords()"><span class="ico">📖</span> Words</button>
   <button class="btn green" onclick="startCount()"><span class="ico">🔢</span> Counting</button>
   <button class="btn purple" onclick="startLetters()"><span class="ico">🔤</span> Letters</button>
@@ -75,7 +87,7 @@
 
 <!-- SIGHT WORDS -->
 <div id="words" class="screen">
-  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="prompt">Listen, then find the word!</div>
   <button class="replay" id="wordsReplay">🔊 Hear it</button>
   <div class="cards" id="wordCards"></div>
@@ -85,7 +97,7 @@
 
 <!-- COUNTING -->
 <div id="count" class="screen">
-  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="prompt" id="countPrompt"></div>
   <div class="objects" id="objects"></div>
   <div class="feedback" id="countFeedback"></div>
@@ -95,7 +107,7 @@
 
 <!-- LETTERS -->
 <div id="letters" class="screen">
-  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="keyword" id="letterKeyword"></div>
   <div class="prompt" id="letterPrompt"></div>
   <button class="replay" id="lettersReplay">🔊 Hear it</button>
@@ -114,6 +126,15 @@
   <div class="score" id="testScore"></div>
 </div>
 
+<!-- FINISH LINE (end of Today's Drive) -->
+<div id="finish" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="mascot">🏁</div>
+  <h1>Finish line!</h1>
+  <div class="score" id="finishScore"></div>
+  <button class="btn green" onclick="goHome()"><span class="ico">🏠</span> Home</button>
+</div>
+
 <!-- GROWN-UP GATE -->
 <div id="gate" class="screen">
   <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span></span></div>
@@ -127,6 +148,8 @@
 <div id="parent" class="screen">
   <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <h1>Learning check-in</h1>
+  <div class="panel"><h2>Child's first name (stays on this device)</h2>
+    <div class="field"><input id="nameInput" maxlength="20" placeholder="first name"><button onclick="saveName()">Save</button></div></div>
   <div id="parentBody"></div>
   <button class="btn small danger" id="resetBtn" onclick="resetProgress()">Reset all progress</button>
 </div>
@@ -166,7 +189,8 @@ const SAME_SOUND = [['C','K','Q']]; // never show these together
 const ADVANCE_WINDOW = 10, ADVANCE_NEEDED = 8; // 80% of last 10 answers
 
 // ---------- State ----------
-const KEY = 'lucitoLearning';
+const KEY = 'learningGarage';
+const OLD_KEY = 'lucitoLearning'; // first consolidated version
 let state = loadState();
 
 function freshState() {
@@ -179,7 +203,8 @@ function freshState() {
     tests: [],
     count: { level: 1, attempts: 0, correct: 0, recent: [] },
     letters: { level: 1, attempts: 0, correct: 0, recent: [] },
-    days: {}
+    days: {},
+    name: ''
   };
 }
 
@@ -187,6 +212,8 @@ function loadState() {
   let s = null;
   try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
   if (s && s.version === 2) return s;
+  try { s = JSON.parse(localStorage.getItem(OLD_KEY)); } catch (e) { s = null; }
+  if (s && s.version === 2) { saveState(s); return s; }
   s = freshState();
   // Carry over progress from the two earlier apps.
   try {
@@ -242,7 +269,55 @@ function show(id) {
 }
 let timer = null;
 function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
-function goHome() { clearTimeout(timer); show('home'); refreshStars(); speak('Hi Lucito! What do you want to play?'); }
+function kid() { return state.name || 'friend'; }
+function refreshTitle() { document.getElementById('homeTitle').textContent = state.name ? state.name + "'s Garage" : 'Learning Garage'; }
+function goHome() { clearTimeout(timer); drive = null; setRoad(); show('home'); refreshStars(); refreshTitle(); speak('Hi ' + kid() + '! What do you want to play?'); }
+
+// ---------- Today's Drive: a guided 10-minute session ----------
+// Follows the lesson plan's daily structure: words, then counting, then letters.
+const DRIVE_PLAN = ['words','words','words','words','words','count','count','count','letters','letters','letters'];
+let drive = null;
+function startDrive() {
+  drive = { i: 0, stars: state.stars, mode: null };
+  speak("Let's drive, " + kid() + '!');
+  later(driveStep, 1200);
+}
+function driveStep() {
+  if (drive.i >= DRIVE_PLAN.length) return finishDrive();
+  const mode = DRIVE_PLAN[drive.i];
+  setRoad();
+  if (mode !== drive.mode) { drive.mode = mode; show(mode); }
+  ({ words: nextWord, count: nextCount, letters: nextLetter })[mode]();
+}
+// Called by each activity after a correct answer, instead of its own "next".
+function afterCorrect(nextFn, ms) {
+  if (drive) { drive.i++; setRoad(); later(driveStep, ms); }
+  else later(nextFn, ms);
+}
+function setRoad() {
+  document.querySelectorAll('.road').forEach(r => {
+    r.classList.toggle('hidden-road', !drive);
+    if (!drive) return;
+    const pctDone = Math.round(drive.i / DRIVE_PLAN.length * 100);
+    r.firstElementChild.style.width = pctDone + '%';
+    r.lastElementChild.style.left = 'calc(' + pctDone + '% - 16px)';
+  });
+}
+function finishDrive() {
+  const earned = state.stars - drive.stars + 3;
+  state.stars += 3;
+  const d = state.days[today()] || (state.days[today()] = {});
+  d.drives = (d.drives || 0) + 1;
+  saveState(); refreshStars();
+  drive = null; setRoad();
+  show('finish');
+  document.getElementById('finishScore').textContent = '+' + earned + ' ⭐';
+  speak('You made it to the finish line, ' + kid() + '! Great driving!');
+}
+function saveName() {
+  state.name = document.getElementById('nameInput').value.trim().slice(0, 20);
+  saveState(); refreshTitle();
+}
 
 // Level-up rule shared by counting and letters.
 function recordLeveled(track, ok, maxLevel) {
@@ -266,7 +341,9 @@ function nextWord() {
   wordLocked = false;
   const week = state.words.filter(w => w.week === state.wordWeek);
   const practicing = week.filter(w => !w.mastered);
-  const target = pick(practicing.length ? practicing : week);
+  // Spaced review: about 1 in 4 rounds brings back a mastered word from an earlier week.
+  const review = state.words.filter(w => w.week < state.wordWeek && w.mastered);
+  const target = (review.length && Math.random() < 0.25) ? pick(review) : pick(practicing.length ? practicing : week);
   wordTarget = target.word;
   const distractors = pickDistinct(wordPoolFor(Math.max(state.wordWeek, 2)), 3, [wordTarget]);
   const grid = document.getElementById('wordCards');
@@ -298,7 +375,7 @@ function tapWord(word, el) {
     el.classList.add('correct'); addStar();
     document.getElementById('wordsFeedback').textContent = 'Yes! ⭐';
     speak('Yes! ' + wordTarget + '! Great job!');
-    later(nextWord, 1500);
+    afterCorrect(nextWord, 1500);
   } else {
     w.streak = 0;
     el.classList.add('wrong');
@@ -429,7 +506,7 @@ function checkCount(n, btn) {
     btn.classList.add('correct'); addStar();
     fb.textContent = countTarget + '! ⭐';
     speak('Yes! ' + countTarget + ' ' + countName + '!');
-    later(nextCount, 1800);
+    afterCorrect(nextCount, 1800);
   } else {
     btn.classList.add('wrong');
     fb.textContent = 'Let\'s count again!';
@@ -494,7 +571,7 @@ function checkLetter(l, btn) {
     btn.classList.add('correct'); addStar();
     fb.textContent = letterTarget + ' is for ' + word + '! ⭐';
     speak('Yes! ' + letterTarget + '. ' + word + (letterTarget === 'X' ? ' ends with ' : ' starts with ') + letterTarget + '!');
-    later(nextLetter, 2000);
+    afterCorrect(nextLetter, 2000);
   } else {
     btn.classList.add('wrong');
     fb.textContent = 'That one is ' + l + '. Try again!';
@@ -560,12 +637,13 @@ function showParent() {
 
   h += '<div class="panel"><h2>📅 Last 7 play days</h2>';
   if (recentDays.length) {
-    h += '<table class="days"><tr><th>Day</th><th>Words</th><th>Count</th><th>Letters</th><th>Race</th></tr>';
-    recentDays.forEach(d => { h += '<tr><td>' + esc(d) + '</td><td>' + cell(d,'words') + '</td><td>' + cell(d,'count') + '</td><td>' + cell(d,'letters') + '</td><td>' + cell(d,'test') + '</td></tr>'; });
+    h += '<table class="days"><tr><th>Day</th><th>Words</th><th>Count</th><th>Letters</th><th>Race</th><th>Drives</th></tr>';
+    recentDays.forEach(d => { h += '<tr><td>' + esc(d) + '</td><td>' + cell(d,'words') + '</td><td>' + cell(d,'count') + '</td><td>' + cell(d,'letters') + '</td><td>' + cell(d,'test') + '</td><td>' + (state.days[d].drives || '—') + '</td></tr>'; });
     h += '</table><p class="legend">Right / tried. A daily 10–15 minutes is the goal.</p>';
   } else h += '<p>No play yet.</p>';
   h += '</div>';
   document.getElementById('parentBody').innerHTML = h;
+  document.getElementById('nameInput').value = state.name || '';
 }
 
 let resetArm = false;
@@ -577,7 +655,9 @@ function resetProgress() {
 
 // ---------- Start ----------
 refreshStars();
-const startAt = { '#words': startWords, '#count': startCount, '#letters': startLetters, '#test': startTest };
+refreshTitle();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+const startAt = { '#drive': startDrive, '#words': startWords, '#count': startCount, '#letters': startLetters, '#test': startTest };
 if (startAt[location.hash]) startAt[location.hash]();
 if ('speechSynthesis' in window) speechSynthesis.getVoices();
 </script>

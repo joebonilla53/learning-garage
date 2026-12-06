@@ -1,13 +1,12 @@
-# Roadmap — Lucito Learning
+# Roadmap — Learning Garage
 
 ## Now: early learning (ages 4–6), consolidated Dec 2026
-One app with sight words, counting, letters, Word Race, and a parent check-in.
+One app with Today's Drive, sight words, counting, letters, Word Race, a parent check-in, offline install and automatic checks.
 
 ## Next for early learning
-- Install as an app (web manifest + offline cache) so it opens full-screen on the tablet.
 - Recorded human audio for letter sounds and praise, instead of the device voice.
 - Counting extras from the lesson plan: more/less comparison (week 2) and adding two groups (week 3).
-- Spaced review: mix mastered words and earlier levels back in.
+- Spaced review for counting and letters (words already have it).
 - Parent check-in: weekly summary to share, and a "practice these today" button.
 
 ## Later: grow by age band
@@ -23,4 +22,4 @@ Each age band reuses the same shell (spoken prompts, stars, levels, check-in) wi
 ## Open decisions
 - Multiple children/profiles on one device (needed before adding a second learner).
 - Whether parent check-ins should sync across devices (would need accounts, currently a non-goal).
-- Repo name: still `sight-words-lucito`; renaming would change the GitHub Pages link.
+- Repo name and visibility: see J3 in ACE-PLAN.md.
