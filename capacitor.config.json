@@ -1,0 +1,12 @@
+{
+  "appId": "info.leadthewaylogistics.learninggarage",
+  "appName": "Learning Garage",
+  "webDir": "www",
+  "backgroundColor": "#1a2a4a",
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never"
+  }
+}

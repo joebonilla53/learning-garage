@@ -1,7 +1,8 @@
 // Offline cache so the app opens without internet after the first visit.
 // Bump VERSION whenever index.html changes so tablets pick up the new copy.
-const VERSION = 'garage-v1';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
+const VERSION = 'garage-v2';
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './tablet.css', './native-bridge.js',
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
 });

@@ -1,0 +1,66 @@
+name: android
+# Builds the Android tablet app (Fire, Galaxy Tab, any Android tablet).
+# Every run: an installable APK as a build artifact. Pushes to main: also published as a GitHub Release,
+# so the tablet can download it from .../releases/latest/download/learning-garage.apk
+# If the ANDROID_UPLOAD_* secrets are set, the AAB for Google Play is signed with that private upload key.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+      - run: npm install
+      - run: npm run build:web && npx cap sync android
+      - name: Upload key (optional, for Google Play)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+        if: env.KEYSTORE_B64 != ''
+        run: |
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+          echo "UPLOAD_KEYSTORE_PATH=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+      - name: Build APK and AAB
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+        run: |
+          # The tablet APK always uses the sideload key so it updates over the installed app.
+          (unset UPLOAD_KEYSTORE_PATH; ./gradlew --no-daemon assembleRelease)
+          ./gradlew --no-daemon bundleRelease
+          mkdir -p ../dist
+          cp app/build/outputs/apk/release/app-release.apk ../dist/learning-garage.apk
+          cp app/build/outputs/bundle/release/app-release.aab ../dist/learning-garage-play.aab
+          ls -la ../dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: learning-garage-android
+          path: dist/
+      - name: Publish APK as a release (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "android-1.0.${{ github.run_number }}" dist/learning-garage.apk \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
+            --title "Learning Garage for Android tablets 1.0.${{ github.run_number }}" \
+            --notes "Install on an Android or Fire tablet: open https://github.com/${{ github.repository }}/releases/latest/download/learning-garage.apk on the tablet, then allow installing from the browser when asked. Installing a newer one keeps progress. Built from ${{ github.sha }}."
