@@ -1,4 +1,5 @@
 /* Learning Garage. Kid screens: big, bright, one screen tall (UI gate). Grown-ups dashboard: calm, light, tabbed. */
+[hidden] { display: none !important; }
 :root { --bg1:#1a2a4a; --bg2:#0d1b2a; --accent:#4fc3f7; --accent2:#0288d1; --hot:#ef5350; --ink:#1a2233; }
 * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { background: var(--bg2); }
@@ -204,3 +205,26 @@ body[data-screen="parent"] .home-btn { background: #e3e8f0; color: #1a2233; }
 .kidrow { display:flex; align-items:center; justify-content:space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid #eef1f5; flex-wrap: wrap; }
 @media (max-width: 640px) { .tiles { grid-template-columns: 1fr 1fr; } .srow { grid-template-columns: 1fr 50px; } .srow .meter2 { grid-column: 1 / -1; } .srow .small { grid-column: 1 / -1; } .themes { grid-template-columns: 1fr 1fr; } }
 @media print { .tabs, .topbar, .pbtn { display:none !important; } body { background:#fff !important; } .card2 { box-shadow:none; border:1px solid #ddd; break-inside: avoid; } }
+details summary { cursor:pointer; color:#1a56c4; font-weight:700; font-size:.9rem; padding: 6px 0; min-height: 32px; }
+details .items { margin-top: 6px; }
+/* Tablet sizes: fill the Fire HD 10 screen */
+@media (min-width: 700px) and (min-height: 1000px) {
+  .visual { min-height: 330px; }
+  .bigq { font-size: 9rem; }
+  .group { font-size: 3.8rem; max-width: 340px; }
+  .group.cmp { font-size: 3.4rem; }
+  .opt { min-height: 170px; }
+  .opt.pic3 { min-height: 190px; }
+  .opt b { font-size: 4.4rem; }
+  .opt .pic { font-size: 5.6rem; }
+  .objects .object { font-size: 5.4rem; }
+  .objects.many .object { font-size: 3.6rem; }
+  .strand { min-height: 190px; font-size: 1.9rem; }
+  .strand .ico { font-size: 3.6rem; }
+  .tenframe { grid-template-columns: repeat(5, 90px); grid-template-rows: 90px 90px; }
+  .dice { grid-template-columns: repeat(3, 80px); grid-template-rows: repeat(3, 80px); }
+  .seq b { font-size: 4rem; min-width: 120px; }
+  .skill { min-height: 170px; }
+  .prompt { font-size: 1.9rem; }
+}
+@media (max-width: 640px) { .card2 { padding: 12px; margin: 10px 0; } .skillcard p.small { margin: 4px 0; } .sh { grid-template-columns: 34px 1fr 50px; margin-bottom: 4px; } .sh .ico { font-size: 1.4rem; } }

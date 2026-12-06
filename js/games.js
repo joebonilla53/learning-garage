@@ -116,8 +116,13 @@
         praise: 'Yes! Big ' + item + ' and little ' + item + '.', hint: 'Little ' + item + '.' };
     },
     'letters.sounds'(item, p, level) {
-      const pool = M.itemsUpTo(LG_SKILL['letters.sounds'], Math.max(level, 2)).filter(l => !(SAME_SOUND.includes(l) && SAME_SOUND.includes(item)));
-      const others = pickN(pool, 3, [item]);
+      // C, K and Q share a sound: never show two of them together.
+      const others = [];
+      shuffle(M.itemsUpTo(LG_SKILL['letters.sounds'], Math.max(level, 2))).forEach(l => {
+        if (others.length >= 3 || l === item) return;
+        if (SAME_SOUND.includes(l) && [item, ...others].some(x => SAME_SOUND.includes(x))) return;
+        others.push(l);
+      });
       const w = KEYWORD[item], end = item === 'X';
       const q = end ? w + '. Which letter does ' + w + ' end with?' : w + '. Which letter does ' + w + ' start with?';
       return { say: q, prompt: w + (end ? ' ends with…' : ' starts with…'), visual: '<div class="bigq">' + PIC[w] + '</div>',

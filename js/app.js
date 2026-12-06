@@ -522,7 +522,7 @@
       }
     } catch (e) { /* offline is fine */ }
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sync(true); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); });
 
   // ---------- Grown-up gate ----------
   function openGate() {

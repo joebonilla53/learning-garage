@@ -30,7 +30,7 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 // Fire HD 10 in portrait is about 800 x 1280 CSS pixels.
-const page = await browser.newPage({ viewport: { width: 800, height: 1280 } });
+const page = await browser.newPage({ viewport: { width: 800, height: 1280 }, reducedMotion: 'reduce' });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -129,7 +129,7 @@ const bad = await page.evaluate(() => {
 check('every item in every level makes a valid question (4 random draws each)', bad.length === 0, bad.slice(0, 4).join(' | '));
 const clash = await page.evaluate(() => {
   const p = LGModel.freshProfile(); let n = 0;
-  for (let i = 0; i < 300; i++) { const q = LGGames.make('letters.sounds', LGGames.pick(['C', 'K', 'Q']), p, 4); if (q.options.filter(o => ['C', 'K', 'Q'].includes(o.key)).length > 1) n++; }
+  for (let i = 0; i < 300; i++) { const q = LGGames.make('letters.sounds', LGGames.pick(LGModel.allItems(LG_SKILL['letters.sounds'])), p, 4); if (q.options.filter(o => ['C', 'K', 'Q'].includes(o.key)).length > 1) n++; }
   return n;
 });
 check('letter sounds never show C, K and Q together', clash === 0);
@@ -209,8 +209,9 @@ for (const t of tabs) {
   if (!txt || txt.length < 40 || /undefined|NaN/.test(txt)) tabErr.push(t);
   await shot('parent-' + t, true);
 }
-check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 8, tabErr.join(','));
+check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 9, tabErr.join(','));
 await page.click('#parentBody .tabs [data-tab="numbers"]');
+await page.$$eval('#parentBody details', ds => ds.forEach(d => { d.open = true; }));
 check('dashboard shows per-item mastery', (await page.$$('#parentBody .items .it')).length > 50);
 await page.click('#parentBody .tabs [data-tab="overview"]');
 await page.click('[data-act="checkup"]');
@@ -280,10 +281,10 @@ check('UI gate: answer buttons at least 100px', small === 0);
 await page.setViewportSize({ width: 390, height: 844 });
 const longTabs = [];
 await page.evaluate(() => LGApp.openParent('overview'));
-for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'trends', 'checklist', 'settings']) {
+for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 'trends', 'checklist', 'settings']) {
   await page.evaluate(t => LGApp.openParent(t), t);
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
-  if (h > 3600) longTabs.push(t + '=' + h);
+  if (h > 2600) longTabs.push(t + '=' + h);
 }
 check('UI gate: dashboard tabs stay short on a phone', longTabs.length === 0, longTabs.join(', '));
 await shot('parent-phone', true);

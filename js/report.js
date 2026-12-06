@@ -21,7 +21,8 @@
     letters: 'Letter hunts on signs, cereal boxes and license plates. Write letters in sand or shaving cream and say their sounds.',
     sounds: 'Rhyme in the car ("cat, hat, ...?"). Clap the parts of family names. "I spy something that starts with /m/."',
     words: 'Point to sight words in bedtime books. Read short words together by sounding them out, then blending them fast.',
-    numbers: 'Count toy cars, stairs and snacks, touching each one. Ask "How many now?" after adding or taking one away. Find shapes around the house.'
+    numbers: 'Count toy cars, stairs and snacks, touching each one. Ask "How many now?" after adding or taking one away.',
+    shapes: 'Go on a shape hunt: wheels are circles, windows are rectangles, a stop sign is an octagon. Make patterns with blocks or toy cars (red, blue, red, blue...).'
   };
   const CHECKLIST = [
     ['Names all capital letters', 'RF.K.1d', ['letters.names']],
@@ -67,14 +68,18 @@
     const y = v => h - pad - (h - pad * 2) * v;
     let s = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Mastery over time by area">';
     [0, 0.5, 1].forEach(f => { s += '<line x1="' + pad + '" x2="' + (w - right) + '" y1="' + y(f) + '" y2="' + y(f) + '" class="grid"/><text x="0" y="' + (y(f) + 4) + '" class="ax">' + Math.round(f * 100) + '%</text>'; });
+    const ends = [];
     series.forEach(se => {
       const pts = se.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
       if (!pts.length) return;
       s += '<polyline fill="none" stroke="' + se.color + '" stroke-width="2" points="' + pts.map(p => p.join(',')).join(' ') + '"/>';
       se.values.forEach((v, i) => { if (v != null) s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="' + se.color + '" stroke="#fff" stroke-width="2"><title>' + esc(se.label + ', ' + days[i] + ': ' + Math.round(v * 100) + '%') + '</title></circle>'; });
       const last = pts[pts.length - 1];
-      s += '<text x="' + (last[0] + 8) + '" y="' + (last[1] + 4) + '" class="lbl">' + esc(se.label) + '</text>';
+      ends.push({ x: last[0] + 8, y: last[1] + 4, label: se.label });
     });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    ends.forEach(e => { s += '<text x="' + e.x + '" y="' + e.y + '" class="lbl">' + esc(e.label) + '</text>'; });
     s += '<text x="' + pad + '" y="' + (h - 8) + '" class="ax">' + esc(days[0] || '') + '</text><text x="' + (w - right) + '" y="' + (h - 8) + '" class="ax end">' + esc(days[days.length - 1] || '') + '</text>';
     return s + '</svg>';
   }
@@ -112,7 +117,7 @@
   function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
 
   // ---------- Tabs ----------
-  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
+  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
 
   function overview(p, app) {
     const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
@@ -145,21 +150,23 @@
     return h;
   }
 
-  function strandTab(p, strandId) {
+  function strandTab(p, tabId) {
+    const strandId = tabId === 'shapes' ? 'numbers' : tabId;
     const strand = LG_STRANDS.find(s => s.id === strandId);
-    let h = '<p class="muted">' + esc(OFFLINE[strandId]) + '</p>';
-    LG_SKILLS.filter(s => s.strand === strandId).forEach(s => {
+    const inTab = s => s.strand === strandId && (strandId !== 'numbers' || (tabId === 'shapes') === s.id.startsWith('shapes.'));
+    let h = '<p class="muted">' + esc(tabId === 'shapes' ? OFFLINE.shapes : OFFLINE[strandId]) + '</p>';
+    LG_SKILLS.filter(inTab).forEach(s => {
       const st = p.skills[s.id], c = M.skillCounts(p, s.id), m = M.skillMastery(p, s.id), lvl = st ? st.level : 1;
-      h += '<div class="card2 skillcard"><div class="sh"><span class="ico">' + s.icon + '</span><div><h3>' + esc(s.label) + '</h3><div class="muted small">' + esc(s.std) + ' · ' + esc(s.desc) + '</div></div><span class="num">' + Math.round(m * 100) + '%</span></div>';
+      h += '<div class="card2 skillcard"><div class="sh"><span class="ico">' + s.icon + '</span><div><h3>' + esc(s.label) + '</h3><div class="muted small">' + esc(s.std) + '</div></div><span class="num">' + Math.round(m * 100) + '%</span></div>';
       h += meter(m, strand.color);
       h += '<p class="small">Level ' + lvl + ' of ' + s.levels.length + ': <b>' + esc(s.levels[lvl - 1].name) + '</b>' + (st && st.done ? ' · all passed' : '') + ' · first-try accuracy ' + pct(c.correct, c.attempts) + ' over ' + c.attempts + ' answers' +
         (st && st.recent.length ? ' · recent ' + st.recent.reduce((a, b) => a + b, 0) + ' of ' + st.recent.length : '') + '</p>';
-      h += '<div class="chips">' + ['mastered', 'remembering', 'learning', 'help', 'new'].map(k => '<span class="chip st-' + k + '">' + STATUS_ICON[k] + ' ' + STATUS[k] + ' ' + c[k] + '</span>').join('') + '</div>';
-      h += '<div class="items">' + M.allItems(s).map(k => {
+      h += '<div class="chips">' + ['mastered', 'remembering', 'learning', 'help', 'new'].filter(k => c[k] || k === 'mastered').map(k => '<span class="chip st-' + k + '">' + STATUS_ICON[k] + ' ' + STATUS[k] + ' ' + c[k] + '</span>').join('') + '</div>';
+      h += '<details><summary>What it teaches and each item</summary><p class="small muted">' + esc(s.desc) + '</p><div class="items">' + M.allItems(s).map(k => {
         const it = st && st.items[k], stt = M.itemStatus(it);
         const tip = itemLabel(s.id, k) + ': ' + STATUS[stt] + (it ? ', ' + it.c + ' of ' + it.s + ' right, last ' + it.d : '');
         return '<span class="it st-' + stt + '" title="' + esc(tip) + '">' + esc(itemLabel(s.id, k)) + '</span>';
-      }).join('') + '</div></div>';
+      }).join('') + '</div></details></div>';
     });
     return h;
   }
@@ -171,7 +178,8 @@
     const acc = days.map(d => { const t = dayTotals(p, d); return t[0] ? Math.round(t[1] / t[0] * 100) : 0; });
     h += '<div class="card2"><h3>First-try accuracy, last 14 days</h3>' + barChart(days, acc, v => v ? v + '%' : 'no play', 'Accuracy', '#00b894') + '<p class="muted small">Around 70 to 90% is the sweet spot: hard enough to learn, easy enough to stay fun.</p></div>';
     const snapDays = Object.keys(p.snaps || {}).sort().slice(-30);
-    if (snapDays.length >= 1) {
+    if (snapDays.length < 2) h += '<div class="card2"><h3>Mastery over time</h3><p class="muted">The mastery trend line appears after two days of play.</p></div>';
+    else {
       h += '<div class="card2"><h3>Mastery over time</h3>' + lineChart(snapDays, LG_STRANDS.map(s => ({ label: s.label.split(' ')[0], color: s.color, values: snapDays.map(d => p.snaps[d][s.id]) })));
       h += '<div class="legend3">' + LG_STRANDS.map(s => '<span><i style="background:' + s.color + '"></i>' + esc(s.label) + '</span>').join('') + '</div></div>';
     }
@@ -193,13 +201,13 @@
       h += '<table class="tbl"><tr><th>Date</th><th>Score</th>' + LG_STRANDS.map(s => '<th>' + s.icon + '</th>').join('') + '</tr>' +
         p.checkups.slice(-8).reverse().map(c => '<tr><td>' + esc(c.date) + '</td><td><b>' + pct(c.c, c.n) + '</b></td>' + LG_STRANDS.map(s => '<td>' + (c.strands[s.id] ? pct(c.strands[s.id][1], c.strands[s.id][0]) : '—') + '</td>').join('') + '</tr>').join('') + '</table>';
     } else h += '<p class="muted">No check-ups yet. Start one from Overview about once a week to see growth over time.</p>';
-    h += '</div><div class="card2"><h3>Word Races</h3>';
+    h += '</div><details class="card2"><summary><b>Word Races</b> (' + p.races.length + ')</summary>';
     h += p.races.length ? '<table class="tbl"><tr><th>Date</th><th>Week</th><th>Score</th><th></th></tr>' + p.races.slice(-8).reverse().map(r => '<tr><td>' + esc(r.date) + '</td><td>' + r.week + '</td><td>' + r.c + ' of ' + r.n + '</td><td>' + (r.pass ? '✓ passed' : 'not yet') + '</td></tr>').join('') + '</table>'
       : '<p class="muted">No Word Races yet. The race button lights up on the home screen when this week\'s words are ready.</p>';
-    h += '</div><div class="card2"><h3>Recent sessions</h3>';
+    h += '</details><details class="card2"><summary><b>Recent sessions</b> (' + p.drives.length + ')</summary>';
     h += p.drives.length ? '<table class="tbl"><tr><th>Date</th><th>Minutes</th><th>Answers</th><th>Accuracy</th></tr>' + p.drives.slice(-10).reverse().map(d => '<tr><td>' + esc(d.date) + '</td><td>' + Math.max(1, Math.round(d.secs / 60)) + '</td><td>' + d.n + '</td><td>' + pct(d.c, d.n) + '</td></tr>').join('') + '</table>'
       : '<p class="muted">No finished drives yet.</p>';
-    return h + '</div>';
+    return h + '</details>';
   }
 
   function checklist(p) {
