@@ -2,11 +2,18 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Learning Garage</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1a2a4a">
+<!-- Tablet apps (Android, iPad): home-screen icon, full screen, speech bridge. See docs/TABLET-APPS.md -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Learning Garage">
+<script src="native-bridge.js"></script>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(160deg, #1a2a4a 0%, #0d1b2a 100%); color:#fff; min-height:100vh; overflow-x:hidden; touch-action: manipulation; }
@@ -69,6 +76,7 @@
   .btn.danger { background: #b71c1c; }
   @media (max-width: 400px) { .card { font-size: 2rem; min-height: 120px; } .opt { min-width: 100px; min-height: 100px; } }
 </style>
+<link rel="stylesheet" href="tablet.css">
 </head>
 <body>
 
@@ -537,7 +545,10 @@ function nextLetter() {
   let t; do { t = pick(current); } while (t === letterTarget && current.length > 1);
   letterTarget = t;
   const pool = lettersUpTo(Math.max(state.letters.level, 2)).filter(l => !sameSound(l, letterTarget));
-  const opts = shuffle([letterTarget, ...pickDistinct(pool, 3, [letterTarget])]);
+  // Distractors must not clash with each other either (EDU-05: never C, K and Q together).
+  const distract = [];
+  for (const l of shuffle(pool)) { if (distract.length < 3 && l !== letterTarget && !distract.some(d => sameSound(d, l))) distract.push(l); }
+  const opts = shuffle([letterTarget, ...distract]);
   const [emoji, word] = KEYWORDS[letterTarget];
   document.getElementById('letterKeyword').textContent = emoji;
   document.getElementById('letterPrompt').textContent = letterTarget === 'X' ? word + ' ends with…' : word + ' starts with…';

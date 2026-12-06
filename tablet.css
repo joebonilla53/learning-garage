@@ -1,0 +1,25 @@
+/* Tablet + installed-app layout for Learning Garage (Android tablets, iPad, Fire).
+   Loaded after the app's own styles. Keep kid screens on one screen, keep clear of the iPad home bar. */
+html { -webkit-text-size-adjust: 100%; }
+body {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  overscroll-behavior: none;            /* no pull-to-refresh or rubber-band in the middle of a game */
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;          /* no iPad long-press callout on words and pictures */
+}
+input, textarea { -webkit-user-select: text; user-select: text; }
+
+/* Wide tablets in portrait (iPad Air/Pro, Galaxy Tab): use a little more of the screen. */
+@media (min-width: 760px) and (orientation: portrait) {
+  .screen { max-width: 720px; }
+}
+
+/* Landscape tablets (short and wide): tighten the home screen so it fits without scrolling. */
+@media (orientation: landscape) and (max-height: 900px) {
+  .screen { max-width: 900px; padding-top: 8px; padding-bottom: 8px; }
+  .mascot { font-size: 3rem; }
+  h1 { margin: 2px 0; }
+  .btn { min-height: 80px; margin: 10px 0; }
+  .btn.drive { min-height: 100px; }
+  .parent-link { margin-top: 14px; }
+}

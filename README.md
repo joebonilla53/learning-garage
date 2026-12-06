@@ -48,3 +48,9 @@ Started as two separate Grok-built pages (a sight-words app and a "Buddy" counti
 
 ## ACE tag
 Project: family-edtech. Lane: learning-garage (formerly sight-words-lucito). Owner: Joe. Status: live on GitHub Pages; tablet check pending (see docs/ACE-PLAN.md).
+
+## Tablet apps (Android, Fire, iPad)
+
+- Android/Fire app: download `learning-garage.apk` from the latest release on the tablet. CI builds it on every push to main.
+- iPad: Safari → Share → Add to Home Screen, or build the iPad app from `ios/` in Xcode.
+- Details, store steps and what needs a developer account: [docs/TABLET-APPS.md](docs/TABLET-APPS.md).

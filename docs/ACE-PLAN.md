@@ -66,3 +66,6 @@ Each lesson from this build is now an automatic check, not a note:
 | Word cards showed pictures that didn't match the word | `words: 4 different cards including the target` |
 | Word list was short (34 of 40) | Word Race test walks a full 10-word week |
 | Two pages kept separate progress | `old progress carried over`, `progress survives reload` |
+
+## 8. Tablet apps lane (Android, Fire, iPad)
+Plan, REQs TAB-01..08 and the Joe gate (J-T1..J-T5) live in `docs/TABLET-APPS.md`. Checks: `tests/tablet.mjs` (part of `npm test`), `.github/workflows/android.yml`, `.github/workflows/ios.yml`.

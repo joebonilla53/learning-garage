@@ -1,12 +1,23 @@
 {
   "name": "learning-garage",
   "private": true,
-  "description": "Audio-first early learning app (static HTML). Node is only used for the automated checks.",
+  "description": "Audio-first early learning app (static HTML). Node is used for the automated checks and the Android/iPad app builds.",
   "scripts": {
-    "test": "node tests/smoke.mjs && node tests/parents.mjs"
+    "test": "node tests/smoke.mjs && node tests/parents.mjs && node tests/tablet.mjs",
+    "build:web": "node scripts/build-web.mjs",
+    "cap:sync": "node scripts/build-web.mjs && npx cap sync",
+    "android:apk": "node scripts/build-web.mjs && npx cap sync android && cd android && ./gradlew assembleDebug"
   },
   "devDependencies": {
+    "@capacitor/cli": "^9.1.0",
     "axe-core": "^4.14.1",
     "playwright": "^1.48.0"
+  },
+  "dependencies": {
+    "@capacitor-community/text-to-speech": "^8.0.2",
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.0",
+    "@capacitor/ios": "^9.1.0"
   }
 }
