@@ -1,6 +1,6 @@
 // Automated checks for Learning Garage.
 // Run: npm install && npx playwright install chromium && npm test
-// Plays every activity the way a child would, then checks the UI gate rules. Exits non-zero on any failure.
+// Plays every game the way a child would, checks the mastery model, the dashboard and the UI gate. Exits non-zero on any failure.
 import { chromium } from 'playwright';
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
@@ -8,10 +8,10 @@ import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
 const server = http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
-  const file = join(root, path === '/' ? 'index.html' : path);
+  const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
   try {
     const body = await readFile(file);
@@ -24,7 +24,7 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 
 const results = [];
 const check = (name, ok, detail = '') => {
-  results.push({ name, ok });
+  results.push({ name, ok: !!ok });
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
 };
 
@@ -35,12 +35,38 @@ const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
 const wait = ms => page.waitForTimeout(ms);
-const home = () => page.click('.screen.active .home-btn');
 const activeScreen = () => page.$eval('.screen.active', e => e.id);
 await mkdir(join(root, 'test-results'), { recursive: true });
 const shot = (name, fullPage = false) => page.screenshot({ path: join(root, 'test-results', name + '.png'), fullPage });
+const home = () => page.click('.screen.active [data-go="home"]');
 
-// 1. Migration from the earlier apps
+// Answers the question on screen. right=false taps a wrong option.
+async function answer(right = true) {
+  await page.waitForFunction(() => window.Q && !window.Q.locked);
+  const q = await page.evaluate(() => ({ mode: Q.mode, flashMs: Q.flashMs, answer: Q.answer, keys: Q.options.map(o => o.key) }));
+  if (q.mode === 'count') {
+    for (const o of await page.$$('#visual .object')) await o.click();
+    await page.waitForSelector('#opts .opt');
+  }
+  if (q.mode === 'flash') await page.waitForSelector('#opts .opt', { timeout: 5000 });
+  const key = right ? q.answer : q.keys.find(k => k !== q.answer);
+  await page.click(`#opts .opt[data-key="${key}"]`);
+  return q;
+}
+async function nextReady(prevQ) {
+  await page.waitForFunction(p => window.Q !== p || !window.LGSession() , null, { timeout: 8000 }).catch(() => {});
+}
+async function playRight(n) {
+  for (let i = 0; i < n; i++) {
+    const before = await page.evaluate(() => { window.__q = window.Q; return true; });
+    await answer(true);
+    await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession() || !document.getElementById('celebrate').hidden, null, { timeout: 9000 });
+    if (await page.$eval('#celebrate', e => !e.hidden)) { await page.click('#celebrate'); }
+    if (!(await page.evaluate(() => !!window.LGSession()))) return;
+  }
+}
+
+// 1. Migration from the earlier apps (v1 keys)
 await page.goto(base + 'index.html');
 await page.evaluate(() => {
   localStorage.clear();
@@ -48,131 +74,223 @@ await page.evaluate(() => {
   localStorage.setItem('buddyStars', '7');
 });
 await page.reload();
-check('old progress carried over', await page.evaluate(() => state.stars === 7 && state.words[0].mastered));
+check('v1 progress carried over', await page.evaluate(() => state.stars === 7 && state.skills['words.sight'].items.a.b === 3));
 check('no child name in default title', (await page.textContent('#homeTitle')) === 'Learning Garage');
+
+// 1b. Migration from the December single-child app (v2)
+await page.evaluate(() => {
+  localStorage.clear();
+  localStorage.setItem('learningGarage', JSON.stringify({ version: 2, stars: 12, name: 'Sam', wordWeek: 2, words: [{ word: 'go', week: 2, attempts: 3, correct: 3, streak: 3, mastered: true }],
+    tests: [{ date: '2026-12-01', week: 1, correct: 9, total: 10, pass: true }], count: { level: 2 }, letters: { level: 3 }, days: { '2026-12-01': { words: { attempts: 5, correct: 4 } } } }));
+});
+await page.reload();
+check('v2 progress carried over', await page.evaluate(() => state.stars === 12 && state.name === 'Sam' && state.skills['words.sight'].level === 2 &&
+  state.skills['numbers.count'].level === 2 && state.skills['letters.sounds'].level === 3 && state.races.length === 1 && state.days['2026-12-01'].sk['words.sight'][0] === 5));
+await page.evaluate(() => { localStorage.clear(); });
+await page.reload();
 await shot('home');
 
-// 2. Words: a miss, then the right card
-await page.click('text=Words');
-let okWords = true;
-for (let i = 0; i < 4; i++) {
-  const t = await page.evaluate(() => wordTarget);
-  const cards = await page.$$('#wordCards .card');
-  const texts = await Promise.all(cards.map(c => c.$eval('span', e => e.textContent)));
-  if (new Set(texts).size !== 4 || !texts.includes(t)) okWords = false;
-  await cards[texts.findIndex(x => x !== t)].click();
-  await cards[texts.indexOf(t)].click();
-  await wait(1600);
+// 2. Every game: three questions right, no errors
+const skills = await page.evaluate(() => LG_SKILLS.map(s => s.id));
+const failed = [];
+for (const id of skills) {
+  try {
+    await page.evaluate(id => { LGApp.goHome(true); }, id);
+    await page.evaluate(id => document.querySelector('[data-go="strand:' + LG_SKILL[id].strand + '"]').click(), id);
+    await page.click(`#skillGrid [data-skill="${id}"]`);
+    const startN = await page.evaluate(id => (state.skills[id] ? Object.values(state.skills[id].items).reduce((a, i) => a + i.s, 0) : 0), id);
+    for (let i = 0; i < 3; i++) {
+      await page.evaluate(() => { window.__q = window.Q; });
+      const q = await answer(true);
+      await page.waitForFunction(() => window.Q !== window.__q, null, { timeout: 9000 });
+    }
+    const endN = await page.evaluate(id => Object.values(state.skills[id].items).reduce((a, i) => a + i.s, 0), id);
+    if (endN - startN !== 3) failed.push(id + ' recorded ' + (endN - startN));
+    if (['numbers.count', 'numbers.quick', 'sounds.rhyme', 'words.cvc', 'numbers.add', 'shapes.shapes'].includes(id)) await shot('game-' + id.replace('.', '-'));
+  } catch (e) { failed.push(id + ': ' + e.message.split('\n')[0]); }
 }
-check('words: 4 different cards including the target, retry after a miss', okWords && await page.evaluate(() => state.words.some(w => w.attempts >= 2)));
-await shot('words');
+check('all ' + skills.length + ' games play and record answers', failed.length === 0, failed.join(' | '));
 await home();
 
-// 3. Counting: 10 right on the first try levels up
-await page.click('text=Counting');
-for (let i = 0; i < 10; i++) {
-  for (const o of await page.$$('#objects .object')) await o.click();
-  await wait(800);
-  const t = await page.evaluate(() => countTarget);
-  await page.click(`#numButtons .opt:text-is("${t}")`);
-  await wait(1900);
-}
-check('counting: levels up after 8 of 10', await page.evaluate(() => state.count.level === 2));
-await shot('count');
+// 3. Questions are well formed: answer among the options, options distinct, at least 2
+const bad = await page.evaluate(() => {
+  const out = [];
+  const p = LGModel.freshProfile();
+  LG_SKILLS.forEach(s => s.levels.forEach((l, li) => LGModel.itemsUpTo(s, li + 1).forEach(item => {
+    for (let k = 0; k < 4; k++) {
+      const q = LGGames.make(s.id, item, p, li + 1);
+      const keys = q.options.map(o => o.key);
+      if (!keys.includes(q.answer) || new Set(keys).size !== keys.length || keys.length < 2) out.push(s.id + ':' + item + ' ' + keys.join(','));
+      if (/undefined/.test(JSON.stringify(q.options)) || /undefined/.test(q.visual || '')) out.push(s.id + ':' + item + ' has a missing picture');
+    }
+  })));
+  return out;
+});
+check('every item in every level makes a valid question (4 random draws each)', bad.length === 0, bad.slice(0, 4).join(' | '));
+const clash = await page.evaluate(() => {
+  const p = LGModel.freshProfile(); let n = 0;
+  for (let i = 0; i < 300; i++) { const q = LGGames.make('letters.sounds', LGGames.pick(['C', 'K', 'Q']), p, 4); if (q.options.filter(o => ['C', 'K', 'Q'].includes(o.key)).length > 1) n++; }
+  return n;
+});
+check('letter sounds never show C, K and Q together', clash === 0);
+
+// 4. Wrong answers: try again, then the answer is shown (errorless correction); only the first try counts
+await page.evaluate(() => { LGApp.goHome(true); document.querySelector('[data-go="strand:letters"]').click(); });
+await page.click('#skillGrid [data-skill="letters.names"]');
+await answer(false); await wait(1000); await answer(false); await wait(300);
+const shown = await page.$('#opts .opt.show');
+const firstTry = await page.evaluate(() => { const it = state.skills['letters.names'].items[Q.item]; return it.c === 0 || it.h.endsWith('0'); });
+check('two misses reveal the answer and count as a miss', !!shown && firstTry);
+await shot('wrong-help');
 await home();
 
-// 4. Letters: options are different, no C/K/Q clash, levels up
-await page.click('text=Letters');
-let okLetters = true;
-for (let i = 0; i < 10; i++) {
-  const t = await page.evaluate(() => letterTarget);
-  const o = await page.$$eval('#letterButtons .opt', a => a.map(x => x.textContent));
-  if (new Set(o).size !== 4 || ['C', 'K', 'Q'].filter(x => o.includes(x)).length > 1) okLetters = false;
-  await page.click(`#letterButtons .opt:text-is("${t}")`);
-  await wait(2100);
+// 5. Spaced retrieval: mastery needs correct answers on separate days
+const spaced = await page.evaluate(() => {
+  const M = LGModel, p = M.freshProfile();
+  M.record(p, 'letters.names', 'A', true); M.record(p, 'letters.names', 'A', true); M.record(p, 'letters.names', 'A', true);
+  const sameDay = p.skills['letters.names'].items.A.b;
+  const it = p.skills['letters.names'].items.A;
+  it.due = M.dayKey(); M.record(p, 'letters.names', 'A', true);
+  it.due = M.dayKey(); M.record(p, 'letters.names', 'A', true);
+  const later = it.b, status = M.itemStatus(it);
+  M.record(p, 'letters.names', 'A', false);
+  return { sameDay, later, status, after: it.b };
+});
+check('spaced mastery: same-day repeats stop at box 2, mastered only after due reviews, a miss resets', spaced.sameDay === 2 && spaced.later === 4 && spaced.status === 'mastered' && spaced.after === 1, JSON.stringify(spaced));
+
+// 6. Level up: Count It goes to level 2 after 8 of 10 with every level-1 item seen
+await page.evaluate(() => { LGApp.goHome(true); document.querySelector('[data-go="strand:numbers"]').click(); });
+await page.click('#skillGrid [data-skill="numbers.count"]');
+for (let i = 0; i < 25 && (await page.evaluate(() => state.skills['numbers.count'].level)) === 1; i++) {
+  await page.evaluate(() => { window.__q = window.Q; });
+  await answer(true);
+  await page.waitForFunction(() => window.Q !== window.__q || !document.getElementById('celebrate').hidden, null, { timeout: 9000 });
+  if (await page.$eval('#celebrate', e => !e.hidden)) { await shot('level-up'); await page.click('#celebrate'); }
 }
-check('letters: valid options and level up', okLetters && await page.evaluate(() => state.letters.level === 2));
-await shot('letters');
+check('counting levels up after 8 of the last 10', await page.evaluate(() => state.skills['numbers.count'].level === 2));
 await home();
 
-// 5. Word Race: 10 of 10 unlocks week 2
-await page.click('text=Word Race');
-for (let i = 0; i < 10; i++) {
-  const t = await page.evaluate(() => test.target);
-  await page.click(`#testCards .card:text-is("${t}")`);
-  await wait(1200);
-}
-check('word race: a pass unlocks the next week', await page.evaluate(() => state.wordWeek === 2));
-await home();
-
-// 6. Today's Drive: the guided session reaches the finish line
-await page.click("text=Today's Drive");
-await wait(1400);
-for (let i = 0; i < 11; i++) {
-  const mode = await page.evaluate(() => drive && DRIVE_PLAN[drive.i]);
-  if (mode === 'words') {
-    const t = await page.evaluate(() => wordTarget);
-    await page.click(`#wordCards .card:has(span:text-is("${t}"))`);
-    await wait(1700);
-  } else if (mode === 'count') {
-    for (const o of await page.$$('#objects .object')) await o.click();
-    await wait(800);
-    const t = await page.evaluate(() => countTarget);
-    await page.click(`#numButtons .opt:text-is("${t}")`);
-    await wait(2000);
-  } else if (mode === 'letters') {
-    const t = await page.evaluate(() => letterTarget);
-    await page.click(`#letterButtons .opt:text-is("${t}")`);
-    await wait(2200);
-  }
-}
-check("today's drive: reaches the finish line", (await activeScreen()) === 'finish');
+// 7. Today's Drive mixes all four areas and reaches the finish line
+const plan = await page.evaluate(() => { const before = Math.random; return null; });
+await page.click('[data-go="drive"]');
+await wait(1500);
+const strandsInDrive = await page.evaluate(() => new Set(LGSession().plan.map(p => LG_SKILL[p.skill].strand)).size);
+await shot('drive');
+await playRight(30);
+await wait(500);
+if (await page.$eval('#celebrate', e => !e.hidden)) await page.click('#celebrate');
+check("today's drive covers all 4 areas and reaches the finish", strandsInDrive === 4 && (await activeScreen()) === 'finish', 'areas=' + strandsInDrive);
 await shot('finish');
 await home();
 
-// 7. Grown-up gate and check-in; the name stays on the device
-await page.click('text=Grown-ups');
-const [a, , b] = (await page.textContent('#gateQ')).split(' ');
-await page.click(`#gateOpts .opt:text-is("${+a + +b}")`);
-check('check-in opens after the gate', (await activeScreen()) === 'parent');
-await page.fill('#nameInput', 'Sam');
-await page.click('#parent .field button');
-await shot('parent', true);
+// 8. Word Race: 10 of 10 unlocks week 2
+await page.click('#home [data-go="race"]');
+for (let i = 0; i < 10; i++) {
+  await page.waitForFunction(() => window.Q && !window.Q.locked && Q.skill === 'words.sight');
+  await page.evaluate(() => { window.__q = window.Q; });
+  await answer(true);
+  await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession(), null, { timeout: 9000 });
+}
+await wait(400);
+check('word race: a pass unlocks the next week', await page.evaluate(() => state.skills['words.sight'].level === 2 && state.races.slice(-1)[0].pass));
+await page.evaluate(() => { document.getElementById('celebrate').hidden = true; });
 await home();
-check('name shows on home', (await page.textContent('#homeTitle')) === "Sam's Garage");
 
-// 8. Old link, persistence, offline cache
+// 9. Grown-up gate, dashboard tabs, check-up
+await page.click('#home .parent-link');
+const [a, , b] = (await page.textContent('#gateQ')).split(' ');
+await page.click(`#gateOpts .opt:has(b:text-is("${+a + +b}"))`);
+check('dashboard opens after the gate', (await activeScreen()) === 'parent');
+const tabs = await page.$$eval('#parentBody .tabs button', bs => bs.map(b => b.dataset.tab));
+const tabErr = [];
+for (const t of tabs) {
+  await page.click(`#parentBody .tabs [data-tab="${t}"]`);
+  const txt = await page.textContent('#parentBody .tabbody');
+  if (!txt || txt.length < 40 || /undefined|NaN/.test(txt)) tabErr.push(t);
+  await shot('parent-' + t, true);
+}
+check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 8, tabErr.join(','));
+await page.click('#parentBody .tabs [data-tab="numbers"]');
+check('dashboard shows per-item mastery', (await page.$$('#parentBody .items .it')).length > 50);
+await page.click('#parentBody .tabs [data-tab="overview"]');
+await page.click('[data-act="checkup"]');
+for (let i = 0; i < 16; i++) {
+  await page.waitForFunction(() => window.Q && !window.Q.locked);
+  await page.evaluate(() => { window.__q = window.Q; });
+  await answer(i % 4 !== 0);
+  await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession(), null, { timeout: 9000 });
+}
+await wait(400);
+check('check-up: 16 questions, no hints, result saved by area', await page.evaluate(() => { const c = state.checkups.slice(-1)[0]; return c && c.n === 16 && c.c === 12 && Object.keys(c.strands).length === 4; }));
+await page.evaluate(() => { document.getElementById('celebrate').hidden = true; });
+
+// 10. Settings: name, theme, second child
+await page.evaluate(() => LGApp.openParent('settings'));
+await page.fill('#setName', 'Sam');
+await page.click('[data-act="name"]');
+await page.click('[data-theme="space"]');
+await page.fill('#newKid', 'Ava');
+await page.click('[data-act="add"]');
+await page.click('.kidrow [data-switch]');
+check('theme and name apply per child', await page.evaluate(() => state.name === 'Sam' && state.theme === 'space' && document.body.dataset.theme === 'space'));
+await home();
+check('name and theme show on home', (await page.textContent('#homeTitle')) === "Sam's Rocket Base");
+await shot('home-space');
+await page.click('#profileChip');
+check('two children to choose from', (await page.$$('#profileList .profile')).length === 2);
+await page.click('#profileList .profile:has-text("Ava")');
+check('switching child switches progress', await page.evaluate(() => state.name === 'Ava' && state.stars === 0));
+await page.click('#profileChip');
+await page.click('#profileList .profile:has-text("Sam")');
+
+// 11. Merge of two copies never loses work
+const merged = await page.evaluate(() => {
+  const M = LGModel, a = M.freshProfile('A'), b = JSON.parse(JSON.stringify(a));
+  M.record(a, 'letters.names', 'A', true); M.record(b, 'letters.names', 'B', true); M.record(b, 'letters.names', 'B', true);
+  b.name = 'B'; b.metaAt = a.metaAt + 10; b.stars = 5;
+  const m = M.merge(a, b);
+  return m.skills['letters.names'].items.A.s === 1 && m.skills['letters.names'].items.B.s === 2 && m.name === 'B' && m.stars === 5;
+});
+check('merging two copies keeps both children\'s work', merged);
+
+// 12. Old link, persistence, offline cache
 await page.goto(base + 'counting-letters.html');
-await wait(600);
-check('old counting link opens counting', (await activeScreen()) === 'count');
-await page.reload();
-check('progress survives reload', await page.evaluate(() => state.name === 'Sam' && state.wordWeek === 2));
+await wait(700);
+check('old counting link opens counting', (await activeScreen()) === 'play' && await page.evaluate(() => Q && Q.skill === 'numbers.count'));
+await page.goto(base + 'index.html');
+check('progress survives reload', await page.evaluate(() => state.name === 'Sam' && state.skills['words.sight'].level === 2 && Object.keys(LGApp.store.profiles).length === 2));
 check('offline cache registers', await page.evaluate(async () => {
   for (let i = 0; i < 20 && !(await navigator.serviceWorker.getRegistration()); i++) await new Promise(r => setTimeout(r, 100));
   return !!(await navigator.serviceWorker.getRegistration());
 }));
 
-// 9. UI gate: kid screens fit the tablet without long scrolling; answer targets are big
+// 13. UI gate: kid screens fit one tablet screen; answer targets big; dashboard tabs not a long scroll
 const tooTall = [];
-for (const id of ['home', 'words', 'count', 'letters', 'test', 'finish']) {
-  const h = await page.evaluate(id => {
-    document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id));
-    return document.documentElement.scrollHeight;
-  }, id);
+for (const id of ['home', 'strand', 'play', 'finish', 'garage', 'profiles', 'gate']) {
+  if (id === 'strand') await page.evaluate(() => document.querySelector('[data-go="strand:numbers"]').click());
+  const h = await page.evaluate(id => { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); return document.documentElement.scrollHeight; }, id);
   if (h > 1280 * 1.1) tooTall.push(`${id}=${h}px`);
 }
 check('UI gate: kid screens fit one tablet screen', tooTall.length === 0, tooTall.join(', '));
-await page.evaluate(() => { show('letters'); nextLetter(); });
-const small = await page.$$eval('#letterButtons .opt', a => a.filter(x => {
-  const r = x.getBoundingClientRect();
-  return r.width < 100 || r.height < 100;
-}).length);
+await page.evaluate(() => LGApp.goHome(true));
+await page.evaluate(() => document.querySelector('[data-go="strand:letters"]').click());
+await page.click('#skillGrid [data-skill="letters.sounds"]');
+const small = await page.$$eval('#opts .opt', a => a.filter(x => { const r = x.getBoundingClientRect(); return r.width < 100 || r.height < 100; }).length);
 check('UI gate: answer buttons at least 100px', small === 0);
-
+await page.setViewportSize({ width: 390, height: 844 });
+const longTabs = [];
+await page.evaluate(() => LGApp.openParent('overview'));
+for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'trends', 'checklist', 'settings']) {
+  await page.evaluate(t => LGApp.openParent(t), t);
+  const h = await page.evaluate(() => document.documentElement.scrollHeight);
+  if (h > 3600) longTabs.push(t + '=' + h);
+}
+check('UI gate: dashboard tabs stay short on a phone', longTabs.length === 0, longTabs.join(', '));
+await shot('parent-phone', true);
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 await browser.close();
 server.close();
-const failed = results.filter(r => !r.ok).length;
-console.log(`\n${results.length - failed} of ${results.length} checks passed`);
-process.exit(failed ? 1 : 0);
+const nFailed = results.filter(r => !r.ok).length;
+console.log(`\n${results.length - nFailed} of ${results.length} checks passed`);
+process.exit(nFailed ? 1 : 0);

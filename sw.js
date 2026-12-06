@@ -1,19 +1,21 @@
 // Offline cache so the app opens without internet after the first visit.
-// Bump VERSION whenever index.html changes so tablets pick up the new copy.
+// Bump VERSION whenever app files change so tablets pick up the new copy.
 const VERSION = 'garage-v2';
-const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './tablet.css', './native-bridge.js',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png'];
+const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './css/app.css',
+  './shared/config.js', './shared/cloud.js', './shared/skills.js',
+  './js/model.js', './js/audio.js', './js/games.js', './js/report.js', './js/app.js'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // Cache what we can; one missing file must not stop the app from installing.
+  e.waitUntil(caches.open(VERSION).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => null)))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))).then(() => self.clients.claim()));
 });
-// Network first, cache as fallback: online tablets get updates, offline ones still work.
+// Network first, cache as fallback: online tablets get updates, offline ones still work. Only same-origin GETs.
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(r => { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); return r; })
+    fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(VERSION).then(c => c.put(e.request, copy)); } return r; })
       .catch(() => caches.match(e.request, { ignoreSearch: true }))
   );
 });

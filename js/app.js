@@ -1,0 +1,579 @@
+// Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
+(function () {
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio;
+  const { shuffle, pick, esc } = G;
+  const $ = s => document.querySelector(s);
+  const $$ = s => Array.from(document.querySelectorAll(s));
+
+  let store = M.loadStore();
+  let state = store.profiles[store.active];
+  const theme = () => M.THEMES[state.theme] || M.THEMES.cars;
+  const kid = () => state.name || 'friend';
+  function save() { M.snapshot(state); M.saveStore(store); }
+
+  // ---------- Screens ----------
+  function show(id) {
+    $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
+    window.scrollTo(0, 0);
+    document.body.dataset.screen = id;
+  }
+  let timer = null;
+  const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
+
+  function applyTheme() {
+    const t = theme(), r = document.documentElement.style;
+    r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
+    r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2); r.setProperty('--hot', t.hot);
+    document.body.dataset.theme = state.theme;
+    $$('.mascot').forEach(e => { e.textContent = t.mascot; });
+    $$('.mover').forEach(e => { e.textContent = t.mover; });
+    $('#driveLabel').textContent = t.drive;
+    $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? 'Learning Garage' : t.place);
+    $('#profileChip').innerHTML = '<span>' + t.mascot + '</span>' + esc(state.name || 'Player');
+    A.setRate(state.settings.rate || 0.85);
+    A.setSound(state.settings.sound !== false);
+  }
+  function refreshStars() {
+    $$('.starCount').forEach(e => { e.textContent = state.stars; });
+    $$('.prizeCount').forEach(e => { e.textContent = state.garage.filter(g => g.startsWith(state.theme + ':')).length; });
+  }
+
+  // ---------- Home ----------
+  function goHome(silent) {
+    clearTimeout(timer); session = null; A.stop();
+    applyCloudChild(); applyTheme(); refreshStars();
+    LG_STRANDS.forEach(s => {
+      const el = $('#strand-' + s.id + ' .meter > div');
+      if (el) el.style.width = Math.round(M.strandMastery(state, s.id) * 100) + '%';
+    });
+    const sight = state.skills['words.sight'];
+    $('#raceBadge').hidden = !(sight && raceReady());
+    $('#rest').hidden = !quietNow();
+    show('home');
+    if (!silent) A.speak('Hi ' + kid() + '! What do you want to play?');
+    sync();
+  }
+  function raceReady() {
+    const st = M.skillState(state, 'words.sight');
+    if (st.done) return false;
+    const recent = st.recent.reduce((a, b) => a + b, 0);
+    return M.levelItems(LG_SKILL['words.sight'], st.level).every(w => st.items[w] && st.items[w].s > 0) && st.recent.length >= 5 && recent >= st.recent.length * 0.7;
+  }
+  function quietNow() {
+    const q = state.cloudSettings && state.cloudSettings.quiet_hours;
+    if (!q || !q.start || !q.end) return false;
+    const d = new Date(), now = d.getHours() * 60 + d.getMinutes();
+    const t = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
+    const a = t(q.start), b = t(q.end);
+    return a < b ? (now >= a && now < b) : (now >= a || now < b);
+  }
+
+  // ---------- Strand menu ----------
+  function openStrand(strandId) {
+    const strand = LG_STRANDS.find(s => s.id === strandId);
+    $('#strandTitle').textContent = strand.icon + ' ' + strand.label;
+    const list = LG_SKILLS.filter(s => s.strand === strandId);
+    $('#skillGrid').innerHTML = list.map(s => {
+      const st = state.skills[s.id], m = M.skillMastery(state, s.id), lvl = st ? st.level : 1;
+      const stars = '★'.repeat(lvl) + '☆'.repeat(Math.max(0, s.levels.length - lvl));
+      return '<button class="skill" data-skill="' + s.id + '"><span class="ico">' + s.icon + '</span><span class="nm">' + esc(kidLabel(s)) + '</span>' +
+        '<span class="lv">' + stars + '</span><span class="meter"><div style="width:' + Math.round(m * 100) + '%"></div></span>' +
+        (M.isReady(state, s.id) ? '' : '<span class="tag">later</span>') + '</button>';
+    }).join('');
+    $$('#skillGrid .skill').forEach(b => { b.onclick = () => startPractice(b.dataset.skill); });
+    show('strand');
+    A.speak(strand.label + '. Pick a game!');
+  }
+  const KID_LABEL = { 'letters.names': 'Letter names', 'letters.lowercase': 'Little letters', 'letters.sounds': 'Letter sounds', 'sounds.rhyme': 'Rhyme time',
+    'sounds.first': 'First sounds', 'sounds.syllables': 'Clap it', 'sounds.blend': 'Word mixer', 'words.sight': 'Sight words', 'words.cvc': 'Read it!',
+    'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
+    'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns' };
+  const kidLabel = s => KID_LABEL[s.id] || s.label;
+
+  // ---------- Sessions ----------
+  // kind: practice (one skill, endless), drive (guided mix), race (sight-word check), checkup (mixed check, no help)
+  let session = null, q = null;
+  const assessing = () => session && (session.kind === 'race' || session.kind === 'checkup');
+
+  function startPractice(skillId) {
+    session = { kind: 'practice', skill: skillId, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    show('play'); setRoad(); nextQuestion();
+  }
+  function driveLength() {
+    const mins = state.cloudSettings && +state.cloudSettings.session_minutes;
+    if (mins) return { 5: 8, 10: 14, 15: 20, 20: 26 }[mins] || 14;
+    return { short: 8, normal: 14, long: 20 }[state.settings.driveLen] || 14;
+  }
+  // Today's Drive: for each strand, one skill picked to keep work moving (in-progress skills first, rotated so each
+  // day differs, new skills added once ready), then a short spaced review of due items from any skill.
+  function buildDrive() {
+    const len = driveLength(), today = M.dayKey(), playedToday = (state.days[today] || { sk: {} }).sk;
+    const focus = (state.cloudSettings && state.cloudSettings.focus_areas) || [];
+    const strands = ['letters', 'sounds', 'words', 'numbers'];
+    const per = {}; strands.forEach(s => { per[s] = Math.floor((len - 2) / 4); });
+    focus.forEach(f => { const s = LG_SKILL[f] ? LG_SKILL[f].strand : f; if (per[s] !== undefined) per[s] += 2; });
+    const plan = [];
+    strands.forEach(sid => {
+      const cands = LG_SKILLS.filter(s => s.strand === sid && M.isReady(state, s.id) && M.skillMastery(state, s.id) < 0.95);
+      if (!cands.length) return;
+      const score = s => {
+        const st = state.skills[s.id], started = st && Object.keys(st.items).length;
+        let v = Math.random() * 2;
+        if (started) v += 3; else v += 1 - s.order / 100;
+        if (playedToday[s.id]) v -= 4;
+        if (focus.includes(s.id)) v += 5;
+        if (st && Object.values(st.items).some(it => M.isDue(it, today) && it.b >= 2)) v += 2;
+        return v;
+      };
+      const chosen = cands.slice().sort((a, b) => score(b) - score(a));
+      const n = per[sid];
+      // Long drives and focus areas split the strand across two skills.
+      const skills = n >= 5 && chosen[1] ? [chosen[0], chosen[1]] : [chosen[0]];
+      for (let k = 0; k < n; k++) plan.push({ skill: skills[k % skills.length].id });
+    });
+    // Order: letters, sounds, words, numbers; then reviews.
+    const due = [];
+    LG_SKILLS.forEach(s => { const st = state.skills[s.id]; if (!st) return; Object.entries(st.items).forEach(([k, it]) => { if (it.b >= 2 && M.isDue(it, today)) due.push({ skill: s.id, item: k, review: true }); }); });
+    shuffle(due).slice(0, len - plan.length).forEach(d => plan.push(d));
+    while (plan.length < len) plan.push({ skill: plan.length ? plan[plan.length % Math.max(1, plan.length)].skill : 'numbers.count' });
+    return plan.slice(0, len);
+  }
+  function startDrive() {
+    session = { kind: 'drive', plan: buildDrive(), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    window.DRIVE = session;
+    A.sfx.vroom();
+    A.speak("Let's go, " + kid() + '!');
+    show('play'); setRoad();
+    later(nextQuestion, 1200);
+  }
+  function startRace() {
+    const st = M.skillState(state, 'words.sight');
+    if (st.done) { celebrate('🏆', 'All the word races passed!', 'You know all ' + M.allItems(LG_SKILL['words.sight']).length + ' words!'); return; }
+    const words = M.levelItems(LG_SKILL['words.sight'], st.level);
+    session = { kind: 'race', plan: shuffle(words).map(w => ({ skill: 'words.sight', item: w })), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    A.speak('Word race! Find each word. Ready, set, go!');
+    show('play'); setRoad();
+    later(nextQuestion, 1500);
+  }
+  // Check-up: 4 questions per strand at the child's current levels, first try only, no hints.
+  function startCheckup() {
+    const plan = [];
+    LG_STRANDS.forEach(strand => {
+      let skills = LG_SKILLS.filter(s => s.strand === strand.id && state.skills[s.id] && Object.keys(state.skills[s.id].items).length);
+      if (!skills.length) skills = LG_SKILLS.filter(s => s.strand === strand.id && M.isReady(state, s.id)).slice(0, 1);
+      for (let k = 0; k < 4; k++) {
+        const s = skills[k % skills.length], st = M.skillState(state, s.id);
+        plan.push({ skill: s.id, item: pick(M.itemsUpTo(s, st.level)) });
+      }
+    });
+    session = { kind: 'checkup', plan: shuffle(plan), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    A.speak('Check-up time! Do your best. Ready?');
+    show('play'); setRoad();
+    later(nextQuestion, 1500);
+  }
+
+  function setRoad() {
+    const road = $('#road');
+    const planned = session && session.plan;
+    road.classList.toggle('hidden-road', !planned);
+    if (!planned) { $('#levelLabel').textContent = ''; return; }
+    const pct = Math.round(session.i / session.plan.length * 100);
+    road.firstElementChild.style.width = pct + '%';
+    road.querySelector('.mover').style.left = 'calc(' + pct + '% - 18px)';
+  }
+
+  function nextQuestion() {
+    if (!session) return;
+    if (session.plan && session.i >= session.plan.length) return finishSession();
+    const step = session.plan ? session.plan[session.i] : { skill: session.skill };
+    const skill = LG_SKILL[step.skill], st = M.skillState(state, step.skill);
+    const shown = session.shown[step.skill] || (session.shown[step.skill] = []);
+    const item = step.item || M.pickItem(state, step.skill, shown.slice(-2));
+    shown.push(item);
+    q = G.make(step.skill, item, state, st.level);
+    q.tries = 0; q.locked = false; q.review = !!step.review;
+    window.Q = q;
+    render();
+  }
+
+  function render() {
+    const skill = LG_SKILL[q.skill], st = M.skillState(state, q.skill);
+    $('#prompt').textContent = q.prompt;
+    const vis = $('#visual'), opts = $('#opts'), fb = $('#feedback');
+    fb.textContent = ''; fb.className = 'feedback';
+    opts.innerHTML = ''; opts.className = 'opts cols' + (q.cols || 2) + (q.wide ? ' wide' : '');
+    const label = assessing() ? (session.kind === 'race' ? 'Word race · ' + skill.levels[st.level - 1].name : 'Check-up') :
+      kidLabel(skill) + ' · level ' + st.level + ' of ' + skill.levels.length;
+    $('#levelLabel').textContent = label + (session.plan ? ' · ' + (session.i + 1) + ' of ' + session.plan.length : '');
+    $('#skillIcon').textContent = skill.icon;
+    if (q.mode === 'count') return renderCount();
+    vis.innerHTML = q.visual || '';
+    const showOpts = () => {
+      q.options.forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'opt ' + (o.cls || '');
+        b.dataset.key = o.key;
+        b.innerHTML = o.html;
+        b.onclick = () => answer(o.key, b);
+        opts.appendChild(b);
+      });
+    };
+    if (q.mode === 'flash') {
+      vis.classList.add('flash');
+      sayQ();
+      later(() => { vis.innerHTML = '<div class="bigq">❓</div>'; vis.classList.remove('flash'); showOpts(); A.speak('How many did you see?'); }, q.flashMs);
+      return;
+    }
+    showOpts();
+    sayQ();
+  }
+  function sayQ() {
+    if (q.sayParts) A.speakParts(q.sayParts); else A.speak(q.say);
+  }
+  function replay() {
+    if (!q) return;
+    if (q.mode === 'flash' && !q.locked) { $('#visual').innerHTML = q.visual; $('#opts').innerHTML = ''; render(); return; }
+    sayQ();
+  }
+
+  // Counting: tap each thing (one-to-one), then pick how many (cardinality).
+  function renderCount() {
+    const vis = $('#visual');
+    q.counted = 0;
+    let h = '<div class="objects' + (q.n > 10 ? ' many' : '') + '">';
+    for (let i = 0; i < q.n; i++) h += '<span class="object">' + q.emoji + '</span>';
+    vis.innerHTML = h + '</div>';
+    $$('#visual .object').forEach(o => { o.onclick = () => tapObject(o); });
+    A.speak(q.say);
+  }
+  function tapObject(el) {
+    if (el.classList.contains('done') || q.locked) return;
+    el.classList.add('done');
+    q.counted++;
+    el.dataset.n = q.counted;
+    A.speak(String(q.counted));
+    if (q.counted === q.n) later(() => {
+      $('#prompt').textContent = 'How many ' + q.name + '?';
+      A.speak('How many ' + q.name + '?');
+      const opts = $('#opts'); opts.innerHTML = '';
+      q.options.forEach(o => {
+        const b = document.createElement('button');
+        b.className = 'opt num'; b.dataset.key = o.key; b.innerHTML = o.html;
+        b.onclick = () => answer(o.key, b);
+        opts.appendChild(b);
+      });
+    }, 700);
+  }
+
+  function answer(key, btn) {
+    if (!q || q.locked) return;
+    const ok = key === q.answer;
+    const first = q.tries === 0;
+    q.tries++;
+    if (first) {
+      session.n++; if (ok) session.c++;
+      const r = M.record(state, q.skill, q.item, ok, { noLevel: assessing() });
+      const res = session.results[q.skill] || (session.results[q.skill] = [0, 0]);
+      res[0]++; if (ok) res[1]++;
+      if (r.levelUp) session.levelUp = q.skill;
+    }
+    const fb = $('#feedback');
+    if (assessing()) {
+      // Check on learning: no hints, no second tries, gentle neutral feedback.
+      q.locked = true;
+      btn.classList.add('picked');
+      A.sfx.tap();
+      if (session.kind === 'race' && ok) { btn.classList.add('correct'); A.speak('Yes!'); } else A.speak(pick(['Okay!', 'Got it.', 'Next one!']));
+      session.i++; setRoad(); save();
+      return later(nextQuestion, 1100);
+    }
+    if (ok) {
+      q.locked = true;
+      btn.classList.add('correct');
+      A.sfx.right();
+      confetti(btn);
+      const prizes = M.addStars(state, 1); refreshStars();
+      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : 'Yes!');
+      fb.className = 'feedback good';
+      A.speak((q.tries === 1 && Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
+      if (q.parts) clapParts();
+      if (session.plan) { session.i++; setRoad(); }
+      save();
+      const after = () => {
+        if (prizes.length) return prize(prizes[0], afterLevel);
+        afterLevel();
+      };
+      const afterLevel = () => {
+        if (session && session.levelUp) {
+          const sk = LG_SKILL[session.levelUp], lvl = state.skills[session.levelUp].level;
+          session.levelUp = null;
+          return celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[lvl - 1].name, nextQuestion);
+        }
+        nextQuestion();
+      };
+      later(after, q.parts ? 2600 : 1800);
+    } else {
+      btn.classList.add('wrong');
+      A.sfx.wrong();
+      setTimeout(() => btn.classList.remove('wrong'), 900);
+      if (q.mode === 'count') {
+        fb.textContent = "Let's count again!";
+        A.speak(q.hint);
+        setTimeout(() => { $('#opts').innerHTML = ''; $('#prompt').textContent = q.prompt; renderCount(); }, 1300);
+      } else if (q.tries >= 2) {
+        // Second miss: show the answer and let the child tap it (errorless correction).
+        const right = $('#opts [data-key="' + CSS.escape(q.answer) + '"]');
+        if (right) right.classList.add('show');
+        fb.textContent = 'Here it is! Tap it.';
+        A.speak(q.hint + ' ' + (q.noRepeatAnswer ? 'It says ' + q.answer + '.' : ''));
+      } else {
+        fb.textContent = 'Try again!';
+        A.speak(q.hint);
+      }
+      save();
+    }
+  }
+  function clapParts() {
+    const spans = $$('#visual .syl span');
+    spans.forEach((s, i) => setTimeout(() => { s.classList.add('lit'); A.sfx.clap(); }, 900 + i * 450));
+  }
+
+  function finishSession() {
+    const s = session, today = M.dayKey();
+    const day = state.days[today] || (state.days[today] = { secs: 0, drives: 0, stars: 0, sk: {} });
+    const secs = Math.round((Date.now() - s.t) / 1000);
+    let title = 'Finish line!', sub = '', icon = theme().finish, prizes = [];
+    if (s.kind === 'drive') {
+      day.drives++;
+      prizes = M.addStars(state, 3);
+      state.drives.push({ t: Date.now(), date: today, secs, n: s.n, c: s.c, skills: s.results });
+      sub = '+' + (state.stars - s.stars) + ' ⭐';
+      A.speak('You made it, ' + kid() + '! Great job!');
+    } else if (s.kind === 'race') {
+      const st = M.skillState(state, 'words.sight'), n = s.plan.length, pass = s.c >= Math.ceil(n * 0.8);
+      state.races.push({ t: Date.now(), date: today, week: st.level, c: s.c, n, pass });
+      if (pass) {
+        prizes = M.addStars(state, 5);
+        if (st.level < LG_SKILL['words.sight'].levels.length) { st.level++; st.recent = []; sub = s.c + ' of ' + n + '. New words unlocked! 🎉'; }
+        else { st.done = true; sub = s.c + ' of ' + n + '. You know all the words! 🏆'; }
+        title = 'You passed!'; icon = '🏆';
+        A.sfx.fanfare(); A.speak('You passed! ' + (st.done ? 'You know all the words!' : 'New words unlocked!'));
+      } else {
+        title = 'Good racing!'; icon = '🏁';
+        sub = s.c + ' of ' + n + '. Practice and race again tomorrow.';
+        A.speak('You got ' + s.c + '. Let\'s practice and race again tomorrow!');
+      }
+    } else if (s.kind === 'checkup') {
+      const strands = {};
+      s.plan.forEach((p, i) => { /* tallied below from results */ });
+      Object.entries(s.results).forEach(([id, v]) => { const sid = LG_SKILL[id].strand; const x = strands[sid] || (strands[sid] = [0, 0]); x[0] += v[0]; x[1] += v[1]; });
+      state.checkups.push({ t: Date.now(), date: today, n: s.n, c: s.c, strands, skills: s.results, secs });
+      prizes = M.addStars(state, 3);
+      title = 'Check-up done!'; icon = '🩺'; sub = 'Thank you! +3 ⭐';
+      A.speak('All done! Thank you for doing your check-up!');
+    }
+    session = null;
+    save(); refreshStars();
+    $('#finishTitle').textContent = title;
+    $('#finishIcon').textContent = icon;
+    $('#finishScore').textContent = sub;
+    $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
+    show('finish');
+    if (prizes.length) setTimeout(() => prize(prizes[0]), 1800);
+    sync(true);
+  }
+
+  // ---------- Celebrations ----------
+  function confetti(anchor) {
+    const r = anchor.getBoundingClientRect(), t = theme();
+    const bits = ['⭐', '✨', t.mover, '🎉'];
+    for (let i = 0; i < 10; i++) {
+      const s = document.createElement('span');
+      s.className = 'confetti'; s.textContent = pick(bits);
+      s.style.left = (r.left + r.width / 2) + 'px'; s.style.top = (r.top + r.height / 2) + 'px';
+      s.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
+      s.style.setProperty('--dy', (-Math.random() * 260 - 60) + 'px');
+      document.body.appendChild(s);
+      setTimeout(() => s.remove(), 1100);
+    }
+  }
+  function celebrate(icon, title, sub, then) {
+    const o = $('#celebrate');
+    o.querySelector('.big').textContent = icon;
+    o.querySelector('h2').textContent = title;
+    o.querySelector('p').textContent = sub || '';
+    o.hidden = false;
+    A.sfx.fanfare();
+    A.speak(title + ' ' + (sub || ''));
+    const close = () => { o.hidden = true; o.onclick = null; clearTimeout(t2); if (then) then(); };
+    o.onclick = close;
+    const t2 = setTimeout(close, 3500);
+  }
+  function prize(p, then) { celebrate(p[0], 'New prize!', 'You won a ' + p[1] + '!', then); }
+
+  // ---------- My collection ----------
+  function openGarage() {
+    const t = theme();
+    $('#garageTitle').textContent = 'My ' + t.place;
+    const have = state.garage;
+    const next = M.STARS_PER_PRIZE - (state.stars % M.STARS_PER_PRIZE);
+    $('#garageNext').textContent = next + ' more ⭐ for the next prize';
+    $('#garageGrid').innerHTML = t.collect.map(c => {
+      const got = have.includes(state.theme + ':' + c[0]);
+      return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? c[0] : '❔') + '</button>';
+    }).join('');
+    $$('#garageGrid .prize').forEach(b => {
+      b.onclick = () => {
+        if (b.classList.contains('locked')) { A.speak('Keep playing to win this one!'); return; }
+        b.classList.remove('zoom'); void b.offsetWidth; b.classList.add('zoom');
+        A.sfx.vroom(); A.speak(b.dataset.name);
+      };
+    });
+    show('garage');
+    A.speak('Your ' + t.place + '!');
+  }
+
+  // ---------- Profiles ----------
+  function openProfiles() {
+    const list = Object.values(store.profiles);
+    $('#profileList').innerHTML = list.map(p => {
+      const t = M.THEMES[p.theme] || M.THEMES.cars;
+      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + t.mascot + '</span>' + esc(p.name || 'Player') + '</button>';
+    }).join('');
+    $$('#profileList .profile').forEach(b => { b.onclick = () => { switchProfile(b.dataset.id); goHome(); }; });
+    show('profiles');
+    A.speak('Who is playing?');
+  }
+  function switchProfile(id) {
+    store.active = id; state = store.profiles[id]; M.saveStore(store);
+    publishActiveChild();
+  }
+  function addProfile(name, themeId) {
+    const p = M.freshProfile(name, themeId);
+    store.profiles[p.id] = p; store.active = p.id; state = p; save();
+    publishActiveChild();
+    return p;
+  }
+  function removeProfile(id) {
+    if (Object.keys(store.profiles).length < 2) return false;
+    delete store.profiles[id];
+    if (store.active === id) { store.active = Object.keys(store.profiles)[0]; state = store.profiles[store.active]; }
+    save();
+    return true;
+  }
+  function updateProfile(changes) {
+    Object.assign(state, changes); state.metaAt = Date.now(); M.touch(state); save();
+    applyTheme(); publishActiveChild(); sync(true);
+  }
+
+  // ---------- Parent account glue (shared/cloud.js from the parent site) ----------
+  const cloud = () => window.LGCloud;
+  const childId = () => state.cloudId || 'device';
+  // Theme, name and settings a grown-up chose on the parent site for the child on this device.
+  function applyCloudChild() {
+    const C = cloud(); if (!C || !C.activeChild) return;
+    const c = C.activeChild();
+    if (!c || (c.id !== childId())) return;
+    let changed = false;
+    if (c.theme && M.THEMES[c.theme] && c.theme !== state.theme) { state.theme = c.theme; changed = true; }
+    if (c.display_name && c.display_name !== state.name) { state.name = String(c.display_name).slice(0, 20); changed = true; }
+    const s = c.settings || {};
+    if (JSON.stringify(s) !== JSON.stringify(state.cloudSettings || {})) { state.cloudSettings = s; changed = true; }
+    if (changed) { state.metaAt = Date.now(); save(); }
+  }
+  function publishActiveChild() {
+    const C = cloud(); if (!C || !C.setActiveChild) return;
+    C.setActiveChild({ id: childId(), display_name: state.name, avatar: theme().mascot, theme: state.theme, age_band: 'k', settings: state.cloudSettings || {} });
+  }
+  let syncTimer = null;
+  function sync(now) {
+    const C = cloud(); if (!C || !C.pushProgress) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => {
+      try {
+        const payload = M.summary(state);
+        if (state.cloudId) payload.progress = state;
+        const r = C.pushProgress(childId(), payload);
+        if (r && r.catch) r.catch(() => {});
+      } catch (e) { /* sync never blocks play */ }
+    }, now ? 50 : 3000);
+  }
+  // Links this child to a child on the parent account and merges both copies of progress.
+  async function linkCloudChild(child) {
+    const C = cloud();
+    const remote = child.progress && child.progress.id ? child.progress : null;
+    const merged = remote ? M.merge(state, Object.assign({}, remote, { id: state.id })) : state;
+    merged.cloudId = child.id;
+    if (child.theme && M.THEMES[child.theme]) merged.theme = child.theme;
+    if (child.display_name) merged.name = child.display_name;
+    merged.cloudSettings = child.settings || {};
+    store.profiles[state.id] = merged; state = merged; save();
+    await C.saveChild({ id: child.id, progress: state });
+    publishActiveChild(); sync(true);
+  }
+  async function pullCloud() {
+    const C = cloud(); if (!C || !C.enabled() || !C.session() || !state.cloudId) return;
+    try {
+      const c = await C.getChild(state.cloudId);
+      if (c && c.progress && c.progress.id) {
+        const merged = M.merge(state, Object.assign({}, c.progress, { id: state.id, cloudId: state.cloudId }));
+        merged.cloudId = state.cloudId; merged.cloudSettings = c.settings || merged.cloudSettings;
+        store.profiles[state.id] = merged; state = merged; save();
+      }
+    } catch (e) { /* offline is fine */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); sync(true); } });
+
+  // ---------- Grown-up gate ----------
+  function openGate() {
+    const a = 4 + G.rand(5), b = 5 + G.rand(5), ans = a + b;
+    $('#gateQ').textContent = a + ' + ' + b + ' = ?';
+    const opts = shuffle([ans, ans + 1 + G.rand(3), ans - 1 - G.rand(3), ans + 5]);
+    $('#gateOpts').innerHTML = '';
+    opts.forEach(n => {
+      const btn = document.createElement('button');
+      btn.className = 'opt num'; btn.innerHTML = '<b>' + n + '</b>';
+      btn.onclick = () => n === ans ? openParent() : goHome(true);
+      $('#gateOpts').appendChild(btn);
+    });
+    A.stop();
+    show('gate');
+  }
+  function openParent(tab) {
+    show('parent');
+    LGReport.render($('#parentBody'), state, { tab: tab || 'overview', app: API });
+  }
+
+  // ---------- Wire up ----------
+  const API = {
+    get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
+    addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
+    resetProfile() { const fresh = M.freshProfile(state.name, state.theme); fresh.id = state.id; fresh.cloudId = state.cloudId; fresh.cloudSettings = state.cloudSettings; store.profiles[state.id] = fresh; state = fresh; save(); }
+  };
+  window.LGApp = API;
+  // Test and debug hooks.
+  Object.defineProperty(window, 'state', { get: () => state });
+  window.LGSession = () => session;
+
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-go]');
+    if (!t) return;
+    const go = t.dataset.go;
+    if (go === 'home') goHome(true);
+    else if (go === 'drive') startDrive();
+    else if (go === 'race') startRace();
+    else if (go === 'garage') openGarage();
+    else if (go === 'gate') openGate();
+    else if (go === 'profiles') openProfiles();
+    else if (go.startsWith('strand:')) openStrand(go.slice(7));
+    else if (go === 'replay') replay();
+  });
+
+  applyCloudChild(); applyTheme(); refreshStars();
+  goHome(true);
+  pullCloud();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+  const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
+    '#letters': () => startPractice('letters.sounds'), '#test': startRace, '#race': startRace };
+  if (startAt[location.hash]) startAt[location.hash]();
+})();
