@@ -3,7 +3,7 @@
   "private": true,
   "description": "Audio-first early learning app (static HTML). Node is only used for the automated checks.",
   "scripts": {
-    "test": "node tests/smoke.mjs"
+    "test": "node tests/smoke.mjs && node tests/parents.mjs"
   },
   "devDependencies": {
     "playwright": "^1.48.0"
