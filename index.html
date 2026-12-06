@@ -3,242 +3,663 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>Lucito Words</title>
+<title>Learning Garage</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#1a2a4a">
 <style>
   * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(160deg, #1a2a4a 0%, #0d1b2a 100%); color:#fff; min-height:100vh; overflow-x:hidden; }
-  .screen { display:none; padding: 24px 16px; max-width: 600px; margin: 0 auto; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: linear-gradient(160deg, #1a2a4a 0%, #0d1b2a 100%); color:#fff; min-height:100vh; overflow-x:hidden; touch-action: manipulation; }
+  .screen { display:none; padding: 16px; max-width: 640px; margin: 0 auto; }
   .screen.active { display:block; }
-  h1 { font-size: 2rem; text-align:center; margin-bottom: 8px; }
-  .sub { text-align:center; font-size: 1.1rem; opacity:0.8; margin-bottom: 28px; }
-  .btn { display:block; width:100%; padding: 22px; margin: 14px 0; border:none; border-radius: 20px; font-size: 1.4rem; font-weight:bold; cursor:pointer; background: linear-gradient(135deg, #4fc3f7, #0288d1); color:#fff; box-shadow: 0 6px 20px rgba(2,136,209,0.4); }
-  .btn:active { transform: scale(0.97); }
-  .btn.green { background: linear-gradient(135deg, #66bb6a, #2e7d32); box-shadow: 0 6px 20px rgba(46,125,50,0.4); }
-  .btn.orange { background: linear-gradient(135deg, #ffb74d, #ef6c00); box-shadow: 0 6px 20px rgba(239,108,0,0.4); }
-  .cards { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 20px; }
-  .card { aspect-ratio: 1; border-radius: 24px; border: 4px solid transparent; background: #fff; display:flex; align-items:center; justify-content:center; font-size: 2.2rem; cursor:pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3); transition: transform 0.15s; }
-  .card:active { transform: scale(0.94); }
-  .card.correct { border-color: #66bb6a; background: #e8f5e9; }
-  .card.wrong { border-color: #ef5350; background: #ffebee; }
-  .star-row { text-align:center; font-size: 1.6rem; margin: 16px 0; min-height: 2rem; }
-  .word-display { text-align:center; font-size: 3.5rem; font-weight: 900; letter-spacing: 2px; margin: 20px 0; text-transform: uppercase; }
-  .dash-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 16px; }
-  .dash-item { aspect-ratio: 1; border-radius: 12px; display:flex; align-items:center; justify-content:center; font-size: 0.85rem; font-weight:bold; text-transform: uppercase; }
+  .topbar { display:flex; justify-content:space-between; align-items:center; margin-bottom: 8px; min-height: 56px; }
+  .home-btn { background:#263f66; border:none; border-radius: 16px; color:#fff; font-size: 1.8rem; width: 64px; height: 56px; cursor:pointer; }
+  .starbox { font-size: 1.3rem; font-weight: bold; }
+  h1 { font-size: 2rem; text-align:center; margin: 8px 0; }
+  h2 { font-size: 1.3rem; margin: 18px 0 8px; }
+  .mascot { font-size: 4rem; text-align:center; animation: drive 3s ease-in-out infinite; }
+  @keyframes drive { 0%,100% { transform: translateX(-12px); } 50% { transform: translateX(12px); } }
+  .btn { display:flex; align-items:center; justify-content:center; gap: 14px; width:100%; min-height: 96px; padding: 18px; margin: 14px 0; border:none; border-radius: 24px; font-size: 1.5rem; font-weight:bold; cursor:pointer; color:#fff; background: linear-gradient(135deg, #4fc3f7, #0288d1); box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+  .btn .ico { font-size: 2.4rem; }
+  .btn:active, .card:active, .opt:active { transform: scale(0.96); }
+  .btn.drive { min-height: 130px; font-size: 1.9rem; background: linear-gradient(135deg, #ef5350, #c62828); }
+  .road { flex:1; margin: 0 12px; height: 18px; background:#37474f; border-radius: 9px; position:relative; }
+  .road > div { height:100%; border-radius: 9px; background: linear-gradient(90deg, #ffd54f, #ff8f00); transition: width .4s; }
+  .road > span { position:absolute; top:-14px; font-size: 1.6rem; transition: left .4s; }
+  .field { display:flex; gap: 8px; margin-top: 8px; }
+  .field input { flex:1; font-size: 1.1rem; padding: 10px; border-radius: 10px; border: none; }
+  .field button { font-size: 1rem; padding: 10px 16px; border-radius: 10px; border:none; background:#4fc3f7; color:#0d1b2a; font-weight:bold; }
+  .btn.green { background: linear-gradient(135deg, #66bb6a, #2e7d32); }
+  .btn.orange { background: linear-gradient(135deg, #ffb74d, #ef6c00); }
+  .btn.purple { background: linear-gradient(135deg, #ba68c8, #7b1fa2); }
+  .btn.small { min-height: 56px; font-size: 1.1rem; background: #37474f; }
+  .parent-link { display:block; margin: 28px auto 8px; background:none; border: 1px solid #546e7a; color:#b0bec5; border-radius: 12px; padding: 10px 18px; font-size: 1rem; cursor:pointer; }
+  .prompt { text-align:center; font-size: 1.3rem; margin: 8px 0 4px; min-height: 1.6em; }
+  .replay { display:block; margin: 6px auto 10px; background:#ffd54f; color:#333; border:none; border-radius: 20px; font-size: 1.4rem; font-weight:bold; padding: 14px 28px; cursor:pointer; }
+  .cards { display:grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 12px; }
+  .card { min-height: 130px; border-radius: 24px; border: 5px solid transparent; background: #fff; color:#1a2a4a; display:flex; flex-direction:column; align-items:center; justify-content:center; font-size: 2.6rem; font-weight: 800; cursor:pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3); user-select:none; }
+  .card small { font-size: 1.3rem; opacity: 0.8; }
+  .card.correct, .opt.correct { border-color: #66bb6a; background: #e8f5e9; }
+  .card.wrong, .opt.wrong { border-color: #ef5350; background: #ffebee; }
+  .feedback { text-align:center; font-size: 1.5rem; font-weight: bold; min-height: 2rem; margin: 10px 0; }
+  .objects { display:flex; flex-wrap:wrap; justify-content:center; gap: 10px; margin: 12px 0; min-height: 140px; }
+  .object { font-size: 4rem; padding: 4px; cursor:pointer; user-select:none; transition: opacity .2s; position:relative; }
+  .object.many { font-size: 3rem; }
+  .object.done { opacity: 0.45; }
+  .opts { display:flex; flex-wrap:wrap; justify-content:center; gap: 14px; margin-top: 10px; }
+  .opt { min-width: 120px; min-height: 120px; border-radius: 24px; border: 5px solid transparent; background:#ffd54f; color:#333; font-size: 3rem; font-weight: 900; cursor:pointer; }
+  .keyword { text-align:center; font-size: 5rem; margin: 6px 0; }
+  .progress { text-align:center; font-size: 1rem; opacity: .8; margin-top: 10px; }
+  .score { text-align:center; font-size: 2.2rem; font-weight:bold; margin: 24px 0; }
+  /* Parent check-in */
+  .panel { background: rgba(255,255,255,0.07); border-radius: 16px; padding: 14px 16px; margin: 12px 0; }
+  .panel p { margin: 4px 0; line-height: 1.4; }
+  .bar { height: 14px; background:#37474f; border-radius: 7px; overflow:hidden; margin: 6px 0; }
+  .bar > div { height:100%; background: linear-gradient(90deg, #66bb6a, #2e7d32); }
+  .dash-grid { display:grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px; }
+  .dash-item { padding: 10px 2px; border-radius: 10px; text-align:center; font-size: 0.9rem; font-weight:bold; }
   .dash-item.gray { background:#37474f; color:#90a4ae; }
   .dash-item.yellow { background:#f9a825; color:#fff; }
   .dash-item.green { background:#43a047; color:#fff; }
-  .stats { text-align:center; margin: 16px 0; font-size: 1.1rem; }
-  .score { text-align:center; font-size: 2.5rem; font-weight:bold; margin: 24px 0; }
-  .back { background:none; border:none; color:#90caf9; font-size: 1rem; padding: 8px 0; cursor:pointer; }
-  @media (max-width: 400px) { .word-display { font-size: 2.6rem; } .card { font-size: 1.8rem; } }
+  .legend { font-size: .85rem; opacity: .8; margin-top: 6px; }
+  table.days { width:100%; border-collapse: collapse; font-size: .95rem; }
+  table.days td, table.days th { padding: 6px 4px; border-bottom: 1px solid rgba(255,255,255,.1); text-align:left; }
+  .road.hidden-road { visibility: hidden; }
+  .gate-q { font-size: 2rem; text-align:center; margin: 20px 0; }
+  .btn.danger { background: #b71c1c; }
+  @media (max-width: 400px) { .card { font-size: 2rem; min-height: 120px; } .opt { min-width: 100px; min-height: 100px; } }
 </style>
 </head>
 <body>
 
+<!-- HOME -->
 <div id="home" class="screen active">
-  <h1>Lucito Words</h1>
-  <p class="sub">Tap a button and let's play!</p>
-  <button class="btn" onclick="startPlay()">Play Today</button>
-  <button class="btn green" onclick="showDashboard()">My Dashboard</button>
-  <button class="btn orange" onclick="startTest()">Take the Test</button>
+  <div class="topbar"><span></span><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="mascot">🚙</div>
+  <h1 id="homeTitle">Learning Garage</h1>
+  <button class="btn drive" onclick="startDrive()"><span class="ico">🚦</span> Today's Drive</button>
+  <button class="btn" onclick="startWords()"><span class="ico">📖</span> Words</button>
+  <button class="btn green" onclick="startCount()"><span class="ico">🔢</span> Counting</button>
+  <button class="btn purple" onclick="startLetters()"><span class="ico">🔤</span> Letters</button>
+  <button class="btn orange" onclick="startTest()"><span class="ico">🏁</span> Word Race (test)</button>
+  <button class="parent-link" onclick="openGate()">Grown-ups: check-in</button>
 </div>
 
-<div id="play" class="screen">
-  <button class="back" onclick="goHome()">Back</button>
-  <div class="word-display" id="playWord"></div>
-  <div class="star-row" id="stars"></div>
-  <div class="cards" id="cardGrid"></div>
+<!-- SIGHT WORDS -->
+<div id="words" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="prompt">Listen, then find the word!</div>
+  <button class="replay" id="wordsReplay">🔊 Hear it</button>
+  <div class="cards" id="wordCards"></div>
+  <div class="feedback" id="wordsFeedback"></div>
+  <div class="progress" id="wordsProgress"></div>
 </div>
 
-<div id="dashboard" class="screen">
-  <button class="back" onclick="goHome()">Back</button>
-  <h1>Dashboard</h1>
-  <div class="stats" id="dashStats"></div>
-  <div class="dash-grid" id="dashGrid"></div>
+<!-- COUNTING -->
+<div id="count" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="prompt" id="countPrompt"></div>
+  <div class="objects" id="objects"></div>
+  <div class="feedback" id="countFeedback"></div>
+  <div class="opts" id="numButtons"></div>
+  <div class="progress" id="countProgress"></div>
 </div>
 
+<!-- LETTERS -->
+<div id="letters" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><div class="road hidden-road"><div></div><span>🚗</span></div><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="keyword" id="letterKeyword"></div>
+  <div class="prompt" id="letterPrompt"></div>
+  <button class="replay" id="lettersReplay">🔊 Hear it</button>
+  <div class="opts" id="letterButtons"></div>
+  <div class="feedback" id="letterFeedback"></div>
+  <div class="progress" id="lettersProgress"></div>
+</div>
+
+<!-- WORD TEST -->
 <div id="test" class="screen">
-  <button class="back" onclick="goHome()">Back</button>
-  <h1>Word Test</h1>
-  <div class="word-display" id="testWord"></div>
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Word Race 🏁</h1>
+  <div class="prompt" id="testPrompt"></div>
+  <button class="replay" id="testReplay">🔊 Hear it</button>
   <div class="cards" id="testCards"></div>
   <div class="score" id="testScore"></div>
 </div>
 
+<!-- FINISH LINE (end of Today's Drive) -->
+<div id="finish" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="mascot">🏁</div>
+  <h1>Finish line!</h1>
+  <div class="score" id="finishScore"></div>
+  <button class="btn green" onclick="goHome()"><span class="ico">🏠</span> Home</button>
+</div>
+
+<!-- GROWN-UP GATE -->
+<div id="gate" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span></span></div>
+  <h1>Grown-ups only</h1>
+  <p class="prompt">Tap the answer to open the check-in.</p>
+  <div class="gate-q" id="gateQ"></div>
+  <div class="opts" id="gateOpts"></div>
+</div>
+
+<!-- PARENT CHECK-IN -->
+<div id="parent" class="screen">
+  <div class="topbar"><button class="home-btn" onclick="goHome()">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Learning check-in</h1>
+  <div class="panel"><h2>Child's first name (stays on this device)</h2>
+    <div class="field"><input id="nameInput" maxlength="20" placeholder="first name"><button onclick="saveName()">Save</button></div></div>
+  <div id="parentBody"></div>
+  <button class="btn small danger" id="resetBtn" onclick="resetProgress()">Reset all progress</button>
+</div>
+
 <script>
-const WORDS = [
-  // Week 1
-  {word:'a',week:1},{word:'and',week:1},{word:'away',week:1},{word:'big',week:1},{word:'blue',week:1},
-  {word:'can',week:1},{word:'come',week:1},{word:'down',week:1},{word:'find',week:1},{word:'for',week:1},
-  // Week 2
-  {word:'funny',week:2},{word:'go',week:2},{word:'help',week:2},{word:'here',week:2},{word:'I',week:2},
-  {word:'jump',week:2},{word:'little',week:2},{word:'look',week:2},{word:'make',week:2},{word:'my',week:2},
-  // Week 3
-  {word:'not',week:3},{word:'one',week:3},{word:'play',week:3},{word:'red',week:3},{word:'run',week:3},
-  {word:'said',week:3},{word:'see',week:3},{word:'three',week:3},{word:'two',week:3},{word:'up',week:3},
-  // Week 4
-  {word:'we',week:4},{word:'where',week:4},{word:'yellow',week:4},{word:'you',week:4}
+// ---------- Curriculum ----------
+// Dolch pre-primer list (40 words), 10 per week.
+const WORD_WEEKS = [
+  ['a','and','away','big','blue','can','come','down','find','for'],
+  ['funny','go','help','here','I','in','is','it','jump','little'],
+  ['look','make','me','my','not','one','play','red','run','said'],
+  ['see','the','three','to','two','up','we','where','yellow','you']
+];
+const CARS = ['🚗','🚙','🚕','🏎️','🚓','🚑','🚒','🚐','🚚','🚜'];
+
+// Counting levels follow the 4-week lesson plan: to 5, 10, 15, 20.
+const COUNT_LEVELS = [5, 10, 15, 20];
+const COUNT_OBJECTS = [
+  ['🚗','cars'],['🚙','trucks'],['🚌','buses'],['🚒','fire trucks'],['🍎','apples'],
+  ['⭐','stars'],['🐶','dogs'],['⚽','balls'],['🎈','balloons'],['🍪','cookies']
 ];
 
-const CAR_EMOJIS = ['🚗','🚙','🚕','🏎️','🚓','🚑','🚒','🚐','🛻','🚚','🚛','🚜','🏍️','🛵','🚲','🛴','✈️','🚁','🚀','🛸'];
+// Letter groups follow the lesson plan: A–E, F–M, N–T, U–Z.
+// Each letter is taught with a keyword whose first sound is the letter's
+// sound (short vowels), so the voice never has to say an isolated phoneme.
+const LETTER_LEVELS = ['ABCDE', 'FGHIJKLM', 'NOPQRST', 'UVWXYZ'];
+const KEYWORDS = {
+  A:['🍎','apple'], B:['⚽','ball'], C:['🐱','cat'], D:['🐶','dog'], E:['🥚','egg'],
+  F:['🐟','fish'], G:['🐐','goat'], H:['🎩','hat'], I:['🐛','insect'], J:['🧃','juice'],
+  K:['🔑','key'], L:['🍋','lemon'], M:['🌙','moon'], N:['👃','nose'], O:['🐙','octopus'],
+  P:['🐷','pig'], Q:['👑','queen'], R:['🐰','rabbit'], S:['☀️','sun'], T:['🐯','tiger'],
+  U:['☂️','umbrella'], V:['🚐','van'], W:['🍉','watermelon'], X:['🦊','fox'], Y:['💛','yellow'], Z:['🦓','zebra']
+};
+// X is taught as an ending sound (fox), so its prompt is different.
+const SAME_SOUND = [['C','K','Q']]; // never show these together
 
+const ADVANCE_WINDOW = 10, ADVANCE_NEEDED = 8; // 80% of last 10 answers
+
+// ---------- State ----------
+const KEY = 'learningGarage';
+const OLD_KEY = 'lucitoLearning'; // first consolidated version
 let state = loadState();
-let sessionStars = 0;
-let testState = { queue:[], index:0, correct:0 };
 
-function loadState() {
-  try {
-    const s = JSON.parse(localStorage.getItem('sightWordsLucito'));
-    if (s && s.words) return s;
-  } catch(e) {}
+function freshState() {
   return {
-    words: WORDS.map(w => ({...w, attempts:0, correct:0, streak:0, mastered:false})),
-    currentWeek: 1,
-    sessions: []
+    version: 2,
+    stars: 0,
+    words: WORD_WEEKS.flatMap((list, i) => list.map(word => ({word, week:i+1, attempts:0, correct:0, streak:0, mastered:false}))),
+    wordWeek: 1,
+    wordsComplete: false,
+    tests: [],
+    count: { level: 1, attempts: 0, correct: 0, recent: [] },
+    letters: { level: 1, attempts: 0, correct: 0, recent: [] },
+    days: {},
+    name: ''
   };
 }
-function saveState() { localStorage.setItem('sightWordsLucito', JSON.stringify(state)); }
 
+function loadState() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(KEY)); } catch (e) {}
+  if (s && s.version === 2) return s;
+  try { s = JSON.parse(localStorage.getItem(OLD_KEY)); } catch (e) { s = null; }
+  if (s && s.version === 2) { saveState(s); return s; }
+  s = freshState();
+  // Carry over progress from the two earlier apps.
+  try {
+    const old = JSON.parse(localStorage.getItem('sightWordsLucito'));
+    if (old && old.words) {
+      old.words.forEach(o => {
+        const w = s.words.find(x => x.word === o.word);
+        if (w) Object.assign(w, {attempts:o.attempts||0, correct:o.correct||0, streak:o.streak||0, mastered:!!o.mastered});
+      });
+      s.wordWeek = Math.min(4, Math.max(1, old.currentWeek || 1));
+    }
+  } catch (e) {}
+  s.stars += parseInt(localStorage.getItem('buddyStars') || '0', 10) || 0;
+  saveState(s);
+  return s;
+}
+function saveState(s = state) { localStorage.setItem(KEY, JSON.stringify(s)); }
+
+function today() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function logAnswer(mode, ok) {
+  const d = state.days[today()] || (state.days[today()] = {});
+  const m = d[mode] || (d[mode] = {attempts:0, correct:0});
+  m.attempts++; if (ok) m.correct++;
+}
+function addStar() { state.stars++; refreshStars(); }
+function refreshStars() { document.querySelectorAll('.starCount').forEach(el => el.textContent = state.stars); }
+
+// ---------- Helpers ----------
 function speak(text) {
   if (!('speechSynthesis' in window)) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
-  u.lang = 'en-US';
-  u.rate = 0.85;
-  u.pitch = 1.1;
+  u.lang = 'en-US'; u.rate = 0.85; u.pitch = 1.1;
   const voices = speechSynthesis.getVoices();
-  const female = voices.find(v => /female|samantha|karen|moira|tessa|victoria/i.test(v.name));
-  if (female) u.voice = female;
+  const v = voices.find(v => /en.US/i.test(v.lang) && /female|samantha|karen|moira|tessa|victoria|zira|aria|jenny/i.test(v.name))
+         || voices.find(v => /en.US/i.test(v.lang));
+  if (v) u.voice = v;
   speechSynthesis.speak(u);
 }
-
-function goHome() {
+const rand = n => Math.floor(Math.random() * n);
+const pick = arr => arr[rand(arr.length)];
+const shuffle = arr => { const a = arr.slice(); for (let i = a.length-1; i > 0; i--) { const j = rand(i+1); [a[i],a[j]] = [a[j],a[i]]; } return a; };
+function pickDistinct(pool, n, exclude = []) {
+  return shuffle(pool.filter(x => !exclude.includes(x))).slice(0, n);
+}
+function show(id) {
   document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('home').classList.add('active);
-  speak('Hi Lucito! Tap a button to play.');
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+let timer = null;
+function later(fn, ms) { clearTimeout(timer); timer = setTimeout(fn, ms); }
+function kid() { return state.name || 'friend'; }
+function refreshTitle() { document.getElementById('homeTitle').textContent = state.name ? state.name + "'s Garage" : 'Learning Garage'; }
+function goHome() { clearTimeout(timer); drive = null; setRoad(); show('home'); refreshStars(); refreshTitle(); speak('Hi ' + kid() + '! What do you want to play?'); }
+
+// ---------- Today's Drive: a guided 10-minute session ----------
+// Follows the lesson plan's daily structure: words, then counting, then letters.
+const DRIVE_PLAN = ['words','words','words','words','words','count','count','count','letters','letters','letters'];
+let drive = null;
+function startDrive() {
+  drive = { i: 0, stars: state.stars, mode: null };
+  speak("Let's drive, " + kid() + '!');
+  later(driveStep, 1200);
+}
+function driveStep() {
+  if (drive.i >= DRIVE_PLAN.length) return finishDrive();
+  const mode = DRIVE_PLAN[drive.i];
+  setRoad();
+  if (mode !== drive.mode) { drive.mode = mode; show(mode); }
+  ({ words: nextWord, count: nextCount, letters: nextLetter })[mode]();
+}
+// Called by each activity after a correct answer, instead of its own "next".
+function afterCorrect(nextFn, ms) {
+  if (drive) { drive.i++; setRoad(); later(driveStep, ms); }
+  else later(nextFn, ms);
+}
+function setRoad() {
+  document.querySelectorAll('.road').forEach(r => {
+    r.classList.toggle('hidden-road', !drive);
+    if (!drive) return;
+    const pctDone = Math.round(drive.i / DRIVE_PLAN.length * 100);
+    r.firstElementChild.style.width = pctDone + '%';
+    r.lastElementChild.style.left = 'calc(' + pctDone + '% - 16px)';
+  });
+}
+function finishDrive() {
+  const earned = state.stars - drive.stars + 3;
+  state.stars += 3;
+  const d = state.days[today()] || (state.days[today()] = {});
+  d.drives = (d.drives || 0) + 1;
+  saveState(); refreshStars();
+  drive = null; setRoad();
+  show('finish');
+  document.getElementById('finishScore').textContent = '+' + earned + ' ⭐';
+  speak('You made it to the finish line, ' + kid() + '! Great driving!');
+}
+function saveName() {
+  state.name = document.getElementById('nameInput').value.trim().slice(0, 20);
+  saveState(); refreshTitle();
 }
 
-function startPlay() {
-  sessionStars = 0;
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('play').classList.add('active);
-  nextRound();
-}
-
-function nextRound() {
-  const weekWords = state.words.filter(w => w.week === state.currentWeek && !w.mastered);
-  const pool = weekWords.length ? weekWords : state.words.filter(w => w.week === state.currentWeek);
-  const target = pool[Math.floor(Math.random()*pool.length)];
-  const others = state.words.filter(w => w.word !== target.word);
-  const distractors = [];
-  while (distractors.length < 3) {
-    const d = others[Math.floor(Math.random()*others.length)];
-    if (!distractors.includes(d)) distractors.push(d);
+// Level-up rule shared by counting and letters.
+function recordLeveled(track, ok, maxLevel) {
+  track.attempts++; if (ok) track.correct++;
+  track.recent.push(ok ? 1 : 0);
+  if (track.recent.length > ADVANCE_WINDOW) track.recent.shift();
+  const good = track.recent.reduce((a,b) => a+b, 0);
+  if (track.recent.length >= ADVANCE_WINDOW && good >= ADVANCE_NEEDED && track.level < maxLevel) {
+    track.level++; track.recent = [];
+    return true;
   }
-  const cards = [target, ...distractors].sort(() => Math.random()-0.5);
-  document.getElementById('playWord').textContent = target.word;
-  document.getElementById('stars').textContent = '⭐'.repeat(sessionStars);
-  const grid = document.getElementById('cardGrid);
+  return false;
+}
+
+// ---------- Sight words ----------
+let wordTarget = null, wordLocked = false;
+function wordPoolFor(week) { return state.words.filter(w => w.week <= week).map(w => w.word); }
+
+function startWords() { show('words'); nextWord(); }
+function nextWord() {
+  wordLocked = false;
+  const week = state.words.filter(w => w.week === state.wordWeek);
+  const practicing = week.filter(w => !w.mastered);
+  // Spaced review: about 1 in 4 rounds brings back a mastered word from an earlier week.
+  const review = state.words.filter(w => w.week < state.wordWeek && w.mastered);
+  const target = (review.length && Math.random() < 0.25) ? pick(review) : pick(practicing.length ? practicing : week);
+  wordTarget = target.word;
+  const distractors = pickDistinct(wordPoolFor(Math.max(state.wordWeek, 2)), 3, [wordTarget]);
+  const grid = document.getElementById('wordCards');
   grid.innerHTML = '';
-  cards.forEach(c => {
-    const div = document.createElement('div);
+  shuffle([wordTarget, ...distractors]).forEach(word => {
+    const div = document.createElement('div');
     div.className = 'card';
-    div.textContent = CAR_EMOJIS[Math.floor(Math.random()*CAR_EMOJIS.length)];
-    div.onclick = () => handleTap(c.word === target.word, target, div);
+    div.innerHTML = '<span></span><small>' + pick(CARS) + '</small>';
+    div.firstChild.textContent = word;
+    div.onclick = () => tapWord(word, div);
     grid.appendChild(div);
   });
-  speak(target.word);
+  document.getElementById('wordsFeedback').textContent = '';
+  const mastered = week.filter(w => w.mastered).length;
+  document.getElementById('wordsProgress').textContent = 'Week ' + state.wordWeek + ': ' + mastered + ' of ' + week.length + ' words mastered';
+  speak('Find the word: ' + wordTarget);
 }
+document.getElementById('wordsReplay').onclick = () => wordTarget && speak(wordTarget);
 
-function handleTap(correct, target, cardEl) {
-  const w = state.words.find(x => x.word === target.word);
-  w.attempts++;
-  if (correct) {
-    w.correct++;
-    w.streak++;
-    sessionStars++;
+function tapWord(word, el) {
+  if (wordLocked) return;
+  const w = state.words.find(x => x.word === wordTarget);
+  const ok = word === wordTarget;
+  w.attempts++; logAnswer('words', ok);
+  if (ok) {
+    wordLocked = true;
+    w.correct++; w.streak++;
     if (w.streak >= 3) w.mastered = true;
-    cardEl.classList.add('correct);
-    speak('Yes! ' + target.word + '! Great job!');
-    saveState();
-    setTimeout(nextRound, 1200);
+    el.classList.add('correct'); addStar();
+    document.getElementById('wordsFeedback').textContent = 'Yes! ⭐';
+    speak('Yes! ' + wordTarget + '! Great job!');
+    afterCorrect(nextWord, 1500);
   } else {
     w.streak = 0;
-    cardEl.classList.add('wrong);
-    speak('Try again! The word is ' + target.word);
-    saveState();
-    setTimeout(() => { cardEl.classList.remove('wrong'); }, 900);
+    el.classList.add('wrong');
+    document.getElementById('wordsFeedback').textContent = 'Try again!';
+    speak('That word is ' + word + '. Find ' + wordTarget);
+    setTimeout(() => el.classList.remove('wrong'), 900);
   }
+  saveState();
 }
 
-function showDashboard() {
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('dashboard').classList.add('active);
-  const mastered = state.words.filter(w => w.mastered).length;
-  const totalAttempts = state.words.reduce((a,w)=>a+w.attempts,0);
-  const totalCorrect = state.words.reduce((a,w)=>a+w.correct,0);
-  const acc = totalAttempts ? Math.round(totalCorrect/totalAttempts*100) : 0;
-  document.getElementById('dashStats').innerHTML = `Week ${state.currentWeek} of 4<br>Mastered: ${mastered} of 40<br>Accuracy: ${acc}%`;
-  const grid = document.getElementById('dashGrid);
-  grid.innerHTML = '';
-  state.words.forEach(w => {
-    const div = document.createElement('div);
-    div.className = 'dash-item ' + (w.mastered ? 'green' : w.attempts ? 'yellow' : 'gray);
-    div.textContent = w.word;
-    grid.appendChild(div);
-  });
-}
-
+// ---------- Word test ----------
+let test = null;
 function startTest() {
-  const weekWords = state.words.filter(w => w.week === state.currentWeek);
-  testState = { queue: weekWords.sort(()=>Math.random()-0.5).slice(0,10), index:0, correct:0 };
-  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
-  document.getElementById('test').classList.add('active);
+  if (state.wordsComplete) { show('test'); document.getElementById('testCards').innerHTML = ''; document.getElementById('testPrompt').textContent = ''; document.getElementById('testScore').textContent = 'All 40 words passed! 🏆'; speak('You already passed all the word races! Amazing!'); return; }
+  const week = state.words.filter(w => w.week === state.wordWeek).map(w => w.word);
+  test = { queue: shuffle(week), index: 0, correct: 0, target: null, locked: false };
+  show('test');
   document.getElementById('testScore').textContent = '';
   nextTestQ();
 }
-
 function nextTestQ() {
-  if (testState.index >= testState.queue.length) {
-    const pass = testState.correct >= 8;
-    document.getElementById('testScore').textContent = testState.correct + ' out of 10' + (pass ? ' — You passed! 🎉' : ' — Try again tomorrow!');
-    if (pass && state.currentWeek < 4) {
-      state.currentWeek++;
-      saveState();
-      speak('You passed! New words next week!');
-    } else speak('Score: ' + testState.correct + ' out of 10.');
+  const scoreEl = document.getElementById('testScore');
+  if (test.index >= test.queue.length) {
+    const total = test.queue.length, pass = test.correct >= Math.ceil(total * 0.8);
+    state.tests.push({date: today(), week: state.wordWeek, correct: test.correct, total, pass});
+    document.getElementById('testCards').innerHTML = '';
+    document.getElementById('testPrompt').textContent = '';
+    if (pass) {
+      if (state.wordWeek < 4) { state.wordWeek++; scoreEl.textContent = test.correct + ' of ' + total + ' — You passed! 🎉 New words unlocked!'; speak('You passed! You unlocked new words!'); }
+      else { state.wordsComplete = true; scoreEl.textContent = test.correct + ' of ' + total + ' — All 40 words! 🏆'; speak('You passed! You know all forty words!'); }
+      state.stars += 5;
+    } else {
+      scoreEl.textContent = test.correct + ' of ' + total + ' — Good racing! Practice and try again tomorrow.';
+      speak('You got ' + test.correct + '. Let\'s practice and race again tomorrow!');
+    }
+    saveState(); refreshStars();
     return;
   }
-  const target = testState.queue[testState.index];
-  const others = state.words.filter(w => w.word !== target.word);
-  const distractors = [];
-  while (distractors.length < 3) {
-    const d = others[Math.floor(Math.random()*others.length)];
-    if (!distractors.includes(d)) distractors.push(d);
-  }
-  const cards = [target, ...distractors].sort(() => Math.random()-0.5);
-  document.getElementById('testWord').textContent = target.word;
-  const grid = document.getElementById('testCards);
+  test.locked = false;
+  test.target = test.queue[test.index];
+  const distractors = pickDistinct(wordPoolFor(Math.max(state.wordWeek, 2)), 3, [test.target]);
+  const grid = document.getElementById('testCards');
   grid.innerHTML = '';
-  cards.forEach(c => {
-    const div = document.createElement('div);
+  shuffle([test.target, ...distractors]).forEach(word => {
+    const div = document.createElement('div');
     div.className = 'card';
-    div.textContent = CAR_EMOJIS[Math.floor(Math.random()*CAR_EMOJIS.length)];
+    div.textContent = word;
     div.onclick = () => {
-      if (c.word === target.word) { testState.correct++; div.classList.add('correct'); speak('Yes!'); }
-      else { div.classList.add('wrong'); speak('Not quite.'); }
-      testState.index++;
-      setTimeout(nextTestQ, 1100);
+      if (test.locked) return;
+      test.locked = true;
+      const ok = word === test.target;
+      logAnswer('test', ok);
+      if (ok) { test.correct++; div.classList.add('correct'); speak('Yes!'); }
+      else { div.classList.add('wrong'); speak('Good try.'); }
+      test.index++;
+      later(nextTestQ, 1100);
     };
     grid.appendChild(div);
   });
-  speak(target.word);
+  document.getElementById('testPrompt').textContent = 'Word ' + (test.index+1) + ' of ' + test.queue.length;
+  speak(test.target);
+}
+document.getElementById('testReplay').onclick = () => test && test.target && speak(test.target);
+
+// ---------- Counting ----------
+let countTarget = 0, counted = 0, countName = '', countLocked = false, countFirstTry = true;
+function startCount() { show('count'); nextCount(); }
+function nextCount() {
+  countLocked = false; countFirstTry = true;
+  const max = COUNT_LEVELS[state.count.level - 1];
+  const min = state.count.level === 1 ? 1 : COUNT_LEVELS[state.count.level - 2] - 2;
+  countTarget = min + rand(max - min + 1);
+  counted = 0;
+  const [emoji, name] = pick(COUNT_OBJECTS);
+  countName = name;
+  const box = document.getElementById('objects');
+  box.innerHTML = '';
+  for (let i = 0; i < countTarget; i++) {
+    const s = document.createElement('span');
+    s.className = 'object' + (countTarget > 10 ? ' many' : '');
+    s.textContent = emoji;
+    s.onclick = () => tapObject(s);
+    box.appendChild(s);
+  }
+  document.getElementById('numButtons').innerHTML = '';
+  document.getElementById('countFeedback').textContent = '';
+  document.getElementById('countPrompt').textContent = 'Tap each one to count!';
+  document.getElementById('countProgress').textContent = 'Level ' + state.count.level + ': counting to ' + max;
+  speak('How many ' + name + '? Tap each one and count!');
+}
+function tapObject(el) {
+  if (el.classList.contains('done')) return;
+  el.classList.add('done');
+  counted++;
+  speak(String(counted));
+  if (counted === countTarget) later(showNumberButtons, 700);
+}
+function showNumberButtons() {
+  document.getElementById('countPrompt').textContent = 'How many did you count?';
+  speak('How many ' + countName + '?');
+  const max = COUNT_LEVELS[state.count.level - 1];
+  const near = [];
+  for (let n = Math.max(1, countTarget - 3); n <= Math.min(max + 2, countTarget + 3); n++) if (n !== countTarget) near.push(n);
+  const opts = shuffle([countTarget, ...pickDistinct(near, 3)]);
+  const div = document.getElementById('numButtons');
+  div.innerHTML = '';
+  opts.forEach(n => {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = n;
+    b.onclick = () => checkCount(n, b);
+    div.appendChild(b);
+  });
+}
+function checkCount(n, btn) {
+  if (countLocked) return;
+  const ok = n === countTarget;
+  // Only the first answer to each question counts toward level-ups.
+  if (countFirstTry) {
+    logAnswer('count', ok);
+    if (recordLeveled(state.count, ok, COUNT_LEVELS.length)) {
+      setTimeout(() => speak('Level up! Now we count to ' + COUNT_LEVELS[state.count.level - 1] + '!'), 1600);
+    }
+    countFirstTry = false;
+  }
+  const fb = document.getElementById('countFeedback');
+  if (ok) {
+    countLocked = true;
+    btn.classList.add('correct'); addStar();
+    fb.textContent = countTarget + '! ⭐';
+    speak('Yes! ' + countTarget + ' ' + countName + '!');
+    afterCorrect(nextCount, 1800);
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = 'Let\'s count again!';
+    speak('Not quite. Let\'s count them again.');
+    setTimeout(() => {
+      btn.classList.remove('wrong');
+      counted = 0;
+      document.querySelectorAll('#objects .object').forEach(o => o.classList.remove('done'));
+      document.getElementById('numButtons').innerHTML = '';
+      document.getElementById('countPrompt').textContent = 'Tap each one to count!';
+    }, 1200);
+  }
+  saveState();
 }
 
-// Kick off greeting
-window.addEventListener('load', () => {
-  setTimeout(() => speak('Hi Lucito! Tap Play Today to start.'), 600);
-});
+// ---------- Letters ----------
+let letterTarget = '', letterLocked = false, letterFirstTry = true;
+function lettersUpTo(level) { return LETTER_LEVELS.slice(0, level).join('').split(''); }
+function sameSound(a, b) { return SAME_SOUND.some(g => g.includes(a) && g.includes(b)); }
+function letterPrompt(l) {
+  const word = KEYWORDS[l][1];
+  return l === 'X' ? word + '. Which letter does ' + word + ' end with?' : word + '. Which letter does ' + word + ' start with?';
+}
+function startLetters() { show('letters'); nextLetter(); }
+function nextLetter() {
+  letterLocked = false; letterFirstTry = true;
+  const current = LETTER_LEVELS[state.letters.level - 1].split('');
+  let t; do { t = pick(current); } while (t === letterTarget && current.length > 1);
+  letterTarget = t;
+  const pool = lettersUpTo(Math.max(state.letters.level, 2)).filter(l => !sameSound(l, letterTarget));
+  const opts = shuffle([letterTarget, ...pickDistinct(pool, 3, [letterTarget])]);
+  const [emoji, word] = KEYWORDS[letterTarget];
+  document.getElementById('letterKeyword').textContent = emoji;
+  document.getElementById('letterPrompt').textContent = letterTarget === 'X' ? word + ' ends with…' : word + ' starts with…';
+  document.getElementById('letterFeedback').textContent = '';
+  document.getElementById('lettersProgress').textContent = 'Level ' + state.letters.level + ': letters ' + LETTER_LEVELS[state.letters.level - 1].split('').join(' ');
+  const div = document.getElementById('letterButtons');
+  div.innerHTML = '';
+  opts.forEach(l => {
+    const b = document.createElement('button');
+    b.className = 'opt'; b.textContent = l;
+    b.onclick = () => checkLetter(l, b);
+    div.appendChild(b);
+  });
+  speak(letterPrompt(letterTarget));
+}
+document.getElementById('lettersReplay').onclick = () => letterTarget && speak(letterPrompt(letterTarget));
+function checkLetter(l, btn) {
+  if (letterLocked) return;
+  const ok = l === letterTarget;
+  if (letterFirstTry) {
+    logAnswer('letters', ok);
+    if (recordLeveled(state.letters, ok, LETTER_LEVELS.length)) {
+      setTimeout(() => speak('Level up! New letters!'), 2200);
+    }
+    letterFirstTry = false;
+  }
+  const word = KEYWORDS[letterTarget][1];
+  const fb = document.getElementById('letterFeedback');
+  if (ok) {
+    letterLocked = true;
+    btn.classList.add('correct'); addStar();
+    fb.textContent = letterTarget + ' is for ' + word + '! ⭐';
+    speak('Yes! ' + letterTarget + '. ' + word + (letterTarget === 'X' ? ' ends with ' : ' starts with ') + letterTarget + '!');
+    afterCorrect(nextLetter, 2000);
+  } else {
+    btn.classList.add('wrong');
+    fb.textContent = 'That one is ' + l + '. Try again!';
+    speak('That is ' + l + '. Listen: ' + word + '.');
+    setTimeout(() => btn.classList.remove('wrong'), 900);
+  }
+  saveState();
+}
+
+// ---------- Grown-up gate + check-in ----------
+function openGate() {
+  const a = 4 + rand(5), b = 5 + rand(5), ans = a + b;
+  document.getElementById('gateQ').textContent = a + ' + ' + b + ' = ?';
+  const opts = shuffle([ans, ans + 1 + rand(3), ans - 1 - rand(3), ans + 5]);
+  const div = document.getElementById('gateOpts');
+  div.innerHTML = '';
+  opts.forEach(n => {
+    const btn = document.createElement('button');
+    btn.className = 'opt'; btn.textContent = n;
+    btn.onclick = () => n === ans ? showParent() : goHome();
+    div.appendChild(btn);
+  });
+  show('gate');
+}
+
+const OFFLINE = {
+  count: ['Count cars or toy cars together, touching each one.', 'Count household items to 10; ask "which group has more?"', 'Make two small piles and count them together (early adding).', 'Count to 20 on walks: signs, steps, parked cars.'],
+  letters: ['Point to A–E on signs and car logos.', 'Letter hunt for F–M around the house.', 'Find N–T on cereal boxes and road signs.', 'Find U–Z; review all letters with his name and favorite cars.']
+};
+
+function pct(c, a) { return a ? Math.round(c / a * 100) + '%' : '—'; }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function showParent() {
+  show('parent');
+  resetArm = false; document.getElementById('resetBtn').textContent = 'Reset all progress';
+  const mastered = state.words.filter(w => w.mastered).length;
+  const wa = state.words.reduce((a,w)=>a+w.attempts,0), wc = state.words.reduce((a,w)=>a+w.correct,0);
+  const needs = state.words.filter(w => w.attempts >= 2 && !w.mastered)
+    .sort((x,y) => x.correct/x.attempts - y.correct/y.attempts).slice(0, 5).map(w => w.word);
+  const lastTest = state.tests[state.tests.length - 1];
+  const recentDays = Object.keys(state.days).sort().reverse().slice(0, 7);
+  const cell = (d, m) => { const x = state.days[d][m]; return x ? x.correct + '/' + x.attempts : '—'; };
+
+  let h = '';
+  h += '<div class="panel"><h2>📖 Sight words</h2>';
+  h += '<p>' + (state.wordsComplete ? 'All 4 weeks passed 🏆' : 'Week ' + state.wordWeek + ' of 4') + ' · ' + mastered + ' of 40 mastered · accuracy ' + pct(wc, wa) + '</p>';
+  h += '<div class="bar"><div style="width:' + (mastered / 40 * 100) + '%"></div></div>';
+  h += '<p>Last word race: ' + (lastTest ? esc(lastTest.date) + ', week ' + lastTest.week + ', ' + lastTest.correct + '/' + lastTest.total + (lastTest.pass ? ' (passed)' : ' (not yet)') : 'not taken yet') + '</p>';
+  if (needs.length) h += '<p>Needs practice: <b>' + needs.map(esc).join(', ') + '</b></p>';
+  h += '<div class="dash-grid">' + state.words.map(w => '<div class="dash-item ' + (w.mastered ? 'green' : w.attempts ? 'yellow' : 'gray') + '">' + esc(w.word) + '</div>').join('') + '</div>';
+  h += '<p class="legend">Gray: not started · Yellow: practicing · Green: mastered (3 right in a row)</p></div>';
+
+  h += '<div class="panel"><h2>🔢 Counting</h2>';
+  h += '<p>Level ' + state.count.level + ' of 4 (counting to ' + COUNT_LEVELS[state.count.level-1] + ') · accuracy ' + pct(state.count.correct, state.count.attempts) + '</p>';
+  h += '<p>Recent: ' + state.count.recent.reduce((a,b)=>a+b,0) + ' of ' + state.count.recent.length + ' right (levels up at 8 of 10)</p>';
+  h += '<p>Try offline: ' + OFFLINE.count[state.count.level-1] + '</p></div>';
+
+  h += '<div class="panel"><h2>🔤 Letters</h2>';
+  h += '<p>Level ' + state.letters.level + ' of 4 (' + LETTER_LEVELS[state.letters.level-1].split('').join(' ') + ') · accuracy ' + pct(state.letters.correct, state.letters.attempts) + '</p>';
+  h += '<p>Recent: ' + state.letters.recent.reduce((a,b)=>a+b,0) + ' of ' + state.letters.recent.length + ' right (levels up at 8 of 10)</p>';
+  h += '<p>Try offline: ' + OFFLINE.letters[state.letters.level-1] + '</p></div>';
+
+  h += '<div class="panel"><h2>📅 Last 7 play days</h2>';
+  if (recentDays.length) {
+    h += '<table class="days"><tr><th>Day</th><th>Words</th><th>Count</th><th>Letters</th><th>Race</th><th>Drives</th></tr>';
+    recentDays.forEach(d => { h += '<tr><td>' + esc(d) + '</td><td>' + cell(d,'words') + '</td><td>' + cell(d,'count') + '</td><td>' + cell(d,'letters') + '</td><td>' + cell(d,'test') + '</td><td>' + (state.days[d].drives || '—') + '</td></tr>'; });
+    h += '</table><p class="legend">Right / tried. A daily 10–15 minutes is the goal.</p>';
+  } else h += '<p>No play yet.</p>';
+  h += '</div>';
+  document.getElementById('parentBody').innerHTML = h;
+  document.getElementById('nameInput').value = state.name || '';
+}
+
+let resetArm = false;
+function resetProgress() {
+  const btn = document.getElementById('resetBtn');
+  if (!resetArm) { resetArm = true; btn.textContent = 'Tap again to erase everything'; return; }
+  state = freshState(); saveState(); resetArm = false; refreshStars(); showParent();
+}
+
+// ---------- Start ----------
+refreshStars();
+refreshTitle();
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
+const startAt = { '#drive': startDrive, '#words': startWords, '#count': startCount, '#letters': startLetters, '#test': startTest };
+if (startAt[location.hash]) startAt[location.hash]();
+if ('speechSynthesis' in window) speechSynthesis.getVoices();
 </script>
 </body>
 </html>

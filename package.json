@@ -1,0 +1,11 @@
+{
+  "name": "learning-garage",
+  "private": true,
+  "description": "Audio-first early learning app (static HTML). Node is only used for the automated checks.",
+  "scripts": {
+    "test": "node tests/smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.48.0"
+  }
+}
