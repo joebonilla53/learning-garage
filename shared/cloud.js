@@ -6,6 +6,7 @@
   var SESSION_KEY = 'lgCloudSession';
   var QUEUE_KEY = 'lgCloudQueue';
   var ACTIVE_CHILD_KEY = 'lgActiveChild';
+  var SUMMARY_KEY = 'lgProgressSummary';
   var cfg = function () { return window.LG_CONFIG || {}; };
   var base = function () { return String(cfg().supabaseUrl || '').replace(/\/+$/, ''); };
   var key = function () { return cfg().supabaseAnonKey || ''; };
@@ -133,6 +134,8 @@
   //            progress: { ...full app state for this child, optional } }
   // Values are running totals (not deltas), so re-sending is always safe. Queued when offline.
   async function pushProgress(childId, payload) {
+    recordLocal(childId, payload);
+    if (!enabled()) return { sent: 0, pending: 0, local: true };
     var q = (read(QUEUE_KEY) || []).filter(function (x) { return x.childId !== childId; });
     q.push({ childId: childId, payload: payload, at: Date.now() });
     write(QUEUE_KEY, q);
@@ -153,6 +156,23 @@
     }
     if (p.progress) await http('/rest/v1/children?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { progress: p.progress } });
   }
+  // Keeps the latest summary on this device too, so the parent site can show progress with no cloud at all
+  // ("This device" mode). Stored under localStorage lgProgressSummary: { childId: { skills, days: { 'YYYY-MM-DD': day }, at } }.
+  function recordLocal(childId, p) {
+    p = p || {};
+    var all = read(SUMMARY_KEY) || {};
+    var cur = all[childId] || { skills: {}, days: {} };
+    if (p.skills) cur.skills = Object.assign({}, cur.skills, p.skills);
+    if (p.day && p.day.date) {
+      cur.days[p.day.date] = { day: p.day.date, minutes: p.day.minutes | 0, stars: p.day.stars | 0, sessions: p.day.sessions | 0, skills: p.day.skills || {} };
+      var keys = Object.keys(cur.days).sort();
+      while (keys.length > 120) delete cur.days[keys.shift()];
+    }
+    cur.at = Date.now();
+    all[childId] = cur;
+    try { write(SUMMARY_KEY, all); } catch (e) { /* storage full: cloud copy still goes out */ }
+  }
+  function localSummary(childId) { var all = read(SUMMARY_KEY) || {}; return childId ? all[childId] || null : all; }
   var flushing = null;
   function flush() {
     if (flushing) return flushing;
@@ -186,7 +206,7 @@
     updatePassword: updatePassword, consumeAuthRedirect: consumeAuthRedirect,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
-    pushProgress: pushProgress, flush: flush, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
+    pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
   };
 })();
