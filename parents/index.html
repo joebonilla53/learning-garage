@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learning Garage for Parents</title>
+<meta name="description" content="Set up each child's learning, choose a theme, and see progress by skill with clear next steps.">
+<meta name="theme-color" content="#1a2a4a">
+<meta name="robots" content="noindex">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" role="banner">
+  <a class="brand" href="#/family" aria-label="Learning Garage for Parents, home">
+    <img src="../icon.svg" alt="" width="32" height="32"><span>Learning Garage <em>for Parents</em></span>
+  </a>
+  <nav class="topnav" id="topnav" aria-label="Main" hidden>
+    <a href="#/family" data-nav="family">Family</a>
+    <a href="#/account" data-nav="account">Account</a>
+  </nav>
+</header>
+<div id="banner" class="banner" role="status" hidden></div>
+<main id="main" tabindex="-1"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<footer class="foot">
+  <a href="#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="../index.html">Open the kids' app</a>
+</footer>
+<script src="../shared/config.js"></script>
+<script src="../shared/cloud.js"></script>
+<script src="../shared/skills.js"></script>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,525 @@
+// Learning Garage for Parents: screens and routing. Depends on shared/cloud.js, shared/skills.js and parents/data.js.
+(function () {
+  'use strict';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  var main = $('#main');
+  var MODE_KEY = 'lgpMode';
+  var store = null;
+  var editing = null; // unsaved settings copy for the open child
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function nameOf(c) { return c.display_name || 'Your child'; }
+  function possessive(c) { return c.display_name ? c.display_name + '’s' : 'Your child’s'; }
+  function theme(id) { return LGP.THEMES.filter(function (t) { return t.id === id; })[0] || LGP.THEMES[0]; }
+  function pct(x) { return Math.round((x || 0) * 100) + '%'; }
+  function fmtDay(d, opts) { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, opts || { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2600); }
+  function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
+  function setTitle(t) { document.title = t + ' · Learning Garage for Parents'; }
+
+  // ---------- Mode ----------
+  function pickMode() {
+    var chosen = sessionStorage.getItem(MODE_KEY);
+    if (chosen === 'demo') return 'demo';
+    if (LGCloud.enabled() && LGCloud.session()) return 'cloud';
+    if (chosen === 'device') return 'device';
+    return null;
+  }
+  function setMode(m) {
+    if (m) sessionStorage.setItem(MODE_KEY, m); else sessionStorage.removeItem(MODE_KEY);
+    store = m ? LGP.makeStore(m) : null;
+    banner();
+  }
+  function banner() {
+    var b = $('#banner'), m = store && store.mode;
+    $('#topnav').hidden = !m;
+    if (m === 'demo') { b.hidden = false; b.innerHTML = 'You are looking at a demo with sample children. Nothing is saved. <a href="#/exit">Leave the demo</a>'; }
+    else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signup">Create a free account</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
+    else b.hidden = true;
+  }
+
+  // ---------- Modals ----------
+  function modal(html, onOpen) {
+    var bg = document.createElement('div');
+    bg.className = 'modal-bg';
+    bg.innerHTML = '<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">' + html + '</div>';
+    document.body.appendChild(bg);
+    var prev = document.activeElement;
+    var close = function () { bg.remove(); if (prev && prev.focus) prev.focus(); };
+    bg.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+    bg.addEventListener('click', function (e) { if (e.target === bg) close(); });
+    var f = $('input, button', bg); if (f) f.focus();
+    if (onOpen) onOpen(bg, close);
+    return close;
+  }
+  function confirmBox(title, text, okLabel, onOk) {
+    modal('<h2 id="mtitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-ok>' + esc(okLabel) + '</button></div>',
+      function (bg, close) { $('[data-x]', bg).onclick = close; $('[data-ok]', bg).onclick = function () { close(); onOk(); }; });
+  }
+  // Same kind of grown-up check the kids' app uses, so a child can't wander in on a shared tablet.
+  function grownUpGate(onPass) {
+    var a = 3 + Math.floor(Math.random() * 6), b = 4 + Math.floor(Math.random() * 6);
+    modal('<h2 id="mtitle">Grown-ups only</h2><p>To continue, answer: what is ' + a + ' + ' + b + '?</p><form><div class="field"><label for="gate">Answer</label><input id="gate" type="number" inputmode="numeric" autocomplete="off" required></div><div id="gerr"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Continue</button></div></form>',
+      function (bg, close) {
+        $('[data-x]', bg).onclick = close;
+        $('form', bg).onsubmit = function (e) {
+          e.preventDefault();
+          if (+$('#gate', bg).value === a + b) { close(); onPass(); }
+          else $('#gerr', bg).innerHTML = '<p class="error">That’s not quite right. Try again.</p>';
+        };
+      });
+  }
+
+  // ---------- Router ----------
+  async function render() {
+    var parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
+    var r = parts[0];
+    if (r === 'exit') { setMode(null); return go('#/'); }
+    if (!store) { var m = pickMode(); if (m) setMode(m); }
+    $$('.topnav a').forEach(function (a) { a.setAttribute('aria-current', a.dataset.nav === r ? 'page' : 'false'); });
+    var open = { '': 1, welcome: 1, signin: 1, signup: 1, forgot: 1, reset: 1, privacy: 1 };
+    if (!store && !open[r]) r = '';
+    if (store && (r === '' || r === 'welcome' || r === 'signin')) r = 'family';
+    try {
+      if (r === '' || r === 'welcome') return welcome();
+      if (r === 'signin') return signIn();
+      if (r === 'signup') return signUp();
+      if (r === 'forgot') return forgot();
+      if (r === 'reset') return resetPassword();
+      if (r === 'privacy') return privacy();
+      if (r === 'family') return family();
+      if (r === 'add') return childSettings(null);
+      if (r === 'child') return child(parts[1], parts[2] || 'overview');
+      if (r === 'report') return report(parts[1]);
+      if (r === 'account') return account();
+      return family();
+    } catch (e) { showError(e); }
+  }
+  function showError(e) {
+    if (e && (e.code === 'signed_out' || e.status === 401)) { setMode(null); return go('#/signin'); }
+    main.innerHTML = '<div class="card empty"><div class="big" aria-hidden="true">⚠️</div><h1>Something went wrong</h1><p>' + esc(e && e.message || e) + '</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
+  }
+  function paint(html, title) { main.innerHTML = html; setTitle(title); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+
+  // ---------- Welcome & auth ----------
+  function welcome() {
+    var cloud = LGCloud.enabled();
+    paint('<section class="hero"><div><h1>See what your child is learning, and help at the right moment.</h1>' +
+      '<p class="muted">Learning Garage for Parents shows progress by skill, explains what to do next, and lets you set up each child’s learning.</p>' +
+      '<ul class="features">' +
+      '<li><span aria-hidden="true">📊</span><span><b>Mastery by skill</b>, measured by what your child remembers over days, not minutes on a screen.</span></li>' +
+      '<li><span aria-hidden="true">🧭</span><span><b>Clear next steps</b> with the reason for each one.</span></li>' +
+      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs or ocean.</span></li>' +
+      '<li><span aria-hidden="true">⏱️</span><span><b>Your rules</b>: session length, days per week, focus areas and goals.</span></li>' +
+      '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
+      '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>' +
+      '<div class="card stack">' +
+      (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in</a><a class="btn ghost block" href="#/signup">Create a free account</a>'
+             : '<h2>Get started</h2><p class="muted small">Parent accounts and sync across devices turn on once the family account service is set up. Until then you can use this page on the family tablet.</p>') +
+      '<button class="btn ghost block" id="useDevice">Use on this device</button>' +
+      '<button class="btn link block" id="demo">See a demo with sample children</button></div></section>', 'Welcome');
+    $('#demo').onclick = function () { setMode('demo'); go('#/family'); };
+    $('#useDevice').onclick = function () { grownUpGate(function () { setMode('device'); go('#/family'); }); };
+  }
+  function authForm(opts) {
+    paint('<div class="auth card"><h1>' + opts.title + '</h1>' + (opts.intro ? '<p class="muted">' + opts.intro + '</p>' : '') +
+      '<div id="msg" aria-live="polite"></div><form novalidate>' + opts.fields + '<button class="btn primary block" id="submit">' + opts.button + '</button></form>' +
+      '<div class="alt">' + (opts.alt || '') + '</div></div>', opts.title);
+    var form = $('form', main);
+    form.onsubmit = async function (e) {
+      e.preventDefault();
+      var btn = $('#submit'), msg = $('#msg');
+      msg.innerHTML = '';
+      var bad = $$('input[required]', form).filter(function (i) { return !i.value || (i.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(i.value)); })[0];
+      if (bad) { msg.innerHTML = '<p class="error">Please enter a valid ' + esc(bad.dataset.name || bad.name) + '.</p>'; bad.focus(); return; }
+      btn.disabled = true;
+      try { await opts.submit(form, msg); } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
+      btn.disabled = false;
+    };
+  }
+  function needCloud() {
+    if (LGCloud.enabled()) return false;
+    paint('<div class="auth card"><h1>Accounts are not set up yet</h1><p>Parent accounts need the family account service, which hasn’t been connected yet. You can still use this page on the family tablet, or look at the demo.</p><a class="btn primary block" href="#/">Back</a></div>', 'Accounts');
+    return true;
+  }
+  var emailField = '<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" data-name="email" required></div>';
+  function signIn() {
+    if (needCloud()) return;
+    authForm({ title: 'Sign in', button: 'Sign in',
+      fields: emailField + '<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" data-name="password" required></div>',
+      alt: '<a href="#/forgot">Forgot password?</a> · <a href="#/signup">Create an account</a>',
+      submit: async function (f) { await LGCloud.signIn(f.email.value.trim(), f.password.value); setMode('cloud'); go('#/family'); } });
+  }
+  function signUp() {
+    if (needCloud()) return;
+    authForm({ title: 'Create your parent account', intro: 'For parents and guardians. Children never get an account or an email.', button: 'Create account',
+      fields: emailField + '<div class="field"><label for="password">Password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" data-name="password" required></div>' +
+        '<label class="check"><input type="checkbox" name="adult" required data-name="confirmation that you are a parent or guardian over 18"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>',
+      alt: 'Already have an account? <a href="#/signin">Sign in</a>',
+      submit: async function (f, msg) {
+        if (!f.adult.checked) { msg.innerHTML = '<p class="error">Please confirm you are a parent or guardian.</p>'; return; }
+        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
+        var r = await LGCloud.signUp(f.email.value.trim(), f.password.value);
+        if (r.needsConfirmation) { msg.innerHTML = '<p class="notice">Check your email and tap the link to confirm your account. Then come back and sign in.</p>'; f.reset(); return; }
+        setMode('cloud'); go('#/add');
+      } });
+  }
+  function forgot() {
+    if (needCloud()) return;
+    authForm({ title: 'Reset your password', intro: 'We’ll email you a link to choose a new password.', button: 'Send reset link', fields: emailField,
+      alt: '<a href="#/signin">Back to sign in</a>',
+      submit: async function (f, msg) { await LGCloud.sendPasswordReset(f.email.value.trim()); msg.innerHTML = '<p class="notice">If that email has an account, a reset link is on its way.</p>'; } });
+  }
+  function resetPassword() {
+    if (needCloud()) return;
+    if (!LGCloud.session()) return go('#/forgot');
+    authForm({ title: 'Choose a new password', button: 'Save password',
+      fields: '<div class="field"><label for="password">New password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" data-name="password" required></div>',
+      submit: async function (f, msg) {
+        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
+        await LGCloud.updatePassword(f.password.value); setMode('cloud'); toast('Password saved'); go('#/family');
+      } });
+  }
+
+  // ---------- Family ----------
+  async function family() {
+    paint('<p class="muted">Loading…</p>', 'Family');
+    var kids = await store.listChildren();
+    var views = await Promise.all(kids.map(function (k) { return store.loadView(k.id); }));
+    var cards = views.filter(Boolean).map(function (v) {
+      var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme);
+      return '<a class="card kid" style="--theme:' + t.color + '" href="#/child/' + encodeURIComponent(c.id) + '/overview">' +
+        '<div class="row"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><div class="name">' + esc(nameOf(c)) + '</div><div class="muted small">' + esc(t.emoji + ' ' + t.label) + ' · ' + esc((LGP.AGE_BANDS.filter(function (b) { return b.id === c.age_band; })[0] || {}).label || '') + '</div></div></div>' +
+        '<div class="minis"><div class="mini"><b>' + w.minutes + '</b><span>min this week</span></div><div class="mini"><b>' + w.daysPlayed + '/7</b><span>days played</span></div><div class="mini"><b>' + w.mastered + '</b><span>skills mastered</span></div></div>' +
+        (rec ? '<div class="small"><b>Next step:</b> ' + esc(rec.title) + '</div>' : '') + '</a>';
+    }).join('');
+    var canAdd = store.mode !== 'device';
+    paint('<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
+      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>'), 'Family');
+  }
+
+  // ---------- Child ----------
+  var TABS = [['overview', 'Overview'], ['skills', 'Skills'], ['trends', 'Trends'], ['next', 'Next steps'], ['offline', 'Offline play'], ['settings', 'Settings']];
+  async function child(id, tab) {
+    id = decodeURIComponent(id || '');
+    if (tab === 'settings') return childSettings(id);
+    paint('<p class="muted">Loading…</p>', 'Child');
+    var v = await store.loadView(id);
+    if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
+    var body = tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
+    paint(childHeader(v.child, tab) + body, nameOf(v.child) + ' · ' + (TABS.filter(function (t) { return t[0] === tab; })[0] || TABS[0])[1]);
+    wireChild(v, tab);
+  }
+  function childHeader(c, tab) {
+    var t = theme(c.theme);
+    return '<div class="childhead"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(t.emoji + ' ' + t.label + ' theme · ' + c.settings.session_minutes + '-minute sessions') + '</div></div>' +
+      (c.id ? '<a class="btn ghost noprint" style="margin-left:auto" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a>' : '') + '</div>' +
+      (c.id ? '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + TABS.map(function (x) { return '<a href="#/child/' + encodeURIComponent(c.id) + '/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>' : '');
+  }
+  function kpi(label, value, sub, meter) {
+    return '<div class="card kpi"><div class="label">' + label + '</div><div class="value">' + value + '</div>' + (meter != null ? '<div class="meter" role="img" aria-label="' + Math.round(meter * 100) + ' percent of goal"><i style="width:' + Math.min(100, Math.round(meter * 100)) + '%"></i></div>' : '') + '<div class="sub">' + sub + '</div></div>';
+  }
+  function delta(now, before, unit) {
+    if (before == null || now == null) return '';
+    var d = now - before; if (!d) return ' · same as last week';
+    return ' · <span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>';
+  }
+  function overviewTab(v) {
+    var w = LGP.weekStats(v), recs = LGP.recommendations(v), c = v.child;
+    var focus = (c.settings.focus_areas || []).map(function (id) { return '<span class="badge focus">🎯 ' + esc(LGP.skillById(id).label) + '</span>'; }).join(' ');
+    var est = v.days.some(function (d) { return d.estimated; });
+    return '<div class="kpis">' +
+      kpi('Minutes this week', w.minutes, 'goal ' + w.goalMinutes + delta(w.minutes, w.prevMinutes, ' min'), w.goalMinutes ? w.minutes / w.goalMinutes : 0) +
+      kpi('Days played', w.daysPlayed + ' of 7', 'goal ' + w.goalDays + ' days · streak ' + w.streak, w.goalDays ? w.daysPlayed / w.goalDays : 0) +
+      kpi('Right first time', w.accuracy == null ? '—' : w.accuracy + '%', (w.attempts ? w.attempts + ' answers' : 'no answers yet') + delta(w.accuracy, w.prevAccuracy, ' pts')) +
+      kpi('Skills mastered', w.mastered, w.inProgress + ' in progress · remembered over days') + '</div>' +
+      (est ? '<p class="muted small" style="margin-top:.5rem">Minutes are estimated from answers for older progress.</p>' : '') +
+      '<div class="grid two" style="margin-top:1rem">' +
+      '<section class="card"><h2>Do this next</h2>' + (recs.length ? recItem(recs[0], c) + (recs.length > 1 ? '<p><a class="btn link" href="#/child/' + encodeURIComponent(c.id) + '/next">See all ' + recs.length + ' next steps</a></p>' : '') : '<p>All on track. Keep the routine going.</p>') + '</section>' +
+      '<section class="card"><h2>Minutes, last 14 days</h2>' + barChart(LGP.lastNDays(v.days, 14), c.settings.session_minutes, true) + '</section></div>' +
+      '<section class="card" style="margin-top:1rem"><div class="row spread"><h2>Skills snapshot</h2><a href="#/child/' + encodeURIComponent(c.id) + '/skills">All skills</a></div>' +
+      (focus ? '<p class="small">Focus areas: ' + focus + '</p>' : '') + skillList(v, topSkills(v, 5)) + '</section>';
+  }
+  function topSkills(v, n) {
+    return Object.keys(v.skills).sort(function (a, b) { return (v.skills[b].updated_at || '').localeCompare(v.skills[a].updated_at || '') || v.skills[b].attempts - v.skills[a].attempts; }).slice(0, n).map(LGP.skillById);
+  }
+  function skillList(v, list) {
+    if (!list.length) return '<p class="muted">No skills practised yet. Progress appears after the first session.</p>';
+    var focus = v.child.settings.focus_areas || [];
+    return '<ul class="skills">' + list.map(function (s) {
+      var p = v.skills[s.id], st = LGP.stage(p), acc = p ? LGP.accuracy(p.attempts, p.correct) : null;
+      return '<li class="skill"><span class="sname">' + esc(s.label) + (focus.indexOf(s.id) >= 0 ? ' <span class="badge focus">🎯 Focus</span>' : '') + '</span><span class="badge ' + st.id + '"><span aria-hidden="true">' + st.icon + '</span> ' + st.label + '</span>' +
+        '<span class="bar" role="img" aria-label="' + esc(s.label) + ' ' + pct(p && p.mastery) + ' mastered"><i class="fill-' + st.id + '" style="width:' + Math.max(p && p.attempts ? 3 : 0, Math.round((p ? p.mastery : 0) * 100)) + '%"></i></span>' +
+        '<span class="meta">' + (p && p.attempts ? pct(p.mastery) + ' mastered · right ' + acc + '% of ' + p.attempts + ' tries · level ' + (p.level || 1) : 'Not started yet') + (s.std ? ' · ' + esc(s.std) : '') + '</span></li>';
+    }).join('') + '</ul>';
+  }
+  function skillsTab(v) {
+    var band = v.child.age_band;
+    var list = LGP.skills().filter(function (s) { return v.skills[s.id] || !s.ageBand || s.ageBand === band; });
+    Object.keys(v.skills).forEach(function (id) { if (!list.some(function (s) { return s.id === id; })) list.push(LGP.skillById(id)); });
+    list.sort(function (a, b) { return a.order - b.order; });
+    var counts = { mastered: 0, practising: 0, learning: 0, new: 0 };
+    list.forEach(function (s) { counts[LGP.stage(v.skills[s.id]).id]++; });
+    var domains = ['all'].concat(list.map(function (s) { return s.domain; }).filter(function (d, i, a) { return a.indexOf(d) === i; }));
+    var dl = { all: 'All', literacy: 'Reading & sounds', math: 'Math', other: 'Other' };
+    var strands = {}, openFirst = 0;
+    list.forEach(function (s) { (strands[s.domain + '|' + s.strand] = strands[s.domain + '|' + s.strand] || []).push(s); });
+    return '<div class="row" style="margin-bottom:1rem"><span class="badge mastered">★ ' + counts.mastered + ' mastered</span><span class="badge practising">◐ ' + counts.practising + ' practising</span><span class="badge learning">◔ ' + counts.learning + ' learning</span><span class="badge new">○ ' + counts.new + ' not started</span></div>' +
+      '<div class="chips" role="group" aria-label="Filter skills" style="margin-bottom:1rem">' + domains.map(function (d, i) { return '<button class="chip" data-domain="' + d + '" aria-pressed="' + (i === 0) + '">' + (dl[d] || d) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid two" id="strands">' + Object.keys(strands).map(function (k) {
+        var arr = strands[k], m = arr.filter(function (s) { return LGP.stage(v.skills[s.id]).id === 'mastered'; }).length;
+        return '<section class="card" data-d="' + esc(k.split('|')[0]) + '"><details class="strand"' + (openFirst++ < 2 ? ' open' : '') + '><summary><span>' + esc(k.split('|')[1]) + '</span><span class="badge mastered">★ ' + m + ' of ' + arr.length + '</span></summary>' + skillList(v, arr) + '</details></section>';
+      }).join('') + '</div><p class="muted small">Mastered means remembered correctly on separate days, not just once. Codes are the matching Common Core kindergarten standards.</p>';
+  }
+  function trendsTab(v) {
+    return '<div class="chips" role="group" aria-label="Date range" style="margin-bottom:1rem"><button class="chip" data-range="14" aria-pressed="true">Last 14 days</button><button class="chip" data-range="30" aria-pressed="false">Last 30 days</button></div><div id="trendBody">' + trendBody(v, 14) + '</div>';
+  }
+  function trendBody(v, n) {
+    var days = LGP.lastNDays(v.days, n);
+    var acc = days.map(function (d) { var s = LGP.sumSkills([d]); return { day: d.day, value: s.accuracy }; });
+    var bySkill = {};
+    days.forEach(function (d) { Object.keys(d.skills || {}).forEach(function (k) { var x = bySkill[k] || (bySkill[k] = { a: 0, c: 0 }); x.a += d.skills[k].attempts | 0; x.c += d.skills[k].correct | 0; }); });
+    var practised = Object.keys(bySkill).sort(function (a, b) { return bySkill[b].a - bySkill[a].a; });
+    return '<div class="grid two"><section class="card"><h2>Minutes per day</h2><p class="muted small">Dashed line: the session length you set (' + v.child.settings.session_minutes + ' min).</p>' + barChart(days, v.child.settings.session_minutes) + '</section>' +
+      '<section class="card"><h2>Right first time</h2><p class="muted small">Share of answers right on the first try, on days played.</p>' + lineChart(acc) + '</section></div>' +
+      '<section class="card" style="margin-top:1rem"><h2>Most practised in this period</h2>' + (practised.length ? '<div class="tablewrap"><table><thead><tr><th scope="col">Skill</th><th scope="col">Tries</th><th scope="col">Right</th></tr></thead><tbody>' +
+        practised.slice(0, 8).map(function (k) { return '<tr><td>' + esc(LGP.skillById(k).label) + '</td><td>' + bySkill[k].a + '</td><td>' + LGP.accuracy(bySkill[k].a, bySkill[k].c) + '%</td></tr>'; }).join('') + '</tbody></table></div>' : '<p class="muted">Nothing played in this period.</p>') + '</section>' +
+      '<details class="card" style="margin-top:1rem"><summary>Show the numbers as a table</summary><div class="tablewrap"><table><thead><tr><th scope="col">Day</th><th scope="col">Minutes</th><th scope="col">Sessions</th><th scope="col">Stars</th><th scope="col">Right first time</th></tr></thead><tbody>' +
+        days.slice().reverse().map(function (d, i) { var a = acc[days.length - 1 - i].value; return '<tr><td>' + fmtDay(d.day) + '</td><td>' + (d.minutes | 0) + '</td><td>' + (d.sessions | 0) + '</td><td>' + (d.stars | 0) + '</td><td>' + (a == null ? '—' : a + '%') + '</td></tr>'; }).join('') + '</tbody></table></div></details>';
+  }
+  function recItem(r, c) {
+    var kinds = { goal: 'Goal', support: 'Needs support', habit: 'Routine', advance: 'Ready to move on', review: 'Review' };
+    var btn = '';
+    if (r.action === 'focus' && r.skillId && (c.settings.focus_areas || []).indexOf(r.skillId) < 0) btn = '<button class="btn ghost" data-focus="' + esc(r.skillId) + '">Make it a focus area</button>';
+    else if (r.action === 'offline') btn = '<a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/offline">Offline play ideas</a>';
+    else if (r.action === 'settings') btn = '<a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/settings">Adjust the goal</a>';
+    else if (r.action === 'app') btn = '<a class="btn ghost" href="../index.html">Open the kids’ app</a>';
+    return '<div class="rec"><span class="kind">' + (kinds[r.kind] || '') + '</span><h3>' + esc(r.title) + '</h3><p class="muted">' + esc(r.why) + '</p>' + (btn ? '<div>' + btn + '</div>' : '') + '</div>';
+  }
+  function nextTab(v) {
+    var recs = LGP.recommendations(v);
+    return '<p class="muted">Ranked by what matters most right now. Each one says why.</p>' + (recs.length ? '<ul class="recs">' + recs.map(function (r) { return '<li class="card">' + recItem(r, v.child) + '</li>'; }).join('') + '</ul>' : '<div class="card empty"><div class="big" aria-hidden="true">✅</div><p>Everything is on track. Keep the routine going.</p></div>');
+  }
+  function offlineTab(v) {
+    var ideas = LGP.offlineIdeas(v, 6);
+    return '<div class="row spread noprint"><p class="muted" style="margin:0">Hands-on play for the skills that need it most. A few minutes counts.</p><button class="btn ghost" id="printIdeas">Print</button></div>' +
+      '<div class="ideas" style="margin-top:1rem">' + ideas.map(function (x) {
+        return '<article class="card idea"><div class="for">For: ' + esc(LGP.skillById(x.skillId).label) + ' · about ' + x.minutes + ' min</div><h3>' + esc(x.title) + '</h3><p>' + esc(x.how) + '</p><p class="small muted">You need: ' + esc(x.materials) + '</p></article>';
+      }).join('') + '</div>';
+  }
+
+  // ---------- Charts (inline SVG, hover + keyboard tooltips, table fallback in Trends) ----------
+  function barChart(days, goal, compact) {
+    var W = 640, H = compact ? 180 : 220, L = 34, B = 26, T = 10, max = Math.max(goal || 0, 5, Math.max.apply(null, days.map(function (d) { return d.minutes | 0; })));
+    max = Math.ceil(max / 5) * 5;
+    var bw = (W - L) / days.length, y = function (m) { return T + (H - T - B) * (1 - m / max); };
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Minutes played per day, last ' + days.length + ' days"><g class="grid">';
+    [0, max / 2, max].forEach(function (g) { s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '</text>'; });
+    s += '</g>';
+    days.forEach(function (d, i) {
+      var m = d.minutes | 0, x = L + i * bw + bw * 0.18, w = bw * 0.64, top = y(m), h = Math.max(0, y(0) - top);
+      var label = fmtDay(d.day) + ': ' + m + ' min' + (d.sessions ? ', ' + d.sessions + ' session' + (d.sessions > 1 ? 's' : '') : '');
+      s += '<rect class="hit" x="' + (L + i * bw) + '" y="' + T + '" width="' + bw + '" height="' + (H - T - B) + '" tabindex="0" data-tip="' + esc(label) + '"><title>' + esc(label) + '</title></rect>';
+      s += '<path class="bar' + (m ? '' : ' zero') + '" d="M' + x + ',' + (top + h) + 'v' + (-Math.max(0, h - 4)) + 'q0,-4 4,-4h' + (w - 8) + 'q4,0 4,4v' + Math.max(0, h - 4) + 'z"/>';
+      if (days.length <= 14 || i % 5 === 0 || i === days.length - 1) s += '<text x="' + (L + i * bw + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + new Date(d.day + 'T12:00:00').getDate() + '</text>';
+    });
+    if (goal) s += '<line class="goal" x1="' + L + '" x2="' + W + '" y1="' + y(goal) + '" y2="' + y(goal) + '"/>';
+    return s + '</svg>';
+  }
+  function lineChart(points) {
+    var W = 640, H = 220, L = 40, B = 26, T = 10, n = points.length;
+    var x = function (i) { return L + (W - L - 10) * (n > 1 ? i / (n - 1) : 0.5); }, y = function (v) { return T + (H - T - B) * (1 - v / 100); };
+    var s = '<svg class="chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Percent right first time per day"><g class="grid">';
+    [0, 50, 100].forEach(function (g) { s += '<line x1="' + L + '" x2="' + W + '" y1="' + y(g) + '" y2="' + y(g) + '"/><text x="' + (L - 6) + '" y="' + (y(g) + 4) + '" text-anchor="end">' + g + '%</text>'; });
+    s += '</g>';
+    var path = '', any = false;
+    points.forEach(function (p, i) { if (p.value == null) return; path += (any ? 'L' : 'M') + x(i) + ',' + y(p.value); any = true; });
+    if (any) s += '<path class="line" d="' + path + '"/>';
+    points.forEach(function (p, i) {
+      if (n <= 14 || i % 5 === 0 || i === n - 1) s += '<text x="' + x(i) + '" y="' + (H - 8) + '" text-anchor="middle">' + new Date(p.day + 'T12:00:00').getDate() + '</text>';
+      if (p.value == null) return;
+      var label = fmtDay(p.day) + ': ' + p.value + '% right first time';
+      s += '<circle class="hit" cx="' + x(i) + '" cy="' + y(p.value) + '" r="14" tabindex="0" data-tip="' + esc(label) + '"><title>' + esc(label) + '</title></circle><circle class="dot" cx="' + x(i) + '" cy="' + y(p.value) + '" r="4.5"/>';
+    });
+    if (!any) s += '<text x="' + (W / 2) + '" y="' + (H / 2) + '" text-anchor="middle">No answers in this period</text>';
+    return s + '</svg>';
+  }
+  var tip = document.createElement('div'); tip.className = 'tip'; tip.setAttribute('aria-hidden', 'true'); document.body.appendChild(tip);
+  function showTip(el, cx, cy) { tip.textContent = el.getAttribute('data-tip'); tip.style.display = 'block'; tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, cx + 12) + 'px'; tip.style.top = (cy - 36) + 'px'; }
+  document.addEventListener('mousemove', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) showTip(t, e.clientX, e.clientY); else tip.style.display = 'none'; });
+  document.addEventListener('focusin', function (e) { var t = e.target.closest && e.target.closest('[data-tip]'); if (t) { var r = t.getBoundingClientRect(); showTip(t, r.left + r.width / 2, r.top); } else tip.style.display = 'none'; });
+
+  function wireChild(v, tab) {
+    $$('[data-focus]').forEach(function (b) {
+      b.onclick = async function () {
+        var c = JSON.parse(JSON.stringify(v.child));
+        c.settings.focus_areas = (c.settings.focus_areas || []).concat([b.dataset.focus]).slice(-3);
+        b.disabled = true;
+        await store.saveChild(c);
+        toast(LGP.skillById(b.dataset.focus).label + ' is now a focus area');
+        render();
+      };
+    });
+    if (tab === 'skills') $$('[data-domain]').forEach(function (b) {
+      b.onclick = function () {
+        $$('[data-domain]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); });
+        $$('#strands > section').forEach(function (s) { s.hidden = b.dataset.domain !== 'all' && s.dataset.d !== b.dataset.domain; });
+      };
+    });
+    if (tab === 'trends') $$('[data-range]').forEach(function (b) {
+      b.onclick = function () { $$('[data-range]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#trendBody').innerHTML = trendBody(v, +b.dataset.range); };
+    });
+    var p = $('#printIdeas'); if (p) p.onclick = function () { window.print(); };
+  }
+
+  // ---------- Child settings (also "Add a child") ----------
+  async function childSettings(id) {
+    var c;
+    if (id) { var v = await store.loadView(id); if (!v) return go('#/family'); c = v.child; }
+    else {
+      if (store.mode === 'device') return go('#/family');
+      c = LGP.withDefaults({ theme: 'cars', avatar: '🚗', age_band: 'k' });
+    }
+    editing = JSON.parse(JSON.stringify(c));
+    var s = editing.settings, band = editing.age_band;
+    var skillOpts = LGP.skills().filter(function (x) { return !x.ageBand || x.ageBand === band; });
+    if (!skillOpts.length) skillOpts = LGP.skills();
+    var seg = function (name, vals, cur, fmt) { return '<div class="seg" role="radiogroup" aria-label="' + esc(name) + '">' + vals.map(function (x) { return '<button type="button" role="radio" data-seg="' + esc(name) + '" data-v="' + x + '" aria-checked="' + (String(x) === String(cur)) + '">' + (fmt ? fmt(x) : x) + '</button>'; }).join('') + '</div>'; };
+    var html = (id ? childHeader(c, 'settings') : '<h1>Add a child</h1><p class="muted">Only what the app needs. No birthdate, photo or last name.</p>') +
+      '<div class="chips subnav" role="group" aria-label="Settings sections"><button type="button" class="chip" data-sub="profile" aria-pressed="true">Profile & theme</button><button type="button" class="chip" data-sub="learning" aria-pressed="false">Sessions</button><button type="button" class="chip" data-sub="goals" aria-pressed="false">Focus & goals</button></div>' +
+      '<form id="settingsForm" novalidate data-sub><div class="grid two">' +
+      '<section class="card" data-group="profile"><h2>Profile</h2>' +
+      '<div class="field"><label for="dname">First name or nickname <span class="hint">(optional, shown in the app)</span></label><input id="dname" type="text" maxlength="24" autocomplete="off" value="' + esc(editing.display_name) + '"></div>' +
+      '<div class="field"><label id="avl">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="avl">' + LGP.AVATARS.map(function (a) { return '<button type="button" class="av" role="radio" data-av="' + a + '" aria-checked="' + (a === editing.avatar) + '" aria-label="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
+      '<div class="field"><label for="band">Age group</label><select id="band">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</select></div></section>' +
+      '<section class="card" data-group="profile"><h2>Theme</h2><p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
+      LGP.THEMES.map(function (t) { return '<button type="button" class="theme" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
+      '<section class="card" data-group="learning"><h2>Sessions</h2>' +
+      '<div class="field"><label>Session length</label>' + seg('session_minutes', [5, 10, 15, 20], s.session_minutes, function (x) { return x + ' min'; }) + '<p class="hint" style="margin-top:.4rem">The app ends each session with a finish line after this long. 10 minutes suits most 5-year-olds.</p></div>' +
+      '<div class="field"><label>Days per week goal</label>' + seg('daily_goal_days', [3, 4, 5, 6, 7], s.daily_goal_days) + '</div>' +
+      '<div class="field"><label class="check"><input type="checkbox" id="quiet"' + (s.quiet_hours ? ' checked' : '') + '> Quiet hours (the app says "time to rest")</label><div class="row" id="quietTimes"' + (s.quiet_hours ? '' : ' hidden') + '><div style="flex:1"><label for="qs" class="hint">From</label><input id="qs" type="time" value="' + esc(s.quiet_hours ? s.quiet_hours.start : '19:30') + '"></div><div style="flex:1"><label for="qe" class="hint">Until</label><input id="qe" type="time" value="' + esc(s.quiet_hours ? s.quiet_hours.end : '07:00') + '"></div></div></div>' +
+      '<label class="check"><input type="checkbox" id="hints"' + (s.audio_hints ? ' checked' : '') + '> Spoken hints after a wrong answer</label></section>' +
+      '<section class="card" data-group="goals"><h2>Focus areas <span class="hint">(up to 3)</span></h2><p class="muted small">Focus skills come up in every session until they are mastered.</p><div class="chips" role="group" aria-label="Focus areas">' +
+      skillOpts.map(function (x) { return '<button type="button" class="chip" data-fa="' + x.id + '" aria-pressed="' + ((s.focus_areas || []).indexOf(x.id) >= 0) + '">' + esc(x.label) + '</button>'; }).join('') + '</div></section>' +
+      '<section class="card" data-group="goals"><h2>Goals</h2><p class="muted small">Set a date to master a skill. Next steps warn you early if a goal is at risk.</p><div id="goals"></div>' +
+      '<div class="row" style="margin-top:.75rem"><div style="flex:2;min-width:180px"><label for="gskill" class="hint">Skill</label><select id="gskill">' + skillOpts.map(function (x) { return '<option value="' + x.id + '">' + esc(x.label) + '</option>'; }).join('') + '</select></div><div style="flex:1;min-width:140px"><label for="gdate" class="hint">By</label><input id="gdate" type="date" value="' + LGP.iso(Date.now() + 28 * 86400000) + '"></div><button type="button" class="btn ghost" id="addGoal" style="align-self:flex-end">Add goal</button></div></section>' +
+      (id ? '<section class="card" data-group="learning"><h2>' + (store.mode === 'device' ? 'Reset this device' : 'Remove child') + '</h2><p class="muted small">' + (store.mode === 'device' ? 'Clears this child’s progress and settings from this device.' : 'Deletes this profile and all of its progress for good.') + '</p><button type="button" class="btn danger" id="delChild">' + (store.mode === 'device' ? 'Reset progress on this device' : 'Delete ' + esc(nameOf(c))) + '</button></section>' : '') +
+      '</div><div class="savebar"><a class="btn ghost" href="' + (id ? '#/child/' + encodeURIComponent(id) + '/overview' : '#/family') + '">Cancel</a><button class="btn primary" id="save">' + (id ? 'Save changes' : 'Add child') + '</button></div></form>';
+    paint(html, id ? nameOf(c) + ' · Settings' : 'Add a child');
+    drawGoals();
+    var showGroup = function (g) {
+      $$('[data-sub]').forEach(function (x) { if (x.dataset.sub) x.setAttribute('aria-pressed', x.dataset.sub === g); });
+      $$('section[data-group]').forEach(function (sec) { sec.style.display = sec.dataset.group === g ? '' : 'none'; });
+    };
+    $$('.subnav [data-sub]').forEach(function (b) { b.onclick = function () { showGroup(b.dataset.sub); }; });
+    showGroup('profile');
+    $$('[data-av]').forEach(function (b) { b.onclick = function () { editing.avatar = b.dataset.av; $$('[data-av]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
+    $$('[data-theme]').forEach(function (b) { b.onclick = function () { editing.theme = b.dataset.theme; $$('[data-theme]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
+    $$('[data-seg]').forEach(function (b) { b.onclick = function () { editing.settings[b.dataset.seg] = +b.dataset.v; $$('[data-seg="' + b.dataset.seg + '"]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
+    $$('[data-fa]').forEach(function (b) {
+      b.onclick = function () {
+        var fa = editing.settings.focus_areas = editing.settings.focus_areas || [], i = fa.indexOf(b.dataset.fa);
+        if (i >= 0) fa.splice(i, 1);
+        else { if (fa.length >= 3) { toast('Up to 3 focus areas. Remove one first.'); return; } fa.push(b.dataset.fa); }
+        b.setAttribute('aria-pressed', i < 0);
+      };
+    });
+    $('#quiet').onchange = function () { $('#quietTimes').hidden = !this.checked; };
+    $('#addGoal').onclick = function () {
+      var sid = $('#gskill').value, by = $('#gdate').value;
+      if (!by) return toast('Pick a date');
+      editing.settings.goals = (editing.settings.goals || []).filter(function (g) { return g.skill_id !== sid; }).concat([{ skill_id: sid, target: 'mastered', by: by }]);
+      drawGoals(); toast('Goal added. Save to keep it.');
+    };
+    var del = $('#delChild');
+    if (del) del.onclick = function () {
+      confirmBox(store.mode === 'device' ? 'Reset this device?' : 'Delete ' + nameOf(c) + '?', store.mode === 'device' ? 'Progress and settings on this device will be cleared. This can’t be undone.' : 'This deletes the profile and all of its progress from every device. This can’t be undone.', store.mode === 'device' ? 'Reset' : 'Delete', async function () {
+        await store.deleteChild(c.id); toast(store.mode === 'device' ? 'This device was reset' : 'Profile deleted'); go('#/family');
+      });
+    };
+    $('#settingsForm').onsubmit = async function (e) {
+      e.preventDefault();
+      editing.display_name = $('#dname').value.trim().slice(0, 24);
+      editing.age_band = $('#band').value;
+      editing.settings.audio_hints = $('#hints').checked;
+      editing.settings.quiet_hours = $('#quiet').checked ? { start: $('#qs').value || '19:30', end: $('#qe').value || '07:00' } : null;
+      var btn = $('#save'); btn.disabled = true;
+      try {
+        var saved = await store.saveChild(editing);
+        toast(id ? 'Saved' : nameOf(saved) + ' was added');
+        go('#/child/' + encodeURIComponent(saved.id) + '/overview');
+      } catch (err) { btn.disabled = false; toast(err.message); }
+    };
+  }
+  function drawGoals() {
+    var g = editing.settings.goals || [];
+    $('#goals').innerHTML = g.length ? g.map(function (x, i) {
+      return '<div class="goal-row"><span>Master <b>' + esc(LGP.skillById(x.skill_id).label) + '</b></span><span class="muted small">by ' + fmtDay(x.by, { month: 'short', day: 'numeric', year: 'numeric' }) + '</span><button type="button" class="btn link" data-rmgoal="' + i + '" aria-label="Remove goal for ' + esc(LGP.skillById(x.skill_id).label) + '">Remove</button></div>';
+    }).join('') : '<p class="muted small">No goals yet.</p>';
+    $$('[data-rmgoal]').forEach(function (b) { b.onclick = function () { editing.settings.goals.splice(+b.dataset.rmgoal, 1); drawGoals(); }; });
+  }
+
+  // ---------- Weekly report ----------
+  async function report(id) {
+    var v = await store.loadView(decodeURIComponent(id || ''));
+    if (!v) return go('#/family');
+    var c = v.child, w = LGP.weekStats(v), recs = LGP.recommendations(v).slice(0, 3), ideas = LGP.offlineIdeas(v, 2);
+    var wk = LGP.lastNDays(v.days, 7), changed = {};
+    wk.forEach(function (d) { Object.keys(d.skills || {}).forEach(function (k) { changed[k] = 1; }); });
+    var list = Object.keys(changed).map(LGP.skillById).sort(function (a, b) { return a.order - b.order; });
+    paint('<div class="report stack"><div class="row spread noprint"><a href="#/child/' + encodeURIComponent(c.id) + '/overview">← Back</a><button class="btn primary" id="print">Print or save as PDF</button></div>' +
+      '<div class="card"><h1>' + esc(possessive(c)) + ' week</h1><p class="muted">' + fmtDay(wk[0].day, { month: 'long', day: 'numeric' }) + ' to ' + fmtDay(wk[6].day, { month: 'long', day: 'numeric', year: 'numeric' }) + '</p>' +
+      '<div class="kpis">' + kpi('Minutes', w.minutes, 'goal ' + w.goalMinutes) + kpi('Days played', w.daysPlayed + ' of 7', 'goal ' + w.goalDays) + kpi('Right first time', w.accuracy == null ? '—' : w.accuracy + '%', w.attempts + ' answers') + kpi('Skills mastered', w.mastered, 'in total') + '</div></div>' +
+      '<div class="card"><h2>Skills practised this week</h2>' + skillList(v, list) + '</div>' +
+      '<div class="card"><h2>Next steps</h2>' + (recs.length ? '<ol>' + recs.map(function (r) { return '<li><b>' + esc(r.title) + '.</b> ' + esc(r.why) + '</li>'; }).join('') + '</ol>' : '<p>On track.</p>') + '</div>' +
+      '<div class="card"><h2>Try at home</h2><ul>' + ideas.map(function (x) { return '<li><b>' + esc(x.title) + '</b> (' + esc(LGP.skillById(x.skillId).label) + '): ' + esc(x.how) + '</li>'; }).join('') + '</ul></div></div>', possessive(c) + ' week');
+    $('#print').onclick = function () { window.print(); };
+  }
+
+  // ---------- Account & privacy ----------
+  async function account() {
+    var cloud = store.mode === 'cloud', user = cloud ? await LGCloud.currentUser().catch(function () { return null; }) : null;
+    paint('<h1>Account</h1><div class="grid two">' +
+      '<section class="card"><h2>' + (cloud ? 'Signed in' : store.mode === 'demo' ? 'Demo' : 'This device') + '</h2>' +
+      (cloud ? '<p>' + esc(user && user.email) + '</p><div class="row"><a class="btn ghost" href="#/reset">Change password</a><button class="btn ghost" id="signout">Sign out</button></div>'
+             : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signup">Create an account</a>' : '')) +
+      (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
+      '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
+      (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>', 'Account');
+    var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
+    var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
+    $('#export').onclick = async function () {
+      var kids = await store.listChildren(), out = { exported_at: new Date().toISOString(), mode: store.mode, children: [] };
+      for (var i = 0; i < kids.length; i++) { var v = await store.loadView(kids[i].id); out.children.push({ profile: v.child, skills: v.skills, daily_activity: v.days }); }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
+      a.download = 'learning-garage-data-' + LGP.today() + '.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      toast('Download started');
+    };
+    var da = $('#delAcct');
+    if (da) da.onclick = function () {
+      confirmBox('Delete your account?', 'This permanently deletes your account, every child profile and all progress. This can’t be undone.', 'Delete everything', async function () {
+        await LGCloud.deleteMyAccount(); setMode(null); toast('Your account was deleted'); go('#/');
+      });
+    };
+  }
+  function privacy() {
+    paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
+      '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no tracking and no third-party analytics.</p>' +
+      '<h2>What we store</h2><ul><li><b>Parent account:</b> your email and a password (stored hashed by our account provider, Supabase).</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
+      '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts or device identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
+      '<h2>Without an account</h2><p>If you don’t create an account, everything stays in the browser on your device and nothing is sent anywhere.</p>' +
+      '<h2>Who can see it</h2><p>Only you, when signed in. Database rules make every row readable only by the parent who owns it.</p>' +
+      '<h2>Your choices</h2><ul><li>Download all your data from Account → Download my data.</li><li>Delete a child from the child’s Settings, or delete your whole account from Account. Deletion removes all progress.</li></ul>' +
+      '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why only parents have accounts.</p>' +
+      '<a class="btn ghost" href="#/">Back</a></div>', 'Privacy');
+  }
+
+  // ---------- Start ----------
+  var redirect = LGCloud.consumeAuthRedirect();
+  if (redirect) { setMode('cloud'); if (redirect === 'recovery') location.hash = '#/reset'; else if (!location.hash || location.hash === '#') location.hash = '#/family'; }
+  window.addEventListener('hashchange', render);
+  render();
+})();
