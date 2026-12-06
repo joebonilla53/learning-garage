@@ -545,7 +545,10 @@ function nextLetter() {
   let t; do { t = pick(current); } while (t === letterTarget && current.length > 1);
   letterTarget = t;
   const pool = lettersUpTo(Math.max(state.letters.level, 2)).filter(l => !sameSound(l, letterTarget));
-  const opts = shuffle([letterTarget, ...pickDistinct(pool, 3, [letterTarget])]);
+  // Distractors must not clash with each other either (EDU-05: never C, K and Q together).
+  const distract = [];
+  for (const l of shuffle(pool)) { if (distract.length < 3 && l !== letterTarget && !distract.some(d => sameSound(d, l))) distract.push(l); }
+  const opts = shuffle([letterTarget, ...distract]);
   const [emoji, word] = KEYWORDS[letterTarget];
   document.getElementById('letterKeyword').textContent = emoji;
   document.getElementById('letterPrompt').textContent = letterTarget === 'X' ? word + ' ends with…' : word + ' starts with…';
