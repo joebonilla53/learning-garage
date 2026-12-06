@@ -34,7 +34,7 @@ No long scrolls: every page is split into tabs. Mobile first, 3 taps or fewer to
 - **Privacy** page: what we store and what we never store
 - **Weekly report**: print-friendly page per child
 
-Gate 0 score (planned): Nielsen heuristics PASS (status, plain words, undo for deletes, consistency), WCAG 2.2 AA PASS planned (axe run in tests), page length PASS (tabs), nav depth PASS (≤3), no placeholder text PASS, readable type ≥16px PASS. Lighthouse: UNVERIFIED unless run.
+Gate 0 score: Nielsen heuristics PASS (status, plain words, undo for deletes, consistency), WCAG 2.2 AA PASS planned (axe run in tests), page length PASS (tabs), nav depth PASS (≤3), no placeholder text PASS, readable type ≥16px PASS. Lighthouse: UNVERIFIED unless run.
 
 ## 4. Modes
 | Mode | When | Data source |
@@ -58,17 +58,34 @@ Tests: `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and o
 |---|---|---|---|---|
 | PS-01 | Shared backend schema with row-level security; a parent can only reach their own rows | Claude | schema review; RLS policies in schema.sql | Built |
 | PS-02 | Zero-dependency cloud client: sign up/in/out, reset password, children CRUD, progress push with offline queue | Claude | parents.mjs "cloud:" checks | Built |
-| PS-03 | Parent sign in, create account, forgot/reset password, friendly errors | Claude | parents-site "auth" checks | Planned |
-| PS-04 | Multiple child profiles: add, edit, delete (with confirm) | Claude | parents-site "children" | Planned |
-| PS-05 | Theme per child from six themes, not tied to gender; avatar emoji | Claude | parents-site "theme" | Planned |
-| PS-06 | Learning settings: session length, days per week, focus areas, goals with dates, quiet hours | Claude | parents-site "settings saved" | Planned |
-| PS-07 | Dashboard: mastery by skill, accuracy, minutes vs goal, streak | Claude | parents-site "dashboard" | Planned |
-| PS-08 | Trends: minutes per day and accuracy over 14/30 days, with table view | Claude | parents-site "trends" | Planned |
-| PS-09 | Recommendations with reasons, one tap to make a focus area | Claude | parents-site "next steps" | Planned |
-| PS-10 | Offline activity ideas tied to the weakest skills, printable | Claude | parents-site "offline play" | Planned |
-| PS-11 | Weekly report, print-friendly | Claude | parents-site "report" | Planned |
-| PS-12 | Works without cloud: This-device mode and Demo mode | Claude | parents-site "device/demo" | Planned |
-| PS-13 | Privacy: privacy page, export my data, delete account, minimal child data | Claude | parents-site "privacy" | Planned |
-| PS-14 | UI gate: axe 0 serious/critical, 44px targets, 16px text, no page over ~3 screens at 390px | Claude | parents-site "ui gate" | Planned |
+| PS-03 | Parent sign in, create account, forgot/reset password, friendly errors | Claude | parents-site "auth" checks | Built |
+| PS-04 | Multiple child profiles: add, edit, delete (with confirm) | Claude | parents-site "children" | Built |
+| PS-05 | Theme per child from six themes, not tied to gender; avatar emoji | Claude | parents-site "theme" | Built |
+| PS-06 | Learning settings: session length, days per week, focus areas, goals with dates, quiet hours | Claude | parents-site "settings saved" | Built |
+| PS-07 | Dashboard: mastery by skill, accuracy, minutes vs goal, streak | Claude | parents-site "dashboard" | Built |
+| PS-08 | Trends: minutes per day and accuracy over 14/30 days, with table view | Claude | parents-site "trends" | Built |
+| PS-09 | Recommendations with reasons, one tap to make a focus area | Claude | parents-site "next steps" | Built |
+| PS-10 | Offline activity ideas tied to the weakest skills, printable | Claude | parents-site "offline play" | Built |
+| PS-11 | Weekly report, print-friendly | Claude | parents-site "report" | Built |
+| PS-12 | Works without cloud: This-device mode and Demo mode | Claude | parents-site "device/demo" | Built |
+| PS-13 | Privacy: privacy page, export my data, delete account, minimal child data | Claude | parents-site "privacy" | Built |
+| PS-14 | UI gate: axe 0 serious/critical, 44px targets, 16px text, no page over ~3 screens at 390px | Claude | parents-site "ui gate" | Built |
 | PS-15 | Custom domain learn.leadthewaylogistics.info | Joe | DNS + Pages setting (guide) | Waiting on Joe |
 | PS-16 | Supabase project created and keys added | Joe | guide steps | Waiting on Joe |
+
+## 7. UI gate results (Gate 1, automated in tests/parents-site.mjs)
+| Check | Result |
+|---|---|
+| axe-core WCAG 2.2 AA, 0 serious/critical, 17 screens at 390 and 1440 | PASS |
+| Touch targets ≥ 44px | PASS |
+| Body text ≥ 16px | PASS |
+| Mobile page length ≤ ~2,600px at 390 (skills in collapsible strands, settings split in 3 sections) | PASS (tallest 2,181px) |
+| Nav depth ≤ 3 taps | PASS (Family → child → tab) |
+| No placeholder text, no broken links | PASS (all copy real; demo labelled as demo) |
+| Lighthouse | UNVERIFIED (not run in this session) |
+| Cross-family review (Gate 2) | UNVERIFIED: Codex/ChatGPT lanes not run here; Claude review only |
+
+## 8. Advisory (non-blocking, owner Claude)
+- On a shared tablet the kids' app and parent site share one sign-in (same site). The parent site's This-device mode has a grown-up check; cloud mode relies on the child not knowing /parents/. A parent PIN is the next step if needed.
+- Supabase free projects pause after about a week with no activity; any use of the app keeps it awake, and a paused project resumes from the dashboard.
+- Dark mode not built yet.
