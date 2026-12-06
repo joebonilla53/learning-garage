@@ -1,23 +1,26 @@
-# Requirements — Sight Words Lucito
+# Requirements — Lucito Learning
 
 ## Problem
-Lucito is 5, pre-reader, counts to ~20. Recognizes environmental print (Texas on signs, Toyota on cars). Needs audio-first sight word practice that feels like play, not school.
+Lucito is 5, a pre-reader, and counts to about 20 (one-to-one counting still needs practice). He recognizes environmental print (Texas on signs, Toyota on cars) and loves cars. He needs short, audio-first practice that feels like play, and his parent needs a quick way to see what he's learning.
 
 ## Goals
-1. Learn Dolch pre-primer 40 words over 4 weeks (10/week).
-2. Every interaction is spoken — no reading required to play.
-3. Car-themed visuals and scenarios to leverage his existing interest.
-4. Dashboard shows weekly completion and accuracy for Joe to review.
-5. Friday mastery test: 80% pass threshold to unlock next week's words.
-6. Zero cost, zero accounts for Lucito. One HTML file.
+1. **Sight words:** learn the 40 Dolch pre-primer words over 4 weeks (10 per week).
+2. **Counting:** accurate one-to-one counting and number recognition up to 20.
+3. **Letters:** connect letters A–Z to their sounds (first sound of a keyword).
+4. Every instruction is spoken: no reading needed to play.
+5. Car-themed visuals where possible.
+6. **Parent check-in:** one screen showing progress, accuracy, what needs practice, and recent play days.
+7. **Check on learning:** Friday Word Race (8 of 10 to unlock the next week); counting and letters level up at 80% of the last 10 answers.
+8. Zero cost, no accounts, works offline after first load.
 
-## Non-Goals
-- No accounts, logins, or cloud sync (localStorage only).
-- No ads, timers, or failure states that feel punitive.
-- No text-only instructions — voice covers everything.
-- Not a general reading app; sight words only for now.
+## Non-goals (for now)
+- No accounts, logins, or cloud sync (on-device storage only).
+- No ads, timers, or punishing failure states.
+- No text-only instructions.
+- Older age groups: planned, see ROADMAP.md.
 
-## Success Criteria
-- Lucito can independently open the app and complete a 5-minute session.
-- After 4 weeks, he recognizes all 40 words in the mastery test.
-- Joe can see per-word accuracy and weekly progress on the dashboard.
+## Success criteria
+- Lucito can open the app and finish a 5–10 minute session on his own.
+- After 4 weeks he passes the Word Race for all 4 weeks.
+- He reaches counting level 4 (to 20) and letters level 4 (U–Z).
+- His parent can answer "what is he working on and what does he need help with?" from the check-in screen in under a minute.

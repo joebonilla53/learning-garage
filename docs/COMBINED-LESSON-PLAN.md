@@ -15,13 +15,13 @@
 - Offline: Count household items, letter hunts.
 
 ## Week 3: Numbers to 15 + Letters N–T + Sight Words Week 3
-- Introduce simple addition with objects (two groups).
+- Introduce simple addition with objects (two groups), offline for now (in the app roadmap).
 - Mastery test on Friday for current week words.
 
 ## Week 4: Numbers to 20 + Letters U–Z + Sight Words Week 4
 - Full review. Friday mastery test.
 - Celebrate with extra stars and offline play.
 
-**Progression:** Advance numbers/letters only when ~80% accurate. Dashboard tracks sight words; stars track counting/letters.
+**Progression:** Advance numbers/letters only when ~80% accurate. The app levels counting and letters up automatically at 8 of the last 10 right. The Grown-ups check-in screen shows progress for all three.
 
 **Evidence base:** Science of Reading (letter-sound + phonemic awareness), WWC Teaching Math to Young Children (developmental number progression, daily practice).
