@@ -1,6 +1,6 @@
 # ACE plan: Learning Garage (family-edtech)
 
-PROJECT: family-edtech · lane: sight-words-lucito · owner: Joe · v1.0, 2026-12-06
+PROJECT: family-edtech · lane: learning-garage (was sight-words-lucito) · owner: Joe · v1.1, 2026-12-06
 Rules applied: ACE Operating Rule (decision rule, batched Joe gate, retro-to-checks), SDLC R11/R14/R24, R-BUILD-GATE-QC, R-UI-QA-QC-GATE, child-safety overlay, family-edtech profile rules.
 
 ## 1. Goal
@@ -21,8 +21,8 @@ Tests live in `tests/smoke.mjs` and run with `npm test` locally and on every PR 
 | PAR-01 | Grown-up check-in behind a math gate: levels, accuracy, words to practice, last 7 days, offline activity | Claude | smoke 7 | Done |
 | PAR-02 | Child's first name is set on the device only, never stored in the repo | Claude | smoke 1, 7 | Done |
 | SAFE-01 | No accounts, no ads, no links out, no data leaves the device (child-safety, COPPA) | Claude | code review: no network calls besides loading the app | Done |
-| SAFE-02 | No child personal details in repo docs (R14, family-edtech profile) | Claude | grep review in PR | Done in docs; repo name still has it (see J3) |
-| DEV-01 | Installs to the home screen and works offline (manifest + offline cache) | Claude | smoke 8 | Done; needs Pages (J1) |
+| SAFE-02 | No child personal details in repo docs (R14, family-edtech profile) | Claude | grep review in PR | Done; repo renamed (J3) |
+| DEV-01 | Installs to the home screen and works offline (manifest + offline cache) | Claude | smoke 8 | Done |
 | DEV-02 | Progress from the earlier two apps carries over | Claude | smoke 1 | Done |
 | UI-01 | Kid screens fit one tablet screen; answer buttons at least 100px (UI gate) | Claude | smoke 9 | Done |
 | QA-01 | 10-minute smoke test on the Fire HD 10 with a parent present (R24) | Joe | checklist in BUILD.md | Waiting on J2 |
@@ -35,16 +35,16 @@ Tests live in `tests/smoke.mjs` and run with `npm test` locally and on every PR 
 | Review | YES: Claude review + automated checks. Codex/ChatGPT review lanes not run in this session (substitute labeled per gate line 6) |
 | Child-safety check | YES: SAFE-01, SAFE-02 |
 | Joe's yes on scope | This thread: "build these instructions and plan, execute" (2026-12-06) |
-| Publish | NOT YET: needs J1 |
+| Publish | YES: Joe's go-ahead 2026-12-06 ("get these done without asking me") |
 
 R11: nothing open is P0. Advisory items are in section 6.
 
 ## 4. 🚨 Joe gate: one batched checklist
 Only these need you. Everything else was decided and built.
 
-- [ ] **J1 Publish to the tablet.** Merge PR #1, then turn on GitHub Pages: repo Settings → Pages → Source "Deploy from a branch", Branch `main`, folder `/ (root)` → Save. The ACE handoff from 11/17 found the live link returning 404, so Pages is probably off now.
-- [ ] **J2 Tablet check (10 min, R24).** On the Fire HD 10, open https://joebonilla53.github.io/sight-words-lucito/ in Silk → menu → Add to Home screen. Open it, tap Grown-ups, enter his first name, then play one Today's Drive with him. Tell me anything that looks wrong or that he got stuck on.
-- [ ] **J3 Privacy of the repo.** The repo is public and its name includes his nickname. Pick one: (a) keep it public and rename it (e.g. `learning-garage`; the Pages link changes), or (b) make it private (free GitHub Pages needs a public repo, so we'd host elsewhere). Recommendation: (a).
+- [x] **J1 Publish to the tablet.** Done 2026-12-06 on Joe's go-ahead. Merge PR #1, then turn on GitHub Pages: repo Settings → Pages → Source "Deploy from a branch", Branch `main`, folder `/ (root)` → Save. The ACE handoff from 11/17 found the live link returning 404, so Pages is probably off now.
+- [ ] **J2 Tablet check (10 min, R24).** On the Fire HD 10, open https://joebonilla53.github.io/learning-garage/ in Silk → menu → Add to Home screen. Open it, tap Grown-ups, enter his first name, then play one Today's Drive with him. Tell me anything that looks wrong or that he got stuck on.
+- [x] **J3 Privacy of the repo.** Done 2026-12-06: renamed to `learning-garage` (option a). The repo is public and its name includes his nickname. Pick one: (a) keep it public and rename it (e.g. `learning-garage`; the Pages link changes), or (b) make it private (free GitHub Pages needs a public repo, so we'd host elsewhere). Recommendation: (a).
 
 ## 5. Execution
 | Sprint | Scope | Status |

@@ -9,7 +9,7 @@
 
 ## Deploy (free)
 1. GitHub Settings → Pages → Branch: `main`, folder: root.
-2. Live at https://joebonilla53.github.io/sight-words-lucito/ a minute or two after each merge.
+2. Live at https://joebonilla53.github.io/learning-garage/ a minute or two after each merge.
 
 ## Fire tablet install
 1. Open the link in Silk, menu → Add to Home screen, name it "Learning Garage".
@@ -17,7 +17,7 @@
 3. Progress is stored in the tablet's browser. Don't clear browser data.
 
 ## ACE
-- Tag: family-edtech / sight-words-lucito. Plan, REQ ids and the Joe gate: [ACE-PLAN.md](ACE-PLAN.md).
+- Tag: family-edtech / learning-garage. Plan, REQ ids and the Joe gate: [ACE-PLAN.md](ACE-PLAN.md).
 - Retro lessons become automatic checks in `tests/smoke.mjs`, not notes.
 
 ## Tablet checklist (R24, parent present)

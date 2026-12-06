@@ -25,7 +25,7 @@ Open `index.html` in any browser. No build or server needed. Deep links: `index.
 
 Automated checks: `npm install && npx playwright install chromium && npm test` (also run on every pull request).
 
-Live on GitHub Pages: https://joebonilla53.github.io/sight-words-lucito/
+Live on GitHub Pages: https://joebonilla53.github.io/learning-garage/
 
 On a Fire tablet: open the link in Silk, then menu → Add to Home screen. `counting-letters.html` still works for old shortcuts and forwards to the counting game.
 
@@ -43,4 +43,4 @@ On a Fire tablet: open the link in Silk, then menu → Add to Home screen. `coun
 Started as two separate Grok-built pages (a sight-words app and a "Buddy" counting/letters game). In December 2026 they were merged into this single app with one progress store and a parent check-in.
 
 ## ACE tag
-Project: family-edtech. Lane: sight-words-lucito (app name Learning Garage). Owner: Joe. Status: consolidated, waiting on publish (see docs/ACE-PLAN.md).
+Project: family-edtech. Lane: learning-garage (formerly sight-words-lucito). Owner: Joe. Status: live on GitHub Pages; tablet check pending (see docs/ACE-PLAN.md).
