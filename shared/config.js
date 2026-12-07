@@ -7,11 +7,11 @@
 // Never paste a service account key (a JSON file with "private_key") here.
 window.LG_CONFIG = {
   firebase: {
-    apiKey: '',
-    authDomain: '',
-    projectId: '',
-    storageBucket: '',
-    messagingSenderId: '',
-    appId: ''
+    apiKey: 'AIzaSyBIqeQu545a26o4sOHFTHLanJe3ZPi0-vU',
+    authDomain: 'core-period-476615-t1.firebaseapp.com',
+    projectId: 'core-period-476615-t1',
+    storageBucket: 'core-period-476615-t1.firebasestorage.app',
+    messagingSenderId: '436564787411',
+    appId: '1:436564787411:web:01979801cb5793bdcf1426'
   }
 };
