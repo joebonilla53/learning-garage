@@ -1,0 +1,151 @@
+// Smoke test for the Firebase integration (shared/cloud.js, shared/config.js, firebase/firestore.rules).
+// Run: npm test (or node tests/cloud.mjs). The Firebase SDK is replaced by tests/fake-firebase.mjs through Playwright
+// request routing, so this never touches a real Google project. Exits non-zero on any failure.
+import { chromium } from 'playwright';
+import http from 'node:http';
+import { readFile, readdir } from 'node:fs/promises';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { useFakeFirebase, fakeDb, docsUnder, FAKE_CONFIG } from './fake-firebase.mjs';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const server = http.createServer(async (req, res) => {
+  let path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (path.endsWith('/')) path += 'index.html';
+  const file = join(root, path);
+  if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+  try { const body = await readFile(file); res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' }); res.end(body); }
+  catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+const results = [];
+const check = (name, ok, detail = '') => { results.push({ name, ok: !!ok }); console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`); };
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
+
+// ---------- 1. Config and rules files ----------
+{
+  const cfg = await readFile(join(root, 'shared/config.js'), 'utf8');
+  const blank = {}; new Function('window', cfg)(blank);
+  const f = blank.LG_CONFIG && blank.LG_CONFIG.firebase;
+  check('config: shared/config.js has a firebaseConfig with the six web-app fields',
+    f && ['apiKey', 'authDomain', 'projectId', 'storageBucket', 'messagingSenderId', 'appId'].every(k => k in f));
+  check('config: no service-account secrets in the config', !/private_key|client_secret|service_account/i.test(cfg.replace(/\/\/.*$/gm, '')));
+  const rules = await readFile(join(root, 'firebase/firestore.rules'), 'utf8');
+  check('rules: firestore.rules exists and uses rules version 2', /rules_version\s*=\s*'2'/.test(rules) && /service cloud\.firestore/.test(rules));
+  check('rules: every path is under parents/{uid} and owner-only', /match \/parents\/\{uid\}/.test(rules) && /request\.auth\.uid == uid/.test(rules)
+    && !/if\s+true/.test(rules) && !/match \/\{document=\*\*\}/.test(rules));
+  check('rules: child documents only accept the app\'s fields (no birthdate, photo or email)', /hasOnly\(\['display_name', 'avatar', 'theme', 'age_band', 'settings', 'progress', 'created_at'\]\)/.test(rules));
+  const left = [];
+  for (const dir of ['shared', 'parents', 'js']) for (const f of await readdir(join(root, dir))) if (/supabase/i.test(await readFile(join(root, dir, f), 'utf8'))) left.push(dir + '/' + f);
+  check('cleanup: no Supabase code left in the app or parent site', !left.length, left.join(', '));
+}
+
+// ---------- 2. Blank config: device only, nothing downloaded ----------
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const { sdkRequests } = await useFakeFirebase(page, {});
+  await page.goto(base + 'index.html');
+  await page.setContent('<html><body></body></html>');
+  await page.evaluate(() => localStorage.clear());
+  await page.addScriptTag({ content: 'window.LG_CONFIG = { firebase: { apiKey: "", projectId: "", appId: "" } };' });
+  await page.addScriptTag({ content: cloudSrc });
+  check('cloud: off when config is blank (app stays device-only)', await page.evaluate(() => LGCloud.enabled() === false && LGCloud.session() === null));
+  const r = await page.evaluate(() => LGCloud.pushProgress('device', { skills: { 'letters.names': { attempts: 2, correct: 2, mastery: 0.1, level: 1 } } }));
+  check('cloud: progress is kept on this device with no cloud', r.local && await page.evaluate(() => !!LGCloud.localSummary('device').skills['letters.names']));
+  const e = await page.evaluate(() => LGCloud.signInWithGoogle().then(() => 'ok', e => e.code));
+  check('cloud: sign-in says not set up, and the Firebase SDK is never downloaded', e === 'not_configured' && sdkRequests.length === 0);
+  await ctx.close();
+}
+
+// ---------- 3. Configured: Google sign-in, data, offline queue, account delete ----------
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const { sdkRequests } = await useFakeFirebase(page, {});
+  const fresh = async () => {
+    await page.setContent('<html><body></body></html>');
+    await page.addScriptTag({ content: FAKE_CONFIG });
+    await page.addScriptTag({ content: cloudSrc });
+  };
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => localStorage.clear());
+  await fresh();
+  check('cloud: on when the Firebase config is filled in', await page.evaluate(() => LGCloud.enabled() && LGCloud.provider === 'firebase'));
+  check('cloud: no download until someone signs in', sdkRequests.length === 0);
+
+  await page.evaluate(() => { window.__fakeGoogleCancel = true; });
+  const cancelled = await page.evaluate(() => LGCloud.signInWithGoogle().then(() => 'ok', e => e.message));
+  check('cloud: closing the Google pop-up gives a friendly message', /cancelled/i.test(cancelled), cancelled);
+  const ver = await page.evaluate(() => LGCloud.sdkVersion);
+  check('cloud: loads the pinned Firebase SDK (app, auth, firestore) from Google\'s CDN',
+    ['app', 'auth', 'firestore'].every(m => sdkRequests.includes(`https://www.gstatic.com/firebasejs/${ver}/firebase-${m}.js`)), sdkRequests.join(' '));
+
+  await page.evaluate(() => { window.__fakeGoogleCancel = false; });
+  await page.evaluate(() => LGCloud.signInWithGoogle());
+  check('cloud: Sign in with Google stores the parent\'s session', await page.evaluate(() => LGCloud.session().user.email === 'parent@example.com' && LGCloud.session().user.id === 'u1'));
+
+  const child = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Kid', theme: 'space', settings: { session_minutes: 10 } }));
+  let db = await fakeDb(page);
+  check('cloud: create child profile under parents/{uid}/children', child && child.id && child.theme === 'space' && db.docs['parents/u1/children/' + child.id].created_at);
+  const edited = await page.evaluate(id => LGCloud.saveChild({ id, settings: { session_minutes: 15 } }), child.id);
+  check('cloud: editing replaces settings and keeps the other fields', edited.settings.session_minutes === 15 && edited.theme === 'space' && edited.display_name === 'Kid');
+  check('cloud: list children', await page.evaluate(() => LGCloud.listChildren().then(k => k.length === 1 && k[0].display_name === 'Kid')));
+
+  await page.evaluate(id => LGCloud.pushProgress(id, {
+    skills: { 'letters.names': { attempts: 10, correct: 8, mastery: 0.5, level: 2 } },
+    day: { date: '2026-12-06', minutes: 12, stars: 9, sessions: 1, skills: { 'letters.names': { attempts: 10, correct: 8 } } },
+    progress: { v: 1 } }), child.id);
+  db = await fakeDb(page);
+  const kid = 'parents/u1/children/' + child.id;
+  check('cloud: progress push writes skills, day and full state', docsUnder(db, kid + '/skill_progress').length === 1
+    && db.docs[kid + '/daily_activity/2026-12-06'].minutes === 12 && db.docs[kid].progress.v === 1);
+  const read = await page.evaluate(id => Promise.all([LGCloud.getSkillProgress(id), LGCloud.getDailyActivity(id, '2026-12-01'), LGCloud.getDailyActivity(id, '2026-12-07')]), child.id);
+  check('cloud: reads keep the data contract (skill_id, child_id, day)', read[0][0].skill_id === 'letters.names' && read[0][0].child_id === child.id && read[1][0].day === '2026-12-06' && read[2].length === 0);
+  await page.evaluate(() => LGCloud.pushProgress('device', { skills: { 'numbers.count': { attempts: 1, correct: 1, mastery: 0.1, level: 1 } } }));
+  check('cloud: an unlinked child (\'device\') stays on this device', !Object.keys((await fakeDb(page)).docs).some(p => p.includes('/device')));
+
+  await page.evaluate(() => { window.__fakeFbOffline = true; });
+  await page.evaluate(id => LGCloud.pushProgress(id, { skills: { 'numbers.count': { attempts: 3, correct: 3, mastery: 0.25, level: 1 } } }), child.id);
+  check('cloud: offline push is queued, not lost', await page.evaluate(() => LGCloud.pendingCount() === 1));
+  await page.evaluate(() => { window.__fakeFbOffline = false; });
+  await page.evaluate(() => LGCloud.flush());
+  check('cloud: queue flushes when back online', await page.evaluate(() => LGCloud.pendingCount() === 0) && docsUnder(await fakeDb(page), kid + '/skill_progress').length === 2);
+
+  await page.evaluate(() => LGCloud.saveAccountPrefs({ edition: 'faith', edition_verse: true }));
+  check('cloud: family preferences save to the parent\'s document', await page.evaluate(() => LGCloud.getAccountPrefs().then(p => p.edition === 'faith')));
+
+  // A reload restores the sign-in from Firebase and queued progress goes out on its own.
+  await fresh();
+  check('cloud: sign-in survives a reload', await page.evaluate(() => LGCloud.ready().then(s => !!(s && s.user.email === 'parent@example.com'))));
+
+  // Another parent cannot see this family (same check as the security rules).
+  const other = await page.evaluate(id => { const s = JSON.parse(localStorage.getItem('__fakeFb')); s.users.u2 = { uid: 'u2', email: 'other@example.com' }; s.uid = 'u2'; localStorage.setItem('__fakeFb', JSON.stringify(s)); return LGCloud.listChildren().then(k => k.length); }, child.id);
+  check('cloud: another parent sees none of this family\'s children', other === 0);
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('__fakeFb')); s.uid = 'u1'; localStorage.setItem('__fakeFb', JSON.stringify(s)); });
+
+  const c2 = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Two' }));
+  await page.evaluate(id => LGCloud.pushProgress(id, { day: { date: '2026-12-07', minutes: 3, stars: 1, sessions: 1, skills: {} } }), c2.id);
+  await page.evaluate(id => LGCloud.deleteChild(id), c2.id);
+  check('cloud: deleting a child removes its progress too', !Object.keys((await fakeDb(page)).docs).some(p => p.includes(c2.id)));
+
+  await page.evaluate(() => LGCloud.deleteMyAccount());
+  db = await fakeDb(page);
+  check('cloud: delete account removes every document and the Google sign-in', !Object.keys(db.docs).length && !db.users.u1 && await page.evaluate(() => LGCloud.session() === null));
+  await page.evaluate(() => LGCloud.signInWithGoogle());
+  await page.evaluate(() => LGCloud.signOut());
+  check('cloud: sign out clears the session', await page.evaluate(() => LGCloud.session() === null) && (await fakeDb(page)).uid === null);
+  check('cloud: no script errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+await browser.close();
+server.close();
+const failed = results.filter(r => !r.ok);
+console.log(`\n${results.length - failed.length} of ${results.length} Firebase checks passed`);
+process.exit(failed.length ? 1 : 0);

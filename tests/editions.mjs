@@ -5,6 +5,7 @@ import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { useFakeFirebase, fakeDb } from './fake-firebase.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
@@ -139,21 +140,18 @@ async function axe(page) {
 
 // ---------- Parent account carries the edition (no database change) ----------
 {
-  const SUPA = 'https://fake-project.supabase.co';
-  let meta = { edition: 'faith', edition_verse: true }, saved = null;
-  const { ctx, page } = await newPage({ width: 390, height: 844 }, () => localStorage.setItem('lgCloudSession', JSON.stringify({ access_token: 't', refresh_token: 'r', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: 'u1', email: 'p@example.com' } })));
-  await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: `window.LG_CONFIG = { supabaseUrl: '${SUPA}', supabaseAnonKey: 'anon' };` }));
-  await page.route(SUPA + '/**', r => {
-    const u = new URL(r.request().url());
-    if (u.pathname === '/auth/v1/user' && r.request().method() === 'PUT') { saved = JSON.parse(r.request().postData()).data; meta = Object.assign({}, meta, saved); return r.fulfill({ json: { id: 'u1', user_metadata: meta } }); }
-    if (u.pathname === '/auth/v1/user') return r.fulfill({ json: { id: 'u1', email: 'p@example.com', user_metadata: meta } });
-    return r.fulfill({ json: [] });
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, () => {
+    localStorage.setItem('__fakeFb', JSON.stringify({ uid: 'u1', users: { u1: { uid: 'u1', email: 'p@example.com', displayName: 'P' } }, calls: [],
+      docs: { 'parents/u1': { prefs: { edition: 'faith', edition_verse: true } } } }));
+    localStorage.setItem('lgCloudSession', JSON.stringify({ user: { id: 'u1', email: 'p@example.com', name: 'P' } }));
   });
+  await useFakeFirebase(page, { base });
   await page.goto(base + 'parents/index.html#/family'); await settle(page); await settle(page);
   check('account: a new device follows the edition saved on the parent account', await page.evaluate(() => LGEdition.id() === 'faith' && document.documentElement.dataset.edition === 'faith'));
   await page.goto(base + 'parents/index.html#/account'); await settle(page);
   await page.click('#edcard button[data-edition="neutral"]'); await settle(page);
-  check('account: changing the edition saves it to the parent account', saved && saved.edition === 'neutral');
+  const prefs = ((await fakeDb(page)).docs['parents/u1'] || {}).prefs || {};
+  check('account: changing the edition saves it to the parent account', prefs.edition === 'neutral');
   check('account: no script errors', page.errors.length === 0, page.errors.join(' | '));
   await ctx.close();
 }

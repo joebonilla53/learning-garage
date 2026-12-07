@@ -5,7 +5,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pct = (c, a) => a ? Math.round(c / a * 100) + '%' : '—';
   // In the Android/iPad app the parent site is not bundled, so link to the web copy.
-  const PARENT_URL = window.Capacitor ? 'https://joebonilla53.github.io/learning-garage/parents/' : 'parents/';
+  const PARENT_URL = window.Capacitor ? 'https://learn.leadthewaylogistics.info/parents/' : 'parents/';
   const STATUS = { mastered: 'Mastered', remembering: 'Remembering', learning: 'Learning', help: 'Needs help', new: 'Not yet' };
   const STATUS_ICON = { mastered: '✓', remembering: '◐', learning: '○', help: '!', new: '·' };
 
@@ -251,7 +251,11 @@
   function cloudBox(p, C) {
     if (!C || !C.enabled || !C.enabled()) return '<p class="small">Parent accounts are not switched on yet. When they are, you can sign in here to see progress on the parent website from any phone or computer and keep it safe if the tablet is lost.</p><a class="pbtn ghost" href="' + PARENT_URL + '">Open the parent website</a>';
     const s = C.session();
-    if (!s) return '<p class="small">Sign in with your parent account to back up progress and see it on the parent website.</p><div class="row"><input id="cEmail" type="email" placeholder="email" autocomplete="username"><input id="cPass" type="password" placeholder="password" autocomplete="current-password"><button class="pbtn" data-act="signin">Sign in</button></div><p class="muted small">No account yet? Create one on the <a href="' + PARENT_URL + '">parent website</a>.</p><p id="cMsg" class="small"></p>';
+    if (!s) {
+      const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
+      if (native) return '<p class="small">Parent sign-in works in the web version of Learning Garage for now. Open <a href="' + PARENT_URL + '">the parent website</a> to see progress.</p>';
+      return '<p class="small">Sign in with your Google account to back up progress and see it on the parent website. New here? Signing in creates your free parent account.</p><button class="pbtn" data-act="signin">Sign in with Google</button><p id="cMsg" class="small"></p>';
+    }
     let h = '<p class="small">Signed in' + (s.user && s.user.email ? ' as <b>' + esc(s.user.email) + '</b>' : '') + '. ' + (p.cloudId ? 'This child is linked and syncs automatically.' : 'Link this child to a child on your account:') + '</p>';
     if (!p.cloudId) h += '<div id="cKids" class="kids"><p class="muted small">Loading…</p></div><button class="pbtn ghost" data-act="cnew">Add this child to my account</button>';
     else h += '<button class="pbtn ghost" data-act="csync">Sync now</button> <button class="pbtn ghost" data-act="cunlink">Unlink</button>';
@@ -298,7 +302,7 @@
     });
     const C = window.LGCloud, msg = t => { const m = el.querySelector('#cMsg'); if (m) m.textContent = t; };
     const run = async (fn, okText) => { try { msg('Working…'); await fn(); msg(okText || ''); again(); } catch (e) { msg(e.message || 'Something went wrong.'); } };
-    on('[data-act="signin"]', () => run(() => C.signIn(el.querySelector('#cEmail').value.trim(), el.querySelector('#cPass').value)));
+    on('[data-act="signin"]', () => run(() => C.signInWithGoogle()));
     on('[data-act="signout"]', () => run(() => C.signOut()));
     on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });

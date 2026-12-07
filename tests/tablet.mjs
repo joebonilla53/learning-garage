@@ -112,7 +112,7 @@ server.close();
 // TAB-04: the native app bundle (www/) holds the kid app and nothing private or parent-only
 execFileSync(process.execPath, [join(root, 'scripts', 'build-web.mjs')], { stdio: 'ignore' });
 const www = await readdir(join(root, 'www'));
-const banned = www.filter(f => ['parents', 'docs', 'supabase', 'tests', 'node_modules', 'android', 'ios', 'resources', 'package.json', 'scripts'].includes(f));
+const banned = www.filter(f => ['parents', 'docs', 'firebase', 'tests', 'node_modules', 'android', 'ios', 'resources', 'package.json', 'scripts'].includes(f));
 const html = await readFile(join(root, 'www', 'index.html'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => m[1]);
 const broken = [];
