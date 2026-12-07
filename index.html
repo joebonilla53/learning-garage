@@ -16,6 +16,7 @@
 <script src="native-bridge.js"></script>
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="tablet.css">
+<link rel="stylesheet" href="shared/editions.css">
 </head>
 <body data-theme="cars">
 
@@ -27,6 +28,7 @@
   </div>
   <div class="mascot">🚙</div>
   <h1 id="homeTitle">Learning Garage</h1>
+  <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
   <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
@@ -39,7 +41,7 @@
     <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
   </div>
   <button class="parent-link" data-go="gate">Grown-ups</button>
-  <div id="rest" class="rest" hidden><div class="mascot">😴</div><p>Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
+  <div id="rest" class="rest" hidden><div class="mascot">😴</div><p data-ed-text="rest">Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
 </section>
 
 <!-- STRAND: pick a game -->
@@ -107,6 +109,7 @@
 
 <script src="shared/config.js" onerror="void 0"></script>
 <script src="shared/cloud.js" onerror="void 0"></script>
+<script src="shared/editions.js"></script>
 <script src="shared/skills.js"></script>
 <script src="js/model.js"></script>
 <script src="js/audio.js"></script>

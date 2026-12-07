@@ -16,7 +16,20 @@
   function fmtDay(d, opts) { return new Date(d + 'T12:00:00').toLocaleDateString(undefined, opts || { weekday: 'short', month: 'short', day: 'numeric' }); }
   function toast(msg) { var t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(function () { t.classList.remove('show'); }, 2600); }
   function go(hash) { if (location.hash === hash) render(); else location.hash = hash; }
-  function setTitle(t) { document.title = t + ' · Learning Garage for Parents'; }
+  function setTitle(t) { document.title = t + ' · ' + LGEdition.current().brand + ' for Parents'; }
+  var E = LGEdition;
+  E.apply('parents');
+  // Edition chooser shown once on first setup (and always on Account). Picking re-renders the current screen.
+  function editionCard(first) {
+    return '<section class="card" id="edcard"><h2>' + (first ? 'Choose your edition' : 'Edition') + '</h2><p class="muted small">' +
+      (first ? 'Pick the look your family prefers. You can change it any time in Account. ' : '') +
+      'Every edition has the same lessons, progress and reports; only the colors and a few words change.</p>' + E.pickerHtml() +
+      (!first && E.current().verse ? '<label class="check"><input type="checkbox" id="verseOn"' + (E.verseOn() ? ' checked' : '') + '> Show a daily verse on the family page</label>' : '') + '</section>';
+  }
+  function wireEdition() {
+    $$('button[data-edition]').forEach(function (b) { b.onclick = function () { E.set(b.dataset.edition); toast(E.current().label + ' edition'); render(); }; });
+    var v = $('#verseOn'); if (v) v.onchange = function () { E.setVerse(v.checked); };
+  }
 
   // ---------- Mode ----------
   function pickMode() {
@@ -105,7 +118,10 @@
   // ---------- Welcome & auth ----------
   function welcome() {
     var cloud = LGCloud.enabled();
-    paint('<section class="hero"><div><h1>See what your child is learning, and help at the right moment.</h1>' +
+    var w = E.current().welcome;
+    var hero = w ? '<section class="hero"><div><h1>' + esc(w.title) + '</h1><p class="muted">' + esc(w.text) + '</p><ul class="features">' +
+      w.features.map(function (f) { return '<li><span aria-hidden="true">' + f[0] + '</span><span><b>' + esc(f[1]) + '</b>' + esc(f[2]) + '</span></li>'; }).join('') + '</ul></div>' : null;
+    paint((hero || '<section class="hero"><div><h1>See what your child is learning, and help at the right moment.</h1>' +
       '<p class="muted">Learning Garage for Parents shows progress by skill, explains what to do next, and lets you set up each child’s learning.</p>' +
       '<ul class="features">' +
       '<li><span aria-hidden="true">📊</span><span><b>Mastery by skill</b>, measured by what your child remembers over days, not minutes on a screen.</span></li>' +
@@ -113,7 +129,7 @@
       '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs or ocean.</span></li>' +
       '<li><span aria-hidden="true">⏱️</span><span><b>Your rules</b>: session length, days per week, focus areas and goals.</span></li>' +
       '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
-      '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>' +
+      '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>') +
       '<div class="card stack">' +
       (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in</a><a class="btn ghost block" href="#/signup">Create a free account</a>'
              : '<h2>Get started</h2><p class="muted small">Parent accounts and sync across devices turn on once the family account service is set up. Until then you can use this page on the family tablet.</p>') +
@@ -195,8 +211,11 @@
         (rec ? '<div class="small"><b>Next step:</b> ' + esc(rec.title) + '</div>' : '') + '</a>';
     }).join('');
     var canAdd = store.mode !== 'device';
-    paint('<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
+    var first = store.mode !== 'demo' && !E.chosen();
+    paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
       (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>'), 'Family');
+    wireEdition();
+    if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
   }
 
   // ---------- Child ----------
@@ -486,7 +505,9 @@
              : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signup">Create an account</a>' : '')) +
       (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
-      (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>', 'Account');
+      (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
+      '<div style="margin-top:1rem">' + editionCard(false) + '</div>', 'Account');
+    wireEdition();
     var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
     $('#export').onclick = async function () {

@@ -102,6 +102,10 @@
     history.replaceState(null, '', location.pathname + location.search);
     return p.get('type') || 'signin';
   }
+  // Family-wide preferences (for example the edition) live in the account's own metadata, so the database schema
+  // stays the same for every edition.
+  async function getAccountPrefs() { var u = await http('/auth/v1/user'); return (u && u.user_metadata) || {}; }
+  async function saveAccountPrefs(prefs) { await http('/auth/v1/user', { method: 'PUT', body: { data: prefs } }); }
   async function currentUser() {
     var s = session();
     if (!s) return null;
@@ -203,7 +207,7 @@
   window.LGCloud = {
     enabled: enabled, session: session, currentUser: currentUser, onChange: onChange,
     signUp: signUp, signIn: signIn, signOut: signOut, sendPasswordReset: sendPasswordReset,
-    updatePassword: updatePassword, consumeAuthRedirect: consumeAuthRedirect,
+    updatePassword: updatePassword, consumeAuthRedirect: consumeAuthRedirect, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },

@@ -1,0 +1,48 @@
+/* Edition layer (see shared/editions.js and docs/EDITIONS.md). Loaded after each page's own stylesheet.
+   Rules here only restyle the edition's look; nothing in the child's learning screens changes except the home tagline.
+   Scope every rule with html[data-edition="..."][data-surface="kid" | "parents"]. */
+
+/* ---------- Shared pieces, every edition ---------- */
+.tagline { text-align: center; font-size: 1.05rem; font-weight: 700; opacity: .85; margin: -6px 0 6px; }
+.edpick { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: .5rem 0; }
+.edpick button { text-align: left; border: 2px solid var(--line, #dde3ec); background: var(--card, #fff); color: inherit; border-radius: 14px; padding: .9rem 1rem; cursor: pointer; font: inherit; min-height: 44px; }
+.edpick button[aria-checked="true"] { border-color: var(--primary, #1a56c4); box-shadow: 0 0 0 2px var(--primary, #1a56c4) inset; }
+.edpick b { display: block; font-size: 1.05rem; margin-bottom: .2rem; }
+.edpick .sw { display: flex; gap: 4px; margin-top: .5rem; }
+.edpick .sw i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); display: inline-block; }
+.verse { border-left: 4px solid var(--gold, #c9a55c); margin: 0 0 1rem; }
+.foot { flex-wrap: wrap; }
+.foot .tagline { flex-basis: 100%; text-align: center; }
+.verse blockquote { margin: 0; font-size: 1.1rem; line-height: 1.5; font-style: italic; }
+.verse cite { display: block; margin-top: .4rem; font-style: normal; font-size: .9rem; opacity: .8; }
+
+/* ---------- Faith edition: parent website ---------- */
+html[data-edition="faith"][data-surface="parents"] h1,
+html[data-edition="faith"][data-surface="parents"] h2,
+html[data-edition="faith"][data-surface="parents"] .brand { font-family: var(--font-display); letter-spacing: .2px; }
+html[data-edition="faith"][data-surface="parents"] h1 { font-weight: 600; }
+html[data-edition="faith"][data-surface="parents"] .topbar { border-bottom: 3px solid var(--gold); }
+html[data-edition="faith"][data-surface="parents"] .brand em { color: #f3e3bd; opacity: 1; }
+html[data-edition="faith"][data-surface="parents"] .btn.primary:hover { background: #2a3d60; }
+html[data-edition="faith"][data-surface="parents"] .hero h1 { font-size: 2.2rem; }
+html[data-edition="faith"][data-surface="parents"] .features li span:first-child { filter: sepia(.35); }
+html[data-edition="faith"][data-surface="parents"] .verse { background: linear-gradient(180deg, #fffdf8, #fbf4e4); }
+html[data-edition="faith"][data-surface="parents"] .verse cite { color: var(--gold-ink); opacity: 1; font-weight: 600; }
+html[data-edition="faith"][data-surface="parents"] .foot .tagline { font-family: var(--font-display); font-style: italic; font-weight: 400; margin: 0; }
+
+/* ---------- Faith edition: kid app grown-ups dashboard (the child's own theme is untouched) ---------- */
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] { background: var(--ed-bg); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .tabs { background: var(--ed-bg); border-bottom-color: #e6dcc8; }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .tabs button.on { color: var(--ed-primary); border-bottom-color: var(--ed-gold); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .card2 { background: var(--ed-card); box-shadow: 0 1px 3px rgba(60,40,0,.08); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .pbtn { background: var(--ed-primary); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .pbtn.ghost { background: var(--ed-soft); color: var(--ed-primary); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .pbtn.danger { color: #b3261e; }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .seg button.on { color: var(--ed-primary); }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h2,
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+html[data-edition="faith"][data-surface="kid"] .verse { --gold: var(--ed-gold); }
+html[data-edition="faith"][data-surface="kid"] .verse cite { color: #7a5c22; opacity: 1; font-weight: 700; }
+html[data-surface="kid"] .edpick button { background: #fff; color: #1a2233; border-color: #dde3ec; }
+html[data-surface="kid"] .edpick button[aria-checked="true"] { border-color: #1a56c4; box-shadow: 0 0 0 2px #1a56c4 inset; }
+html[data-edition="faith"][data-surface="kid"] .edpick button[aria-checked="true"] { border-color: var(--ed-primary); box-shadow: 0 0 0 2px var(--ed-primary) inset; }
