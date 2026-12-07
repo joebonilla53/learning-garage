@@ -1,0 +1,88 @@
+/* Edition layer (see shared/editions.js and docs/EDITIONS.md). Loaded after each page's own stylesheet.
+   Colors come from each edition's CSS variables (brand guide tokens), so most rules here are shared by every edition;
+   every var() has the page's original value as a fallback. Edition-only rules are scoped with
+   html[data-edition="..."][data-surface="kid" | "parents"]. Learning screens keep each child's own theme. */
+
+/* ---------- Shared pieces ---------- */
+.tagline { text-align: center; font-size: 1.05rem; font-weight: 700; opacity: .85; margin: -6px 0 6px; }
+.edpick { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin: .5rem 0; }
+.edpick button { text-align: left; border: 2px solid var(--line, #dde3ec); background: var(--card, #fff); color: inherit; border-radius: 14px; padding: .9rem 1rem; cursor: pointer; font: inherit; min-height: 44px; }
+.edpick button[aria-checked="true"] { border-color: var(--primary, #1a56c4); box-shadow: 0 0 0 2px var(--primary, #1a56c4) inset; }
+.edpick b { display: block; font-size: 1.05rem; margin-bottom: .2rem; }
+.edpick .sw { display: flex; gap: 4px; margin-top: .5rem; }
+.edpick .sw i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(128,128,128,.4); display: inline-block; }
+.verse { border-left: 4px solid var(--gold, #c9a24a); margin: 0 0 1rem; }
+.verse blockquote { margin: 0; font-size: 1.1rem; line-height: 1.5; font-style: italic; }
+.verse cite { display: block; margin-top: .4rem; font-style: normal; font-size: .9rem; font-weight: 600; color: var(--gold-ink, #8a6420); }
+.foot { flex-wrap: wrap; }
+.foot .tagline { flex-basis: 100%; text-align: center; opacity: 1; }
+
+/* ---------- Parent website, every edition ---------- */
+html[data-surface="parents"] h1, html[data-surface="parents"] h2, html[data-surface="parents"] .brand { font-family: var(--font-display, inherit); letter-spacing: .2px; }
+html[data-surface="parents"] h1 { font-weight: 600; }
+html[data-surface="parents"] .hero h1 { font-size: 2.2rem; }
+html[data-surface="parents"] .topbar { border-bottom: 3px solid var(--gold, transparent); }
+html[data-surface="parents"] .brand, html[data-surface="parents"] .topnav a[aria-current="page"] { color: var(--topbar-ink, #fff); }
+html[data-surface="parents"] .topnav a { color: var(--topbar-ink, #dbe4ff); }
+html[data-surface="parents"] .brand em { color: var(--topbar-accent, inherit); opacity: 1; }
+html[data-surface="parents"] .btn.primary:hover { background: var(--primary-hover, #1a43b4); }
+html[data-surface="parents"] .btn.ghost, html[data-surface="parents"] .btn.danger, html[data-surface="parents"] .chip,
+html[data-surface="parents"] .theme, html[data-surface="parents"] .av, html[data-surface="parents"] .seg button,
+html[data-surface="parents"] .modal, html[data-surface="parents"] .skip { background: var(--card, #fff); color: var(--ink, #142033); }
+html[data-surface="parents"] .btn.danger { color: var(--bad, #b42318); }
+html[data-surface="parents"] .chip { color: var(--ink-2, #44516a); }
+html[data-surface="parents"] .btn.ghost:hover { background: var(--primary-soft, #f0f3f9); }
+html[data-surface="parents"] main input, html[data-surface="parents"] main select, html[data-surface="parents"] main textarea,
+html[data-surface="parents"] .modal input { background: var(--card, #fff); color: var(--ink, #142033); border-color: var(--line-strong, #b9c1d0); }
+html[data-surface="parents"] .seg, html[data-surface="parents"] .seg button, html[data-surface="parents"] .add-kid { border-color: var(--line-strong, #b9c1d0); }
+html[data-surface="parents"] .seg button[aria-checked="true"] { background: var(--primary, #1f4fd1); color: var(--primary-ink, #fff); }
+html[data-surface="parents"] .chip[aria-pressed="true"] { background: var(--primary-soft, #e8eefc); color: var(--primary, #1f4fd1); border-color: var(--primary, #b7c8f7); }
+html[data-surface="parents"] .meter, html[data-surface="parents"] .skill .bar { background: var(--line, #e7ebf3); }
+html[data-surface="parents"] .chart .grid line { stroke: var(--line, #e7ebf3); }
+html[data-surface="parents"] .chart .dot { stroke: var(--card, #fff); }
+html[data-surface="parents"] .savebar { background: var(--bg, #f5f7fb); }
+html[data-surface="parents"] .banner, html[data-surface="parents"] .banner a { color: var(--warn, #5b3a00); }
+html[data-surface="parents"] .notice { color: var(--good, #0d4d1d); }
+html[data-surface="parents"] .badge.new { background: var(--line, #eef0f4); color: var(--ink-2, #4d586b); }
+html[data-surface="parents"] .verse { background: var(--card, #fff); }
+html[data-surface="parents"] .foot .tagline { font-family: var(--font-display, inherit); font-style: italic; font-weight: 400; margin: 0; }
+/* Dark ground: a light focus ring and light tooltips. */
+html[data-edition="faith"][data-surface="parents"] :focus-visible { outline-color: #f3ecdd; }
+html[data-edition="faith"][data-surface="parents"] .badge.focus { background: #3a2d52; color: #e0ccff; }
+html[data-edition="faith"][data-surface="parents"] .tip, html[data-edition="faith"][data-surface="parents"] .toast { background: #f3ecdd; color: #141b2d; }
+
+/* ---------- Kid app, every edition ---------- */
+/* Brand play colours on the home screen tiles (clay replaces red). The child's theme still sets the background. */
+html[data-surface="kid"] body { font-family: Andika, "Nunito", "Trebuchet MS", -apple-system, "Segoe UI", Roboto, sans-serif; }
+html[data-surface="kid"] .s-letters { background: linear-gradient(135deg, #6f8ca6, #4c6a85); }
+html[data-surface="kid"] .s-sounds { background: linear-gradient(135deg, #71836a, #55664d); }
+html[data-surface="kid"] .s-words { background: linear-gradient(135deg, #b4694e, #8f4f38); }
+html[data-surface="kid"] .s-numbers { background: linear-gradient(135deg, #a8842f, #7d6020); }
+html[data-surface="kid"] .btn.drive { background: linear-gradient(135deg, #b4694e, #8a4a33); }
+
+/* Grown-ups dashboard inside the kid app: ground, header and cards from the edition. */
+html[data-surface="kid"] body[data-screen="parent"] { background: var(--ed-bg, #f4f6fa); color: var(--ed-ink, #1a2233); }
+html[data-surface="kid"] body[data-screen="parent"] .ptitle,
+html[data-surface="kid"] body[data-screen="parent"] .dhead h2 { color: var(--ed-head, inherit); }
+html[data-surface="kid"] body[data-screen="parent"] .dhead .muted { color: var(--ed-head-muted, #5b6576); }
+html[data-surface="kid"] body[data-screen="parent"] .tabs { background: var(--ed-bg, #f4f6fa); border-bottom-color: var(--ed-line, #dde3ec); }
+html[data-surface="kid"] body[data-screen="parent"] .tabs button { color: var(--ed-head-muted, #5b6576); }
+html[data-surface="kid"] body[data-screen="parent"] .tabs button.on { color: var(--ed-head, #1a56c4); border-bottom-color: var(--ed-gold, #1a56c4); }
+html[data-surface="kid"] body[data-screen="parent"] .card2, html[data-surface="kid"] body[data-screen="parent"] .tile { background: var(--ed-card, #fff); color: var(--ed-ink, #1a2233); box-shadow: 0 1px 3px rgba(30,42,68,.1); }
+html[data-surface="kid"] body[data-screen="parent"] .pbtn { background: var(--ed-primary, #1a56c4); color: var(--ed-primary-ink, #fff); }
+html[data-surface="kid"] body[data-screen="parent"] .pbtn.ghost { background: var(--ed-soft, #eef2f8); color: var(--ed-primary, #1a56c4); }
+html[data-surface="kid"] body[data-screen="parent"] .pbtn.danger { color: #b3261e; }
+html[data-surface="kid"] body[data-screen="parent"] .seg { background: var(--ed-soft, #eef2f8); }
+html[data-surface="kid"] body[data-screen="parent"] .seg button.on { color: var(--ed-primary, #1a56c4); }
+html[data-surface="kid"] body[data-screen="parent"] .link { color: var(--ed-primary, #1a56c4); }
+html[data-surface="kid"] body[data-screen="parent"] .theme.on { border-color: var(--ed-gold, #1a56c4); }
+html[data-surface="kid"] body[data-screen="parent"] h2,
+html[data-surface="kid"] body[data-screen="parent"] h3 { font-family: Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+html[data-surface="kid"] .verse cite { color: var(--ed-gold-ink, #8a6420); }
+html[data-surface="kid"] .edpick button { background: #fff; color: #1a2233; border-color: #dde3ec; }
+html[data-surface="kid"] .edpick button[aria-checked="true"] { border-color: var(--ed-primary, #1a56c4); box-shadow: 0 0 0 2px var(--ed-primary, #1a56c4) inset; }
+html[data-surface="kid"] #home .btn.small:not(.race) { background: linear-gradient(135deg, #5d7d98, #3f5a73); }
+html[data-surface="kid"] #home .btn.race { background: linear-gradient(135deg, #b8923a, #8a6420); }
+html[data-surface="kid"] body[data-screen="parent"] .tabbody > p, html[data-surface="kid"] body[data-screen="parent"] .tabbody > .muted,
+html[data-surface="kid"] body[data-screen="parent"] .tabbody > h3 { color: var(--ed-head-muted, #5b6576); }
+html[data-surface="kid"] .st-new, html[data-surface="kid"] .b-none { color: #565d69; }

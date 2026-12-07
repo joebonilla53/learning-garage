@@ -9,12 +9,13 @@
 <meta name="robots" content="noindex">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="../shared/editions.css">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar" role="banner">
   <a class="brand" href="#/family" aria-label="Learning Garage for Parents, home">
-    <img src="../icon.svg" alt="" width="32" height="32"><span>Learning Garage <em>for Parents</em></span>
+    <img src="../icon.svg" alt="" width="32" height="32"><span><span data-ed-brand>Learning Garage</span> <em>for Parents</em></span>
   </a>
   <nav class="topnav" id="topnav" aria-label="Main" hidden>
     <a href="#/family" data-nav="family">Family</a>
@@ -25,10 +26,12 @@
 <main id="main" tabindex="-1"></main>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <footer class="foot">
+  <span class="tagline" data-ed-tagline hidden></span>
   <a href="#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="../index.html">Open the kids' app</a>
 </footer>
 <script src="../shared/config.js"></script>
 <script src="../shared/cloud.js"></script>
+<script src="../shared/editions.js"></script>
 <script src="../shared/skills.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>

@@ -21,14 +21,14 @@
   const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
 
   function applyTheme() {
-    const t = theme(), r = document.documentElement.style;
+    const t = theme(), r = document.documentElement.style, ed = window.LGEdition ? LGEdition.apply('kid') : { brand: 'Learning Garage' };
     r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
     r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2); r.setProperty('--hot', t.hot);
     document.body.dataset.theme = state.theme;
     $$('.mascot').forEach(e => { e.textContent = t.mascot; });
     $$('.mover').forEach(e => { e.textContent = t.mover; });
     $('#driveLabel').textContent = t.drive;
-    $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? 'Learning Garage' : t.place);
+    $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
     $('#profileChip').innerHTML = '<span>' + t.mascot + '</span>' + esc(state.name || 'Player');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
@@ -512,6 +512,7 @@
     publishActiveChild(); sync(true);
   }
   async function pullCloud() {
+    if (window.LGEdition) LGEdition.pullFromAccount(); // the family's edition follows the parent account
     const C = cloud(); if (!C || !C.enabled() || !C.session() || !state.cloudId) return;
     try {
       const c = await C.getChild(state.cloudId);

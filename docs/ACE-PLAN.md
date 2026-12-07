@@ -91,3 +91,22 @@ Ask (Joe, 2026-12-06): "teaches everything a 5 to 6 yr old should know but espec
 Joe gate for S2:
 - [ ] **J4 Merge the S2 PR** (Claude asks on a decision card; the live site and the Android APK update on merge).
 - [ ] **J5 Tablet check of S2 (10 min, R24):** play one Today's Drive, open Grown-ups, look at Overview and one area tab.
+
+## 10. Editions: Classic and Lamplight (faith) on one engine (2026-12-07)
+Ask (Joe, 2026-12-07): two editions from one engine, brand guide applied to both ("Apply the brand guide to both"). How it works: `docs/EDITIONS.md`. Tests: `tests/editions.mjs` (31 checks, part of `npm test`).
+
+| REQ | Requirement | Owner | Test | Status |
+|---|---|---|---|---|
+| ED-01 | One engine: editions change only brand text, grown-up colours, a few words and optional extras; skills, games, progress and the database are the same | Claude | `kid: same progress model in both editions` | Built |
+| ED-02 | Classic (`neutral`) is the default: linen ground, navy ink, gold accents on the parent site and the kid app's grown-ups dashboard | Claude | `neutral is the default edition`, `neutral: grown-up screens use the brand linen palette` | Built |
+| ED-03 | Lamplight (`faith`): navy ground, linen text, gold #D9B565; tagline; optional daily verse (WEB, public domain) for grown-ups only, can be turned off | Claude | `parents: faith palette...`, `faith shows the tagline and the daily verse`, `verse can be turned off`, `kid: verse switch hides it` | Built |
+| ED-04 | Kids' learning screens keep the child's own theme; home tiles use the brand play colours in every edition; no religious icons on kid screens | Claude | `kid: the child's theme colors are untouched`, `kid: faith home still fits one tablet screen` | Built |
+| ED-05 | Choice saved per device (`localStorage.lgEdition`) and on the parent account (auth `user_metadata.edition`, no schema change) | Claude | `parents: picking faith applies it and saves it`, `account: a new device follows...`, `account: changing the edition saves it...` | Built |
+| ED-06 | `?edition=faith` on any page picks the edition (marketing links) | Claude | `parents: ?edition=faith link opens the faith landing page` | Built |
+| ED-07 | Parent site asks once on first setup; edition can be changed later in Account and in the kid app's Grown-ups settings | Claude | `parents: first setup asks...`, `edition chooser is not asked again`, `account offers the edition`, `kid: grown-ups settings offer the edition` | Built |
+| ED-08 | UI gate: WCAG AA contrast (axe) on every edition screen, no script errors | Claude | `faith family page passes accessibility checks`, `every faith screen passes...`, `faith grown-ups dashboard text keeps its contrast on every tab`, `no script errors` | Built |
+
+Joe gate for editions:
+- [x] **J-E1 Merge PR #6** (Joe, 2026-12-07: "merge").
+- [ ] **J-E2 Tablet look (5 min):** open the app with `?edition=faith`, check home and Grown-ups, then switch back to Classic in Grown-ups → Settings.
+- [ ] **J-E3 Brand names:** "Lamplight" and the tagline are still proposals (one-line change in `shared/editions.js`).

@@ -126,7 +126,8 @@
     const mastered = masteredOn(p, today), masteredWeekAgo = masteredOn(p, M.addDays(today, -7));
     const totalItems = LG_SKILLS.reduce((a, s) => a + M.allItems(s).length, 0);
     const delta = (a, b, unit = '') => { const d = a - b; return d === 0 ? '<span class="delta">same as last week</span>' : '<span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>'; };
-    let h = '<div class="tiles">';
+    const E = window.LGEdition;
+    let h = (app && E ? E.verseHtml('card2') : '') + '<div class="tiles">';
     h += '<div class="tile"><div class="k">Days played</div><div class="v">' + w.played + '<small> of 7</small></div>' + delta(w.played, lw.played) + '</div>';
     h += '<div class="tile"><div class="k">Learning time</div><div class="v">' + Math.round(w.secs / 60) + '<small> min</small></div>' + delta(Math.round(w.secs / 60), Math.round(lw.secs / 60), ' min') + '</div>';
     h += '<div class="tile"><div class="k">First-try accuracy</div><div class="v">' + pct(w.c, w.a) + '</div><span class="delta">' + w.a + ' answers this week</span></div>';
@@ -237,6 +238,12 @@
       return '<div class="kidrow"><span>' + t.mascot + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
         (k.id === p.id ? '' : '<button class="pbtn ghost" data-switch="' + k.id + '">Switch</button><button class="pbtn ghost danger" data-remove="' + k.id + '">Remove</button>') + '</div>';
     }).join('') + '</div><div class="row"><input id="newKid" maxlength="20" placeholder="Add a child: first name"><button class="pbtn" data-act="add">Add</button></div></div>';
+    const E = window.LGEdition;
+    if (E) {
+      h += '<div class="card2"><h3>Edition</h3><p class="small">The look of the grown-ups screens and a few words on the home screen, for the whole family. Games and progress are the same in every edition.</p>' + E.pickerHtml();
+      if (E.current().verse) h += '<div class="fld">Daily verse on the dashboard<div class="seg"><button data-verse="1" class="' + (E.verseOn() ? 'on' : '') + '">On</button><button data-verse="0" class="' + (!E.verseOn() ? 'on' : '') + '">Off</button></div></div>';
+      h += '</div>';
+    }
     h += '<div class="card2"><h3>Parent account</h3><div id="cloudBox">' + cloudBox(p, C) + '</div></div>';
     h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button><button class="pbtn ghost danger" data-act="reset">Reset this child\'s progress</button></div></div>';
     return h;
@@ -277,6 +284,8 @@
     on('[data-theme]', b => { app.updateProfile({ theme: b.dataset.theme }); again(); });
     on('[data-len]', b => { app.state.settings.driveLen = b.dataset.len; app.updateProfile({}); again(); });
     on('[data-rate]', b => { app.state.settings.rate = +b.dataset.rate; app.updateProfile({}); again(); });
+    on('button[data-edition]', b => { window.LGEdition.set(b.dataset.edition); app.applyTheme(); again(); });
+    on('[data-verse]', b => { window.LGEdition.setVerse(b.dataset.verse === '1'); again(); });
     on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
     on('[data-switch]', b => { app.switchProfile(b.dataset.switch); app.applyTheme(); again(); });
     on('[data-remove]', b => { if (b.dataset.armed) { app.removeProfile(b.dataset.remove); again(); } else { b.dataset.armed = 1; b.textContent = 'Tap again to remove'; } });
