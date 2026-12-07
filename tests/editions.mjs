@@ -60,7 +60,7 @@ async function axe(page) {
   check('parents: first setup asks for an edition', await page.isVisible('#edcard') && (await page.$$('#edcard button[data-edition]')).length === 2);
   await page.click('#edcard button[data-edition="faith"]'); await settle(page);
   check('parents: picking faith applies it and saves it', await page.evaluate(() => document.documentElement.dataset.edition === 'faith' && localStorage.getItem('lgEdition') === 'faith'));
-  check('parents: faith palette is cream and navy', (await cssVar(page, '--bg')) === '#faf6ee' && (await cssVar(page, '--navy')) === '#1c2a44');
+  check('parents: faith palette is linen and chapel navy', (await cssVar(page, '--bg')) === '#f6f1e7' && (await cssVar(page, '--navy')) === '#1e2a44');
   check('parents: edition chooser is not asked again', !(await page.$('#edcard')));
   check('parents: faith shows the tagline and the daily verse', await page.isVisible('.foot .tagline') && await page.isVisible('.verse blockquote'));
   const v = await axe(page);

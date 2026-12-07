@@ -14,7 +14,7 @@ every edition.
 | Edition | id | Look |
 |---|---|---|
 | Classic | `neutral` | The original app, unchanged. Default. |
-| Faith | `faith` | Cream, deep navy and gold, serif headings, tagline "Growing in wisdom, one small step at a time.", optional daily verse (World English Bible, public domain) on the grown-ups dashboards. No religious icons in the learning screens. |
+| Lamplight (faith) | `faith` | Linen #F6F1E7, chapel navy #1E2A44 and lamplight gold #C9A24A (brand guide), serif headings, tagline "Growing in wisdom, one small step at a time.", optional daily verse (World English Bible, public domain) on the grown-ups dashboards. No religious icons in the learning screens. |
 
 ## How the edition is chosen
 
@@ -63,5 +63,5 @@ and never fork game, skill or progress code per edition.
 
 ## Brand note
 
-Brand names, logos and the final palette come from the brand identity work. Changing them is a one-line edit per
+Brand names, logos and the final palette come from the brand identity work (brand guide palette is in use; the edition name "Lamplight" and the slogan are still proposals). Verses are World English Bible (public domain) for now; moving to NKJV must go through the verse ledger and credit line in the research doc. Changing them is a one-line edit per
 edition here; nothing else needs to change.

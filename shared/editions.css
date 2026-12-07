@@ -23,7 +23,7 @@ html[data-edition="faith"][data-surface="parents"] .brand { font-family: var(--f
 html[data-edition="faith"][data-surface="parents"] h1 { font-weight: 600; }
 html[data-edition="faith"][data-surface="parents"] .topbar { border-bottom: 3px solid var(--gold); }
 html[data-edition="faith"][data-surface="parents"] .brand em { color: #f3e3bd; opacity: 1; }
-html[data-edition="faith"][data-surface="parents"] .btn.primary:hover { background: #2a3d60; }
+html[data-edition="faith"][data-surface="parents"] .btn.primary:hover { background: #2c3c5e; }
 html[data-edition="faith"][data-surface="parents"] .hero h1 { font-size: 2.2rem; }
 html[data-edition="faith"][data-surface="parents"] .features li span:first-child { filter: sepia(.35); }
 html[data-edition="faith"][data-surface="parents"] .verse { background: linear-gradient(180deg, #fffdf8, #fbf4e4); }
@@ -42,7 +42,7 @@ html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] .seg b
 html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h2,
 html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h3 { font-family: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
 html[data-edition="faith"][data-surface="kid"] .verse { --gold: var(--ed-gold); }
-html[data-edition="faith"][data-surface="kid"] .verse cite { color: #7a5c22; opacity: 1; font-weight: 700; }
+html[data-edition="faith"][data-surface="kid"] .verse cite { color: #8a6420; opacity: 1; font-weight: 700; }
 html[data-surface="kid"] .edpick button { background: #fff; color: #1a2233; border-color: #dde3ec; }
 html[data-surface="kid"] .edpick button[aria-checked="true"] { border-color: #1a56c4; box-shadow: 0 0 0 2px #1a56c4 inset; }
 html[data-edition="faith"][data-surface="kid"] .edpick button[aria-checked="true"] { border-color: var(--ed-primary); box-shadow: 0 0 0 2px var(--ed-primary) inset; }

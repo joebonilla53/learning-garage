@@ -23,14 +23,14 @@
       welcome: null // null keeps the parent site's built-in landing copy
     },
     faith: {
-      id: 'faith', label: 'Faith', blurb: 'Warm cream, navy and gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
+      id: 'faith', label: 'Lamplight (faith)', blurb: 'Warm linen, chapel navy and lamplight gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
       brand: 'Learning Garage', tagline: 'Growing in wisdom, one small step at a time.', verse: true,
       vars: {
-        parents: { '--ink': '#1f2535', '--ink-2': '#47495a', '--ink-3': '#5e5a52', '--line': '#e6dcc8', '--bg': '#faf6ee', '--card': '#fffdf8',
-                   '--navy': '#1c2a44', '--primary': '#1c2a44', '--primary-ink': '#fff', '--primary-soft': '#f3ead6', '--learn': '#1c2a44',
-                   '--gold': '#c9a55c', '--gold-ink': '#7a5c22',
+        parents: { '--ink': '#1f2535', '--ink-2': '#47495a', '--ink-3': '#5e5a52', '--line': '#e6dcc8', '--bg': '#f6f1e7', '--card': '#fffdf8',
+                   '--navy': '#1e2a44', '--primary': '#1e2a44', '--primary-ink': '#fff', '--primary-soft': '#f3ead6', '--learn': '#1e2a44',
+                   '--gold': '#c9a24a', '--gold-ink': '#8a6420',
                    '--font-display': '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif' },
-        kid:     { '--ed-card': '#fffdf8', '--ed-bg': '#faf6ee', '--ed-primary': '#1c2a44', '--ed-soft': '#f3ead6', '--ed-gold': '#c9a55c' }
+        kid:     { '--ed-card': '#fffdf8', '--ed-bg': '#f6f1e7', '--ed-primary': '#1e2a44', '--ed-soft': '#efe6d2', '--ed-gold': '#c9a24a' }
       },
       copy: {
         rest: 'Learning time is over for today. Rest well, and see you tomorrow!',
