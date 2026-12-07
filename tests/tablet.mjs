@@ -58,7 +58,7 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   await page.goto(base + 'index.html');
   const tooTall = [];
-  for (const label of ['Words', 'Counting', 'Letters']) {
+  for (const label of ['Letters', 'Sounds', 'Words', 'Numbers']) {
     await page.click(`#home button:has-text("${label}")`);
     await page.waitForTimeout(300);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);

@@ -2,13 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Learning Garage</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1a2a4a">
-<!-- tablet-apps: head tags go here -->
+<!-- Tablet apps (Android, iPad): home-screen icon, full screen, speech bridge. See docs/TABLET-APPS.md -->
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Learning Garage">
+<script src="native-bridge.js"></script>
 <link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="tablet.css">
 </head>
 <body data-theme="cars">
 

@@ -228,3 +228,13 @@ details .items { margin-top: 6px; }
   .prompt { font-size: 1.9rem; }
 }
 @media (max-width: 640px) { .card2 { padding: 12px; margin: 10px 0; } .skillcard p.small { margin: 4px 0; } .sh { grid-template-columns: 34px 1fr 50px; margin-bottom: 4px; } .sh .ico { font-size: 1.4rem; } }
+/* Landscape tablets: four area tiles in a row so home fits without scrolling */
+@media (orientation: landscape) and (max-height: 900px) {
+  .strands { grid-template-columns: repeat(4, 1fr); }
+  .strand { min-height: 130px; font-size: 1.4rem; }
+  .strand .ico { font-size: 2.6rem; }
+  .btn.small { min-height: 70px; }
+  .visual { min-height: 160px; }
+  .opt { min-height: 110px; }
+  .bigq { font-size: 5rem; }
+}
