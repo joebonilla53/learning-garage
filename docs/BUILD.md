@@ -2,10 +2,10 @@
 
 ## Local dev
 1. Clone the repo and open `index.html` in a browser. No server or build step.
-2. Curriculum lives in constants at the top of the script: `WORD_WEEKS`, `COUNT_LEVELS`, `LETTER_LEVELS`, `KEYWORDS`.
-3. To start a specific activity directly: `index.html#drive`, `#words`, `#count`, `#letters`, `#test`.
+2. Curriculum: `shared/skills.js` (skills, levels, items, standards). Question makers: `js/games.js`. Mastery, profiles, merge: `js/model.js`. Screens and Today's Drive: `js/app.js`. Grown-ups dashboard: `js/report.js`. Styles: `css/app.css`.
+3. To start a specific activity directly: `index.html#drive`, `#words`, `#count`, `#letters`, `#race`.
 4. Before every PR: `npm install`, `npx playwright install chromium`, `npm test` (15 automatic checks; the same run happens in GitHub Actions). Screenshots land in `test-results/`.
-5. Bump `VERSION` in `sw.js` when `index.html` changes so tablets pick up the new copy.
+5. Bump `VERSION` in `sw.js` when app files change so tablets pick up the new copy.
 
 ## Deploy (free)
 1. GitHub Settings → Pages → Branch: `main`, folder: root.

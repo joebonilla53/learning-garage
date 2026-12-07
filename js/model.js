@@ -1,0 +1,288 @@
+// Learning Garage model: profiles, per-item spaced-retrieval mastery, level-ups, merging two copies of progress.
+// Pure data, no DOM, so the parent site can load it too. Needs shared/skills.js first.
+(function () {
+  const SKILLS = window.LG_SKILLS, SKILL = window.LG_SKILL, STRANDS = window.LG_STRANDS;
+
+  // ---------- Themes a grown-up picks per child ----------
+  const THEMES = {
+    cars:    { label: 'Race cars', place: 'Garage', mascot: '🚙', mover: '🚗', finish: '🏁', bg: ['#1a2a4a', '#0d1b2a'], accent: '#4fc3f7', accent2: '#0288d1', hot: '#ef5350',
+               drive: "Today's Drive", things: [['🚗','cars'],['🚙','trucks'],['🚌','buses'],['🚒','fire trucks'],['🏎️','race cars']],
+               cheers: ['Vroom! Great job!', 'Zoom! You got it!', 'Beep beep! Yes!', 'Full speed! Nice!'],
+               collect: [['🚗','red car'],['🚕','taxi'],['🚙','jeep'],['🚌','bus'],['🚓','police car'],['🚑','ambulance'],['🚒','fire truck'],['🚐','van'],['🚚','delivery truck'],['🚛','big rig'],['🚜','tractor'],['🏎️','race car'],['🏍️','motorcycle'],['🛵','scooter'],['🚲','bike'],['🚂','steam train'],['🚁','helicopter'],['✈️','airplane'],['🚀','rocket'],['🛸','flying saucer']] },
+    fairies: { label: 'Fairy castle', place: 'Castle', mascot: '🦄', mover: '🦄', finish: '🏰', bg: ['#4a1f5c', '#2a1036'], accent: '#f48fb1', accent2: '#c2185b', hot: '#ab47bc',
+               drive: "Today's Adventure", things: [['🦄','unicorns'],['👑','crowns'],['🌸','flowers'],['🦋','butterflies'],['💎','gems']],
+               cheers: ['Sparkle! Great job!', 'Magic! You got it!', 'Wonderful!', 'Shine on! Yes!'],
+               collect: [['🦄','unicorn'],['🧚','fairy'],['👑','crown'],['🏰','castle'],['🌈','rainbow'],['🦋','butterfly'],['🌸','blossom'],['💎','gem'],['⭐','star'],['🐉','dragon'],['🌙','moon'],['🌻','sunflower'],['🍄','mushroom'],['🦢','swan'],['🎀','bow'],['🧁','cupcake'],['🌷','tulip'],['🐞','ladybug'],['🎠','carousel'],['👸','princess']] },
+    space:   { label: 'Outer space', place: 'Rocket Base', mascot: '🚀', mover: '🚀', finish: '🪐', bg: ['#0b1026', '#05060f'], accent: '#7c83ff', accent2: '#3d47d9', hot: '#ff7043',
+               drive: "Today's Mission", things: [['🚀','rockets'],['⭐','stars'],['🪐','planets'],['🌙','moons'],['👽','aliens']],
+               cheers: ['Blast off! Great job!', 'Out of this world!', 'Stellar! Yes!', 'Super nova!'],
+               collect: [['🚀','rocket'],['🛸','flying saucer'],['🛰️','satellite'],['🌍','Earth'],['🪐','Saturn'],['🌙','moon'],['☄️','comet'],['⭐','star'],['👽','alien'],['👩‍🚀','astronaut'],['🔭','telescope'],['🌞','sun'],['🌌','galaxy'],['🌠','shooting star'],['🤖','robot'],['🌑','new moon'],['👾','space friend'],['🌎','globe'],['🧑‍🚀','space captain'],['💫','sparkle']] },
+    animals: { label: 'Animal park', place: 'Animal Park', mascot: '🦁', mover: '🐢', finish: '🌳', bg: ['#1f4a2c', '#0f2a17'], accent: '#ffca28', accent2: '#f57f17', hot: '#ff7043',
+               drive: "Today's Safari", things: [['🐶','dogs'],['🐱','cats'],['🐸','frogs'],['🐵','monkeys'],['🐘','elephants']],
+               cheers: ['Roar! Great job!', 'You got it!', 'Wild! Yes!', 'Paws up! Nice!'],
+               collect: [['🦁','lion'],['🐯','tiger'],['🐘','elephant'],['🦒','giraffe'],['🦓','zebra'],['🐵','monkey'],['🐼','panda'],['🐨','koala'],['🦘','kangaroo'],['🐧','penguin'],['🦉','owl'],['🦊','fox'],['🐻','bear'],['🐰','bunny'],['🐢','turtle'],['🦜','parrot'],['🐬','dolphin'],['🦩','flamingo'],['🦔','hedgehog'],['🦦','otter']] },
+    dinos:   { label: 'Dinosaurs', place: 'Dino Land', mascot: '🦖', mover: '🦕', finish: '🌋', bg: ['#3e2a14', '#1f150a'], accent: '#9ccc65', accent2: '#558b2f', hot: '#ff7043',
+               drive: "Today's Dino Trek", things: [['🦕','dinosaurs'],['🦖','T-rexes'],['🥚','eggs'],['🌋','volcanoes'],['🌴','palm trees']],
+               cheers: ['ROAR! Great job!', 'Dino-mite!', 'Stomp stomp! Yes!', 'Mighty! Nice!'],
+               collect: [['🦖','T-rex'],['🦕','long neck'],['🥚','dino egg'],['🌋','volcano'],['🐊','crocodile'],['🦎','lizard'],['🐢','turtle'],['🌴','palm tree'],['🦴','bone'],['🐉','dragon'],['🌿','fern'],['🪨','rock'],['🦂','scorpion'],['🐍','snake'],['🌵','cactus'],['☄️','comet'],['🍃','leaf'],['🐸','frog'],['🦤','dodo'],['🏔️','mountain']] },
+    ocean:   { label: 'Under the sea', place: 'Ocean Reef', mascot: '🐠', mover: '🐟', finish: '🏝️', bg: ['#0d3b66', '#06203a'], accent: '#4dd0e1', accent2: '#00838f', hot: '#ff8a65',
+               drive: "Today's Dive", things: [['🐟','fish'],['🐙','octopuses'],['🐢','turtles'],['🐚','shells'],['🦀','crabs']],
+               cheers: ['Splash! Great job!', 'Fin-tastic!', 'You got it!', 'Swimmingly! Yes!'],
+               collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🧜','merperson']] }
+  };
+  // Very new emoji (Emoji 13+) may not draw on older Fire tablets; skip those in collections.
+  const NEW_EMOJI = ['🪨','🦭','🪸','🦤'];
+  Object.values(THEMES).forEach(t => { t.collect = t.collect.filter(c => !NEW_EMOJI.includes(c[0])); });
+  const STARS_PER_PRIZE = 10;
+
+  // ---------- Dates ----------
+  const pad = n => String(n).padStart(2, '0');
+  const dayKey = (d = new Date()) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const addDays = (key, n) => { const [y, m, d] = key.split('-').map(Number); return dayKey(new Date(y, m - 1, d + n)); };
+  const daysBetween = (a, b) => { const p = k => { const [y, m, d] = k.split('-').map(Number); return Date.UTC(y, m - 1, d); }; return Math.round((p(b) - p(a)) / 864e5); };
+
+  // ---------- Spaced retrieval (Leitner boxes) ----------
+  // Box goes up after a first-try correct answer; from box 2 up it only climbs when the item is due, so
+  // "mastered" (box 4+) means the child recalled it correctly on at least three separate days, days apart.
+  // A miss sends the item back to box 1 and makes it due today.
+  const INTERVAL = [0, 0, 1, 3, 7, 14];
+  const MASTERED = 4;
+  const WINDOW = 10, NEEDED = 8; // level up at 8 of the last 10 first tries
+
+  const uid = () => (window.crypto && crypto.randomUUID) ? crypto.randomUUID()
+    : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
+
+  function freshProfile(name = '', theme = 'cars') {
+    const now = Date.now();
+    return { id: uid(), name, theme, created: dayKey(), metaAt: now, updatedAt: now,
+      stars: 0, garage: [], skills: {}, days: {}, snaps: {}, drives: [], races: [], checkups: [],
+      settings: { driveLen: 'normal', sound: true, rate: 0.85 } };
+  }
+  function skillState(p, id) {
+    return p.skills[id] || (p.skills[id] = { level: 1, recent: [], items: {} });
+  }
+  function levelItems(skill, level) {
+    const l = skill.levels[level - 1];
+    return l ? l.items.slice() : [];
+  }
+  function itemsUpTo(skill, level) {
+    const seen = new Set(), out = [];
+    skill.levels.slice(0, level).forEach(l => l.items.forEach(i => { if (!seen.has(i)) { seen.add(i); out.push(i); } }));
+    return out;
+  }
+  function allItems(skill) { return itemsUpTo(skill, skill.levels.length); }
+
+  function isDue(it, today = dayKey()) { return !it.due || it.due <= today; }
+
+  // Picks the next item: about 1 in 4 is a due review from an earlier level (spaced, interleaved practice);
+  // otherwise weighted toward new and shaky items of the current level, never the last two shown.
+  function pickItem(p, skillId, recentlyShown = []) {
+    const skill = SKILL[skillId], st = skillState(p, skillId), today = dayKey();
+    const cur = levelItems(skill, st.level);
+    const earlier = itemsUpTo(skill, st.level - 1).filter(i => !cur.includes(i));
+    const due = earlier.filter(i => st.items[i] && isDue(st.items[i], today) && !recentlyShown.includes(i));
+    if (due.length && Math.random() < 0.25) return due[Math.floor(Math.random() * due.length)];
+    let pool = cur.filter(i => !recentlyShown.includes(i));
+    if (!pool.length) pool = cur;
+    const weight = i => { const it = st.items[i]; if (!it) return 3; if (it.b <= 1) return 4; if (it.b === 2) return 2.5; return isDue(it, today) ? 1.5 : 0.6; };
+    const total = pool.reduce((a, i) => a + weight(i), 0);
+    let r = Math.random() * total;
+    for (const i of pool) { r -= weight(i); if (r <= 0) return i; }
+    return pool[pool.length - 1];
+  }
+
+  // Records one first-try answer. Returns { levelUp: bool }.
+  function record(p, skillId, item, ok, opts = {}) {
+    const skill = SKILL[skillId], st = skillState(p, skillId), today = dayKey();
+    const it = st.items[item] || (st.items[item] = { s: 0, c: 0, b: 0, d: '', due: '', h: '' });
+    it.s++; if (ok) it.c++;
+    if (ok) {
+      if (it.b < 2 || isDue(it, today)) { it.b = Math.min(5, it.b + 1); it.due = addDays(today, INTERVAL[it.b]); }
+    } else { it.b = 1; it.due = today; }
+    it.d = today;
+    it.h = (it.h + (ok ? '1' : '0')).slice(-8);
+    const day = p.days[today] || (p.days[today] = { secs: 0, drives: 0, stars: 0, sk: {} });
+    const sk = day.sk[skillId] || (day.sk[skillId] = [0, 0]);
+    sk[0]++; if (ok) sk[1]++;
+    // Active time: gaps under 90 seconds between answers count as learning time.
+    const now = Date.now();
+    if (p._lastAnswer && now - p._lastAnswer < 90000) day.secs += Math.round((now - p._lastAnswer) / 1000);
+    p._lastAnswer = now;
+    let levelUp = false;
+    if (!opts.noLevel) {
+      st.recent.push(ok ? 1 : 0);
+      if (st.recent.length > WINDOW) st.recent.shift();
+      if (canLevelUp(p, skillId) && skill.levelUp !== 'race') { st.level++; st.recent = []; levelUp = true; }
+    }
+    touch(p);
+    return { levelUp };
+  }
+  function canLevelUp(p, skillId) {
+    const skill = SKILL[skillId], st = skillState(p, skillId);
+    if (st.level >= skill.levels.length) return false;
+    const good = st.recent.reduce((a, b) => a + b, 0);
+    const allSeen = levelItems(skill, st.level).every(i => st.items[i] && st.items[i].s > 0);
+    return st.recent.length >= WINDOW && good >= NEEDED && allSeen;
+  }
+  function touch(p) { p.updatedAt = Date.now(); }
+
+  // ---------- Status and mastery ----------
+  function itemStatus(it) {
+    if (!it || !it.s) return 'new';
+    const acc = it.c / it.s;
+    if (it.b >= MASTERED) return 'mastered';
+    if ((it.s >= 3 && acc < 0.6) || it.h.endsWith('00')) return 'help';
+    if (it.b === 3) return 'remembering';
+    return 'learning';
+  }
+  // 0..1: average box (capped at 4) over every item in the skill.
+  function skillMastery(p, skillId) {
+    const skill = SKILL[skillId], st = p.skills[skillId], items = allItems(skill);
+    if (!st) return 0;
+    return items.reduce((a, i) => a + Math.min(MASTERED, (st.items[i] || {}).b || 0), 0) / (MASTERED * items.length);
+  }
+  function skillCounts(p, skillId) {
+    const st = p.skills[skillId] || { items: {} }, items = allItems(SKILL[skillId]);
+    const c = { new: 0, learning: 0, remembering: 0, mastered: 0, help: 0, total: items.length, attempts: 0, correct: 0 };
+    items.forEach(i => { const it = st.items[i]; c[itemStatus(it)]++; if (it) { c.attempts += it.s; c.correct += it.c; } });
+    return c;
+  }
+  function strandMastery(p, strandId) {
+    const list = SKILLS.filter(s => s.strand === strandId);
+    return list.reduce((a, s) => a + skillMastery(p, s.id), 0) / list.length;
+  }
+  function isReady(p, skillId) {
+    const pre = SKILL[skillId].prereq;
+    return !pre || (p.skills[pre[0]] && p.skills[pre[0]].level >= pre[1]);
+  }
+  function snapshot(p) {
+    const s = { m: 0 };
+    STRANDS.forEach(st => { s[st.id] = Math.round(strandMastery(p, st.id) * 1000) / 1000; });
+    SKILLS.forEach(sk => { const c = skillCounts(p, sk.id); s.m += c.mastered; });
+    p.snaps[dayKey()] = s;
+    const keys = Object.keys(p.snaps).sort();
+    while (keys.length > 180) delete p.snaps[keys.shift()];
+  }
+  function addStars(p, n) {
+    const before = Math.floor(p.stars / STARS_PER_PRIZE);
+    p.stars += n;
+    const day = p.days[dayKey()] || (p.days[dayKey()] = { secs: 0, drives: 0, stars: 0, sk: {} });
+    day.stars += n;
+    const prizes = [];
+    const theme = THEMES[p.theme] || THEMES.cars;
+    for (let k = before; k < Math.floor(p.stars / STARS_PER_PRIZE); k++) {
+      const next = theme.collect.find(c => !p.garage.includes(p.theme + ':' + c[0]));
+      if (next) { p.garage.push(p.theme + ':' + next[0]); prizes.push(next); }
+    }
+    touch(p);
+    return prizes;
+  }
+
+  // ---------- Store: several children on one device ----------
+  const KEY = 'learningGarage';
+  function loadStore(ls = localStorage) {
+    let s = null;
+    try { s = JSON.parse(ls.getItem(KEY)); } catch (e) { s = null; }
+    if (s && s.version === 3 && s.profiles && s.profiles[s.active]) return s;
+    let p = null;
+    if (s && s.version === 2) p = fromV2(s);
+    if (!p) { let old = null; try { old = JSON.parse(ls.getItem('lucitoLearning')); } catch (e) {} if (old && old.version === 2) p = fromV2(old); }
+    if (!p) p = fromV1(ls);
+    const store = { version: 3, active: p.id, profiles: { [p.id]: p } };
+    saveStore(store, ls);
+    return store;
+  }
+  function saveStore(store, ls = localStorage) {
+    Object.values(store.profiles).forEach(p => { delete p._lastAnswerSaved; });
+    ls.setItem(KEY, JSON.stringify(store, (k, v) => k === '_lastAnswer' ? undefined : v));
+  }
+  // v2 = the December 2026 single-child app.
+  function fromV2(o) {
+    const p = freshProfile(o.name || '', 'cars');
+    p.stars = o.stars || 0;
+    const sight = skillState(p, 'words.sight');
+    sight.level = Math.min(SKILL['words.sight'].levels.length, Math.max(1, o.wordWeek || 1));
+    (o.words || []).forEach(w => {
+      if (!w.attempts) return;
+      sight.items[w.word] = { s: w.attempts, c: w.correct || 0, b: w.mastered ? 3 : Math.min(2, w.streak || 0), d: '', due: '', h: w.streak ? '1'.repeat(Math.min(8, w.streak)) : '0' };
+    });
+    if (o.count) skillState(p, 'numbers.count').level = o.count.level || 1;
+    if (o.letters) skillState(p, 'letters.sounds').level = o.letters.level || 1;
+    p.races = (o.tests || []).map(t => ({ date: t.date, week: t.week, c: t.correct, n: t.total, pass: t.pass }));
+    const map = { words: 'words.sight', count: 'numbers.count', letters: 'letters.sounds', test: 'words.sight' };
+    Object.entries(o.days || {}).forEach(([d, v]) => {
+      const day = p.days[d] = { secs: 0, drives: v.drives || 0, stars: 0, sk: {} };
+      Object.entries(map).forEach(([k, id]) => { if (v[k]) { const x = day.sk[id] || (day.sk[id] = [0, 0]); x[0] += v[k].attempts; x[1] += v[k].correct; } });
+    });
+    return p;
+  }
+  // v1 = the two original apps.
+  function fromV1(ls) {
+    const p = freshProfile();
+    try {
+      const old = JSON.parse(ls.getItem('sightWordsLucito'));
+      if (old && old.words) {
+        const sight = skillState(p, 'words.sight');
+        old.words.forEach(o => { if (o.attempts) sight.items[o.word] = { s: o.attempts, c: o.correct || 0, b: o.mastered ? 3 : Math.min(2, o.streak || 0), d: '', due: '', h: '' }; });
+        sight.level = Math.min(4, Math.max(1, old.currentWeek || 1));
+      }
+    } catch (e) {}
+    p.stars += parseInt(ls.getItem('buddyStars') || '0', 10) || 0;
+    return p;
+  }
+
+  // ---------- Merge two copies of one child's progress (device and cloud) ----------
+  // Never loses work: per item keeps the copy with more answers; per day keeps the larger counts;
+  // logs are unioned; name, theme and settings come from whichever copy was edited last.
+  function merge(a, b) {
+    if (!a) return b; if (!b) return a;
+    const out = JSON.parse(JSON.stringify(a));
+    const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
+    out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
+    out.stars = Math.max(a.stars || 0, b.stars || 0);
+    out.garage = Array.from(new Set([...(a.garage || []), ...(b.garage || [])]));
+    Object.entries(b.skills || {}).forEach(([id, sb]) => {
+      const so = out.skills[id];
+      if (!so) { out.skills[id] = JSON.parse(JSON.stringify(sb)); return; }
+      const totalA = Object.values(so.items).reduce((x, i) => x + i.s, 0), totalB = Object.values(sb.items).reduce((x, i) => x + i.s, 0);
+      if (totalB > totalA) so.recent = sb.recent.slice();
+      so.level = Math.max(so.level, sb.level);
+      Object.entries(sb.items).forEach(([k, ib]) => {
+        const io = so.items[k];
+        if (!io || ib.s > io.s || (ib.s === io.s && (ib.d || '') > (io.d || ''))) so.items[k] = Object.assign({}, ib);
+      });
+    });
+    Object.entries(b.days || {}).forEach(([d, db]) => {
+      const dd = out.days[d];
+      if (!dd) { out.days[d] = JSON.parse(JSON.stringify(db)); return; }
+      dd.secs = Math.max(dd.secs || 0, db.secs || 0); dd.drives = Math.max(dd.drives || 0, db.drives || 0); dd.stars = Math.max(dd.stars || 0, db.stars || 0);
+      Object.entries(db.sk || {}).forEach(([id, v]) => { const o = dd.sk[id]; if (!o || v[0] > o[0]) dd.sk[id] = v.slice(); });
+    });
+    Object.entries(b.snaps || {}).forEach(([d, s]) => { if (!out.snaps[d] || (s.m || 0) > (out.snaps[d].m || 0)) out.snaps[d] = s; });
+    const union = (x, y) => { const m = new Map(); [...(x || []), ...(y || [])].forEach(e => m.set(e.t || (e.date + ':' + JSON.stringify(e)), e)); return [...m.values()].sort((p, q) => (p.t || 0) - (q.t || 0)); };
+    out.drives = union(a.drives, b.drives).slice(-120);
+    out.races = union(a.races, b.races);
+    out.checkups = union(a.checkups, b.checkups);
+    out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+    return out;
+  }
+
+  // Summary rows for the parent site's skill_progress and daily_activity tables.
+  function summary(p) {
+    const skills = {};
+    SKILLS.forEach(s => {
+      const c = skillCounts(p, s.id), st = p.skills[s.id];
+      if (!st) return;
+      skills[s.id] = { attempts: c.attempts, correct: c.correct, mastery: Math.round(skillMastery(p, s.id) * 1000) / 1000, level: st.level, mastered: c.mastered, total: c.total };
+    });
+    const d = p.days[dayKey()] || { secs: 0, drives: 0, stars: 0, sk: {} };
+    const daySkills = {};
+    Object.entries(d.sk).forEach(([id, v]) => { daySkills[id] = { attempts: v[0], correct: v[1] }; });
+    return { skills, day: { date: dayKey(), minutes: Math.round(d.secs / 60), stars: d.stars, sessions: d.drives, skills: daySkills } };
+  }
+
+  window.LGModel = { THEMES, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
+    freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
+    itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
+    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY };
+})();

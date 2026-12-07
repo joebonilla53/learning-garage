@@ -1,6 +1,6 @@
 # ACE plan: Learning Garage (family-edtech)
 
-PROJECT: family-edtech · lane: learning-garage (was sight-words-lucito) · owner: Joe · v1.1, 2026-12-06
+PROJECT: family-edtech · lane: learning-garage (was sight-words-lucito) · owner: Joe · v1.2, 2026-12-06
 Rules applied: ACE Operating Rule (decision rule, batched Joe gate, retro-to-checks), SDLC R11/R14/R24, R-BUILD-GATE-QC, R-UI-QA-QC-GATE, child-safety overlay, family-edtech profile rules.
 
 ## 1. Goal
@@ -50,7 +50,7 @@ Only these need you. Everything else was decided and built.
 | Sprint | Scope | Status |
 |---|---|---|
 | S1 (today) | EDU-01..07, PAR-01..02, SAFE, DEV, UI, automatic checks | Built, 15 of 15 checks pass, in PR #1 |
-| S2 (after J2 feedback) | Fixes from the tablet check; counting "more or less" (lesson plan week 2); adding two groups (week 3) | Next |
+| S2 | Full kindergarten curriculum (19 skills), spaced mastery, themes, several children, grown-ups dashboard, sync to the parent account: section 9 | Built, in PR (k-curriculum-dashboard) |
 | S3 | Recorded human audio for praise and keywords; weekly parent summary | Planned |
 | S4+ | Next age band (blending CVC words, adding within 20) on the same shell; see docs/ROADMAP.md | Planned |
 
@@ -69,3 +69,25 @@ Each lesson from this build is now an automatic check, not a note:
 
 ## 8. Tablet apps lane (Android, Fire, iPad)
 Plan, REQs TAB-01..08 and the Joe gate (J-T1..J-T5) live in `docs/TABLET-APPS.md`. Checks: `tests/tablet.mjs` (part of `npm test`), `.github/workflows/android.yml`, `.github/workflows/ios.yml`.
+
+## 9. S2: full kindergarten curriculum and grown-ups dashboard (2026-12-06)
+Ask (Joe, 2026-12-06): "teaches everything a 5 to 6 yr old should know but especially letters, numbers, sight words... fun... a parent/guardian dashboard to check progress like a true learning model". Research: `docs/RESEARCH.md`. Tests: `tests/smoke.mjs` (27 checks). These supersede EDU-02, EDU-04, EDU-06 and PAR-01 above.
+
+| REQ | Requirement | Owner | Test | Status |
+|---|---|---|---|---|
+| K-01 | 19 skills mapped to Common Core K: letters (names, lowercase, sounds), sounds (rhyme, first sound, syllables, blending), words (92 Dolch sight words, CVC reading), numbers (counting, numerals, counting on/back/tens, subitizing, compare, add, subtract, make 10), shapes, patterns | Claude | `all 19 games play`, `every item makes a valid question` | Built |
+| K-02 | Per-item spaced-retrieval mastery (Leitner boxes 1/3/7/14 days); mastered only after correct recall on separate days; a miss resets | Claude | `spaced mastery` | Built |
+| K-03 | Levels open at 8 of the last 10 first tries with every item seen; sight words open by passing the Word Race (8 of 10) | Claude | `counting levels up`, `word race` | Built |
+| K-04 | Errorless correction: hint, then the answer glows; only the first try counts | Claude | `two misses reveal the answer` | Built |
+| K-05 | Today's Drive: adaptive mix of all four areas plus a due-review lap; length 5/10/15 min (or the parent site's session_minutes); honours focus_areas | Claude | `today's drive covers all 4 areas` | Built |
+| K-06 | Check-up: 16 questions at current levels, no hints, results by area kept over time | Claude | `check-up` | Built |
+| K-07 | Themes per child: cars, fairies, space, animals, dinos, ocean (colours, mascot, counting objects, prizes, names); several children per tablet | Claude | `theme and name apply per child`, `switching child` | Built |
+| K-08 | Grown-ups dashboard: overview (week vs last week), per-area and per-skill mastery with each item, focus list, trends (minutes, accuracy, mastery over time), check-ups, Word Races, K checklist, settings | Claude | `dashboard: all 9 tabs render`, `per-item mastery` | Built |
+| K-09 | Sync: progress goes to the parent account through shared/cloud.js (summaries + full progress for item detail); two copies merge without losing work | Claude | `merging two copies` | Built; live once J-P keys are set |
+| K-10 | Older progress (v1 apps, v2 Dec app) carries over | Claude | `v1 progress`, `v2 progress` | Built |
+| K-11 | UI gate: kid screens fit one tablet screen; answers at least 100px; dashboard tabs under ~2,600px on a phone; reduced-motion respected | Claude | UI gate checks | Built |
+| SAFE-03 | Data leaves the tablet only after a grown-up signs in to a parent account (replaces SAFE-01's "never"); no ads, no child accounts, nickname only | Claude | code review | Built |
+
+Joe gate for S2:
+- [ ] **J4 Merge the S2 PR** (Claude asks on a decision card; the live site and the Android APK update on merge).
+- [ ] **J5 Tablet check of S2 (10 min, R24):** play one Today's Drive, open Grown-ups, look at Overview and one area tab.

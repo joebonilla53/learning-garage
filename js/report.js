@@ -1,0 +1,312 @@
+// Grown-ups dashboard: progress per skill, mastery, trends, kindergarten checklist, check-ups and settings.
+// LGReport.render(container, profile, { tab, app }) — app is the kid app's API (settings tab needs it).
+(function () {
+  const M = window.LGModel;
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const pct = (c, a) => a ? Math.round(c / a * 100) + '%' : '—';
+  // In the Android/iPad app the parent site is not bundled, so link to the web copy.
+  const PARENT_URL = window.Capacitor ? 'https://joebonilla53.github.io/learning-garage/parents/' : 'parents/';
+  const STATUS = { mastered: 'Mastered', remembering: 'Remembering', learning: 'Learning', help: 'Needs help', new: 'Not yet' };
+  const STATUS_ICON = { mastered: '✓', remembering: '◐', learning: '○', help: '!', new: '·' };
+
+  function itemLabel(skillId, item) {
+    if (skillId === 'letters.lowercase') return item + item.toLowerCase();
+    if (skillId === 'sounds.rhyme') return '-' + item;
+    if (skillId === 'sounds.first') return '/' + item + '/';
+    if (skillId === 'numbers.next') { const k = item[0], v = +item.slice(1); return k === 'n' ? (v - 1) + '→' + v : k === 'b' ? (v + 1) + '→' + v : (v - 10) + '→' + v; }
+    if (skillId === 'numbers.compare') return item.slice(1).replace('-', ' vs ');
+    if (skillId === 'numbers.make10') return item + '+?=10';
+    return item;
+  }
+
+  const OFFLINE = {
+    letters: 'Letter hunts on signs, cereal boxes and license plates. Write letters in sand or shaving cream and say their sounds.',
+    sounds: 'Rhyme in the car ("cat, hat, ...?"). Clap the parts of family names. "I spy something that starts with /m/."',
+    words: 'Point to sight words in bedtime books. Read short words together by sounding them out, then blending them fast.',
+    numbers: 'Count toy cars, stairs and snacks, touching each one. Ask "How many now?" after adding or taking one away.',
+    shapes: 'Go on a shape hunt: wheels are circles, windows are rectangles, a stop sign is an octagon. Make patterns with blocks or toy cars (red, blue, red, blue...).'
+  };
+  const CHECKLIST = [
+    ['Names all capital letters', 'RF.K.1d', ['letters.names']],
+    ['Names all lowercase letters', 'RF.K.1d', ['letters.lowercase']],
+    ['Knows the main sound of each letter', 'RF.K.3a, 3b', ['letters.sounds']],
+    ['Hears and matches rhymes', 'RF.K.2a', ['sounds.rhyme']],
+    ['Counts and blends word parts (syllables)', 'RF.K.2b', ['sounds.syllables', 'sounds.blend']],
+    ['Hears the first sound in a word', 'RF.K.2d', ['sounds.first']],
+    ['Reads common sight words by sight', 'RF.K.3c', ['words.sight']],
+    ['Reads short words like "cat" by sounding out', 'RF.K.3b, RF.K.4', ['words.cvc']],
+    ['Counts on, counts back, and by tens to 100', 'K.CC.1, K.CC.2', ['numbers.next']],
+    ['Counts up to 20 objects and tells how many', 'K.CC.4, K.CC.5', ['numbers.count']],
+    ['Recognizes numerals 0 to 20', 'K.CC.3', ['numbers.numerals']],
+    ['Sees small amounts at a glance', 'K.CC.4b', ['numbers.quick']],
+    ['Compares groups and written numbers', 'K.CC.6, K.CC.7', ['numbers.compare']],
+    ['Adds and takes away within 10 (fluent within 5)', 'K.OA.1, 2, 5', ['numbers.add', 'numbers.sub']],
+    ['Finds the number that makes 10', 'K.OA.4', ['numbers.make10']],
+    ['Names flat and solid shapes', 'K.G.2, K.G.3', ['shapes.shapes']],
+    ['Continues a repeating pattern', 'Early algebra', ['shapes.patterns']]
+  ];
+  const OFF_SCREEN = ['Writing letters and their own name (handwriting, L.K.1a)', 'Listening to stories and retelling them (RL.K.2)',
+    'Comparing lengths and weights with real objects (K.MD.1, K.MD.2)', 'Sorting objects into groups and counting each group (K.MD.3)'];
+
+  function level(m) { return m >= 0.85 ? ['Secure', 'ok'] : m >= 0.5 ? ['Developing', 'mid'] : m > 0 ? ['Beginning', 'low'] : ['Not started', 'none']; }
+
+  // ---------- Small charts (inline SVG, one axis, recessive grid, hover titles) ----------
+  function barChart(days, values, fmt, unit, color) {
+    const w = 640, h = 170, pad = 28, max = Math.max(1, ...values), bw = (w - pad * 2) / values.length;
+    let s = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="' + esc(unit) + ' per day">';
+    [0.5, 1].forEach(f => { const y = h - pad - (h - pad * 2) * f; s += '<line x1="' + pad + '" x2="' + (w - 6) + '" y1="' + y + '" y2="' + y + '" class="grid"/><text x="2" y="' + (y + 4) + '" class="ax">' + Math.round(max * f) + '</text>'; });
+    values.forEach((v, i) => {
+      const bh = (h - pad * 2) * v / max, x = pad + i * bw + 2, y = h - pad - bh;
+      s += '<g><title>' + esc(days[i]) + ': ' + fmt(v) + '</title><rect x="' + x + '" y="' + (h - pad - (h - pad * 2)) + '" width="' + (bw - 4) + '" height="' + (h - pad * 2) + '" fill="transparent"/>';
+      if (v > 0) s += '<rect x="' + x + '" y="' + y + '" width="' + (bw - 4) + '" height="' + Math.max(2, bh) + '" rx="4" fill="' + color + '"/>';
+      s += '</g>';
+      if (i % 2 === 0 || values.length <= 7) s += '<text x="' + (x + (bw - 4) / 2) + '" y="' + (h - 8) + '" class="ax mid">' + esc(days[i].slice(5).replace('-', '/')) + '</text>';
+    });
+    return s + '</svg>';
+  }
+  function lineChart(days, series) {
+    const w = 640, h = 190, pad = 30, right = 92;
+    const x = i => pad + (w - pad - right) * (days.length < 2 ? 0.5 : i / (days.length - 1));
+    const y = v => h - pad - (h - pad * 2) * v;
+    let s = '<svg class="chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Mastery over time by area">';
+    [0, 0.5, 1].forEach(f => { s += '<line x1="' + pad + '" x2="' + (w - right) + '" y1="' + y(f) + '" y2="' + y(f) + '" class="grid"/><text x="0" y="' + (y(f) + 4) + '" class="ax">' + Math.round(f * 100) + '%</text>'; });
+    const ends = [];
+    series.forEach(se => {
+      const pts = se.values.map((v, i) => v == null ? null : [x(i), y(v)]).filter(Boolean);
+      if (!pts.length) return;
+      s += '<polyline fill="none" stroke="' + se.color + '" stroke-width="2" points="' + pts.map(p => p.join(',')).join(' ') + '"/>';
+      se.values.forEach((v, i) => { if (v != null) s += '<circle cx="' + x(i) + '" cy="' + y(v) + '" r="4" fill="' + se.color + '" stroke="#fff" stroke-width="2"><title>' + esc(se.label + ', ' + days[i] + ': ' + Math.round(v * 100) + '%') + '</title></circle>'; });
+      const last = pts[pts.length - 1];
+      ends.push({ x: last[0] + 8, y: last[1] + 4, label: se.label });
+    });
+    ends.sort((a, b) => a.y - b.y);
+    for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+    ends.forEach(e => { s += '<text x="' + e.x + '" y="' + e.y + '" class="lbl">' + esc(e.label) + '</text>'; });
+    s += '<text x="' + pad + '" y="' + (h - 8) + '" class="ax">' + esc(days[0] || '') + '</text><text x="' + (w - right) + '" y="' + (h - 8) + '" class="ax end">' + esc(days[days.length - 1] || '') + '</text>';
+    return s + '</svg>';
+  }
+  function meter(m, color) { return '<div class="meter2"><div style="width:' + Math.round(m * 100) + '%;background:' + (color || '#257de0') + '"></div></div>'; }
+
+  // ---------- Data helpers ----------
+  function lastDays(n) { const out = [], t = M.dayKey(); for (let i = n - 1; i >= 0; i--) out.push(M.addDays(t, -i)); return out; }
+  function dayTotals(p, d, strand) {
+    const day = p.days[d]; if (!day) return [0, 0];
+    let a = 0, c = 0;
+    Object.entries(day.sk || {}).forEach(([id, v]) => { if (!strand || (LG_SKILL[id] && LG_SKILL[id].strand === strand)) { a += v[0]; c += v[1]; } });
+    return [a, c];
+  }
+  function weekStats(p, offset) {
+    const days = lastDays(7 + offset * 7).slice(0, 7);
+    let secs = 0, a = 0, c = 0, played = 0, drives = 0;
+    days.forEach(d => { const day = p.days[d]; if (!day) return; const t = dayTotals(p, d); if (t[0] || day.drives) played++; secs += day.secs || 0; a += t[0]; c += t[1]; drives += day.drives || 0; });
+    return { secs, a, c, played, drives, days };
+  }
+  function streak(p) {
+    let n = 0, d = M.dayKey();
+    if (!dayTotals(p, d)[0]) d = M.addDays(d, -1);
+    while (dayTotals(p, d)[0]) { n++; d = M.addDays(d, -1); }
+    return n;
+  }
+  function masteredOn(p, d) { const k = Object.keys(p.snaps || {}).filter(x => x <= d).sort().pop(); return k ? p.snaps[k].m || 0 : 0; }
+  function helpItems(p) {
+    const out = [];
+    LG_SKILLS.forEach(s => {
+      const st = p.skills[s.id]; if (!st) return;
+      Object.entries(st.items).forEach(([k, it]) => { if (M.itemStatus(it) === 'help') out.push({ s, k, it, acc: it.c / it.s }); });
+    });
+    return out.sort((a, b) => a.acc - b.acc);
+  }
+  function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
+
+  // ---------- Tabs ----------
+  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
+
+  function overview(p, app) {
+    const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
+    const mastered = masteredOn(p, today), masteredWeekAgo = masteredOn(p, M.addDays(today, -7));
+    const totalItems = LG_SKILLS.reduce((a, s) => a + M.allItems(s).length, 0);
+    const delta = (a, b, unit = '') => { const d = a - b; return d === 0 ? '<span class="delta">same as last week</span>' : '<span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>'; };
+    let h = '<div class="tiles">';
+    h += '<div class="tile"><div class="k">Days played</div><div class="v">' + w.played + '<small> of 7</small></div>' + delta(w.played, lw.played) + '</div>';
+    h += '<div class="tile"><div class="k">Learning time</div><div class="v">' + Math.round(w.secs / 60) + '<small> min</small></div>' + delta(Math.round(w.secs / 60), Math.round(lw.secs / 60), ' min') + '</div>';
+    h += '<div class="tile"><div class="k">First-try accuracy</div><div class="v">' + pct(w.c, w.a) + '</div><span class="delta">' + w.a + ' answers this week</span></div>';
+    h += '<div class="tile"><div class="k">Items mastered</div><div class="v">' + mastered + '<small> of ' + totalItems + '</small></div>' + delta(mastered, masteredWeekAgo) + '</div>';
+    h += '</div>';
+    const last = lastPlayed(p);
+    h += '<p class="muted">Last played: ' + (last ? esc(last) : 'not yet') + ' · Streak: ' + streak(p) + ' day' + (streak(p) === 1 ? '' : 's') + ' · Stars: ' + p.stars + '</p>';
+    h += '<div class="card2"><h3>Mastery by area</h3>';
+    LG_STRANDS.forEach(s => {
+      const m = M.strandMastery(p, s.id), skills = LG_SKILLS.filter(k => k.strand === s.id);
+      const mast = skills.reduce((a, k) => a + M.skillCounts(p, k.id).mastered, 0), tot = skills.reduce((a, k) => a + M.allItems(k).length, 0);
+      h += '<div class="srow"><button class="link" data-tab="' + s.id + '">' + s.icon + ' ' + esc(s.label) + '</button><span class="num">' + Math.round(m * 100) + '%</span>' + meter(m, s.color) + '<span class="muted small">' + mast + ' of ' + tot + ' mastered</span></div>';
+    });
+    h += '<p class="legend2">Mastery counts an item only after it is answered right on separate days, a few days apart (spaced retrieval), so it reflects what is remembered, not just what was practiced today.</p></div>';
+    const help = helpItems(p).slice(0, 6);
+    h += '<div class="card2"><h3>Focus next</h3>';
+    if (help.length) h += '<ul class="focus">' + help.map(x => '<li><b>' + esc(itemLabel(x.s.id, x.k)) + '</b> in ' + esc(x.s.label) + ' <span class="muted">(' + x.it.c + ' of ' + x.it.s + ' right)</span></li>').join('') + '</ul><p class="muted small">These come back more often in Today\'s Drive automatically.</p>';
+    else h += '<p class="muted">Nothing is stuck right now. Today\'s Drive keeps mixing new skills with reviews.</p>';
+    const sight = p.skills['words.sight'];
+    if (sight) h += '<p>Sight words: week ' + sight.level + ' of ' + LG_SKILL['words.sight'].levels.length + (sight.done ? ' (all passed 🏆)' : '') + '. Last Word Race: ' + (p.races.length ? esc(p.races[p.races.length - 1].date) + ', ' + p.races[p.races.length - 1].c + ' of ' + p.races[p.races.length - 1].n + (p.races[p.races.length - 1].pass ? ' (passed)' : ' (not yet)') : 'not taken yet') + '.</p>';
+    h += '</div>';
+    if (app) h += '<div class="card2"><h3>Check on learning</h3><p>A check-up is 16 mixed questions at your child\'s current levels, with no hints, so it shows what they can do on their own. Hand the tablet over and tap start.</p><button class="pbtn" data-act="checkup">Start a check-up</button></div>';
+    return h;
+  }
+
+  function strandTab(p, tabId) {
+    const strandId = tabId === 'shapes' ? 'numbers' : tabId;
+    const strand = LG_STRANDS.find(s => s.id === strandId);
+    const inTab = s => s.strand === strandId && (strandId !== 'numbers' || (tabId === 'shapes') === s.id.startsWith('shapes.'));
+    let h = '<p class="muted">' + esc(tabId === 'shapes' ? OFFLINE.shapes : OFFLINE[strandId]) + '</p>';
+    LG_SKILLS.filter(inTab).forEach(s => {
+      const st = p.skills[s.id], c = M.skillCounts(p, s.id), m = M.skillMastery(p, s.id), lvl = st ? st.level : 1;
+      h += '<div class="card2 skillcard"><div class="sh"><span class="ico">' + s.icon + '</span><div><h3>' + esc(s.label) + '</h3><div class="muted small">' + esc(s.std) + '</div></div><span class="num">' + Math.round(m * 100) + '%</span></div>';
+      h += meter(m, strand.color);
+      h += '<p class="small">Level ' + lvl + ' of ' + s.levels.length + ': <b>' + esc(s.levels[lvl - 1].name) + '</b>' + (st && st.done ? ' · all passed' : '') + ' · first-try accuracy ' + pct(c.correct, c.attempts) + ' over ' + c.attempts + ' answers' +
+        (st && st.recent.length ? ' · recent ' + st.recent.reduce((a, b) => a + b, 0) + ' of ' + st.recent.length : '') + '</p>';
+      h += '<div class="chips">' + ['mastered', 'remembering', 'learning', 'help', 'new'].filter(k => c[k] || k === 'mastered').map(k => '<span class="chip st-' + k + '">' + STATUS_ICON[k] + ' ' + STATUS[k] + ' ' + c[k] + '</span>').join('') + '</div>';
+      h += '<details><summary>What it teaches and each item</summary><p class="small muted">' + esc(s.desc) + '</p><div class="items">' + M.allItems(s).map(k => {
+        const it = st && st.items[k], stt = M.itemStatus(it);
+        const tip = itemLabel(s.id, k) + ': ' + STATUS[stt] + (it ? ', ' + it.c + ' of ' + it.s + ' right, last ' + it.d : '');
+        return '<span class="it st-' + stt + '" title="' + esc(tip) + '">' + esc(itemLabel(s.id, k)) + '</span>';
+      }).join('') + '</div></details></div>';
+    });
+    return h;
+  }
+
+  function trends(p) {
+    const days = lastDays(14);
+    const mins = days.map(d => Math.round(((p.days[d] || {}).secs || 0) / 60));
+    let h = '<div class="card2"><h3>Learning minutes, last 14 days</h3>' + barChart(days, mins, v => v + ' min', 'Minutes', '#257de0') + '</div>';
+    const acc = days.map(d => { const t = dayTotals(p, d); return t[0] ? Math.round(t[1] / t[0] * 100) : 0; });
+    h += '<div class="card2"><h3>First-try accuracy, last 14 days</h3>' + barChart(days, acc, v => v ? v + '%' : 'no play', 'Accuracy', '#00b894') + '<p class="muted small">Around 70 to 90% is the sweet spot: hard enough to learn, easy enough to stay fun.</p></div>';
+    const snapDays = Object.keys(p.snaps || {}).sort().slice(-30);
+    if (snapDays.length < 2) h += '<div class="card2"><h3>Mastery over time</h3><p class="muted">The mastery trend line appears after two days of play.</p></div>';
+    else {
+      h += '<div class="card2"><h3>Mastery over time</h3>' + lineChart(snapDays, LG_STRANDS.map(s => ({ label: s.label.split(' ')[0], color: s.color, values: snapDays.map(d => p.snaps[d][s.id]) })));
+      h += '<div class="legend3">' + LG_STRANDS.map(s => '<span><i style="background:' + s.color + '"></i>' + esc(s.label) + '</span>').join('') + '</div></div>';
+    }
+    const w = weekStats(p, 0), lw = weekStats(p, 1);
+    h += '<div class="card2"><h3>This week vs last week</h3><table class="tbl"><tr><th></th><th>This week</th><th>Last week</th></tr>' +
+      '<tr><td>Days played</td><td>' + w.played + '</td><td>' + lw.played + '</td></tr>' +
+      '<tr><td>Minutes</td><td>' + Math.round(w.secs / 60) + '</td><td>' + Math.round(lw.secs / 60) + '</td></tr>' +
+      '<tr><td>Drives finished</td><td>' + w.drives + '</td><td>' + lw.drives + '</td></tr>' +
+      '<tr><td>Answers</td><td>' + w.a + '</td><td>' + lw.a + '</td></tr>' +
+      '<tr><td>First-try accuracy</td><td>' + pct(w.c, w.a) + '</td><td>' + pct(lw.c, lw.a) + '</td></tr>';
+    LG_STRANDS.forEach(s => {
+      const a = w.days.reduce((x, d) => { const t = dayTotals(p, d, s.id); return [x[0] + t[0], x[1] + t[1]]; }, [0, 0]);
+      const b = lw.days.reduce((x, d) => { const t = dayTotals(p, d, s.id); return [x[0] + t[0], x[1] + t[1]]; }, [0, 0]);
+      h += '<tr><td>' + esc(s.label) + '</td><td>' + pct(a[1], a[0]) + ' <span class="muted">(' + a[0] + ')</span></td><td>' + pct(b[1], b[0]) + ' <span class="muted">(' + b[0] + ')</span></td></tr>';
+    });
+    h += '</table></div>';
+    h += '<div class="card2"><h3>Check-ups</h3>';
+    if (p.checkups.length) {
+      h += '<table class="tbl"><tr><th>Date</th><th>Score</th>' + LG_STRANDS.map(s => '<th>' + s.icon + '</th>').join('') + '</tr>' +
+        p.checkups.slice(-8).reverse().map(c => '<tr><td>' + esc(c.date) + '</td><td><b>' + pct(c.c, c.n) + '</b></td>' + LG_STRANDS.map(s => '<td>' + (c.strands[s.id] ? pct(c.strands[s.id][1], c.strands[s.id][0]) : '—') + '</td>').join('') + '</tr>').join('') + '</table>';
+    } else h += '<p class="muted">No check-ups yet. Start one from Overview about once a week to see growth over time.</p>';
+    h += '</div><details class="card2"><summary><b>Word Races</b> (' + p.races.length + ')</summary>';
+    h += p.races.length ? '<table class="tbl"><tr><th>Date</th><th>Week</th><th>Score</th><th></th></tr>' + p.races.slice(-8).reverse().map(r => '<tr><td>' + esc(r.date) + '</td><td>' + r.week + '</td><td>' + r.c + ' of ' + r.n + '</td><td>' + (r.pass ? '✓ passed' : 'not yet') + '</td></tr>').join('') + '</table>'
+      : '<p class="muted">No Word Races yet. The race button lights up on the home screen when this week\'s words are ready.</p>';
+    h += '</details><details class="card2"><summary><b>Recent sessions</b> (' + p.drives.length + ')</summary>';
+    h += p.drives.length ? '<table class="tbl"><tr><th>Date</th><th>Minutes</th><th>Answers</th><th>Accuracy</th></tr>' + p.drives.slice(-10).reverse().map(d => '<tr><td>' + esc(d.date) + '</td><td>' + Math.max(1, Math.round(d.secs / 60)) + '</td><td>' + d.n + '</td><td>' + pct(d.c, d.n) + '</td></tr>').join('') + '</table>'
+      : '<p class="muted">No finished drives yet.</p>';
+    return h + '</details>';
+  }
+
+  function checklist(p) {
+    let h = '<p class="muted">What most children learn by the end of kindergarten (Common Core State Standards), and where your child is today.</p><div class="card2"><table class="tbl check">';
+    CHECKLIST.forEach(([label, std, ids]) => {
+      const m = ids.reduce((a, id) => a + M.skillMastery(p, id), 0) / ids.length, [txt, cls] = level(m);
+      h += '<tr><td>' + esc(label) + '<div class="muted small">' + esc(std) + '</div></td><td class="r"><span class="badge b-' + cls + '">' + txt + '</span><div class="muted small">' + Math.round(m * 100) + '%</div></td></tr>';
+    });
+    h += '</table><p class="legend2">Secure: 85%+ mastered · Developing: 50%+ · Beginning: started.</p></div>';
+    h += '<div class="card2"><h3>Also important, best practiced off-screen</h3><ul>' + OFF_SCREEN.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
+    return h;
+  }
+
+  function settings(p, app) {
+    if (!app) return '<p class="muted">Settings are changed on the child\'s tablet.</p>';
+    const store = app.store, C = window.LGCloud;
+    let h = '<div class="card2"><h3>This child</h3><label class="fld">First name or nickname (stays on this device unless you link a parent account)<div class="row"><input id="setName" maxlength="20" value="' + esc(p.name) + '" placeholder="first name"><button class="pbtn" data-act="name">Save</button></div></label>';
+    h += '<div class="fld">Theme<div class="themes">' + Object.entries(M.THEMES).map(([id, t]) => '<button class="theme' + (p.theme === id ? ' on' : '') + '" data-theme="' + id + '" style="background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')"><span>' + t.mascot + '</span>' + esc(t.label) + '</button>').join('') + '</div></div>';
+    const len = p.settings.driveLen || 'normal';
+    h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
+    h += '<div class="fld">Sound effects<div class="seg"><button data-sound="1" class="' + (p.settings.sound !== false ? 'on' : '') + '">On</button><button data-sound="0" class="' + (p.settings.sound === false ? 'on' : '') + '">Off</button></div></div></div>';
+    h += '<div class="card2"><h3>Children on this tablet</h3><div class="kids">' + Object.values(store.profiles).map(k => {
+      const t = M.THEMES[k.theme] || M.THEMES.cars;
+      return '<div class="kidrow"><span>' + t.mascot + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
+        (k.id === p.id ? '' : '<button class="pbtn ghost" data-switch="' + k.id + '">Switch</button><button class="pbtn ghost danger" data-remove="' + k.id + '">Remove</button>') + '</div>';
+    }).join('') + '</div><div class="row"><input id="newKid" maxlength="20" placeholder="Add a child: first name"><button class="pbtn" data-act="add">Add</button></div></div>';
+    h += '<div class="card2"><h3>Parent account</h3><div id="cloudBox">' + cloudBox(p, C) + '</div></div>';
+    h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button><button class="pbtn ghost danger" data-act="reset">Reset this child\'s progress</button></div></div>';
+    return h;
+  }
+  function cloudBox(p, C) {
+    if (!C || !C.enabled || !C.enabled()) return '<p class="small">Parent accounts are not switched on yet. When they are, you can sign in here to see progress on the parent website from any phone or computer and keep it safe if the tablet is lost.</p><a class="pbtn ghost" href="' + PARENT_URL + '">Open the parent website</a>';
+    const s = C.session();
+    if (!s) return '<p class="small">Sign in with your parent account to back up progress and see it on the parent website.</p><div class="row"><input id="cEmail" type="email" placeholder="email" autocomplete="username"><input id="cPass" type="password" placeholder="password" autocomplete="current-password"><button class="pbtn" data-act="signin">Sign in</button></div><p class="muted small">No account yet? Create one on the <a href="' + PARENT_URL + '">parent website</a>.</p><p id="cMsg" class="small"></p>';
+    let h = '<p class="small">Signed in' + (s.user && s.user.email ? ' as <b>' + esc(s.user.email) + '</b>' : '') + '. ' + (p.cloudId ? 'This child is linked and syncs automatically.' : 'Link this child to a child on your account:') + '</p>';
+    if (!p.cloudId) h += '<div id="cKids" class="kids"><p class="muted small">Loading…</p></div><button class="pbtn ghost" data-act="cnew">Add this child to my account</button>';
+    else h += '<button class="pbtn ghost" data-act="csync">Sync now</button> <button class="pbtn ghost" data-act="cunlink">Unlink</button>';
+    return h + ' <button class="pbtn ghost" data-act="signout">Sign out</button><p id="cMsg" class="small"></p>';
+  }
+
+  function render(el, p, opts = {}) {
+    const tab = opts.tab || 'overview', app = opts.app;
+    const t = M.THEMES[p.theme] || M.THEMES.cars;
+    let h = '<div class="dash"><div class="dhead"><span class="av">' + t.mascot + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div></div>';
+    h += '<nav class="tabs">' + TABS.filter(x => app || x[0] !== 'settings').map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
+    if (tab === 'overview') h += overview(p, app);
+    else if (tab === 'trends') h += trends(p);
+    else if (tab === 'checklist') h += checklist(p);
+    else if (tab === 'settings') h += settings(p, app);
+    else h += strandTab(p, tab);
+    h += '</div></div>';
+    el.innerHTML = h;
+    const again = nt => render(el, app ? app.state : p, Object.assign({}, opts, { tab: nt || tab }));
+    el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { again(b.dataset.tab); el.scrollIntoView(); }; });
+    if (!app) return;
+    wire(el, app, again);
+    if (tab === 'settings') loadCloudKids(el, app, again);
+  }
+
+  function wire(el, app, again) {
+    const on = (sel, fn) => el.querySelectorAll(sel).forEach(b => { b.onclick = () => fn(b); });
+    on('[data-act="checkup"]', () => app.startCheckup());
+    on('[data-act="name"]', () => { app.updateProfile({ name: el.querySelector('#setName').value.trim().slice(0, 20) }); again(); });
+    on('[data-theme]', b => { app.updateProfile({ theme: b.dataset.theme }); again(); });
+    on('[data-len]', b => { app.state.settings.driveLen = b.dataset.len; app.updateProfile({}); again(); });
+    on('[data-rate]', b => { app.state.settings.rate = +b.dataset.rate; app.updateProfile({}); again(); });
+    on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
+    on('[data-switch]', b => { app.switchProfile(b.dataset.switch); app.applyTheme(); again(); });
+    on('[data-remove]', b => { if (b.dataset.armed) { app.removeProfile(b.dataset.remove); again(); } else { b.dataset.armed = 1; b.textContent = 'Tap again to remove'; } });
+    on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again(); });
+    on('[data-act="reset"]', b => { if (b.dataset.armed) { app.resetProfile(); again('overview'); } else { b.dataset.armed = 1; b.textContent = 'Tap again to erase this child\'s progress'; } });
+    on('[data-act="export"]', () => {
+      const blob = new Blob([JSON.stringify(app.state, null, 1)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'learning-garage-progress-' + M.dayKey() + '.json'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    });
+    const C = window.LGCloud, msg = t => { const m = el.querySelector('#cMsg'); if (m) m.textContent = t; };
+    const run = async (fn, okText) => { try { msg('Working…'); await fn(); msg(okText || ''); again(); } catch (e) { msg(e.message || 'Something went wrong.'); } };
+    on('[data-act="signin"]', () => run(() => C.signIn(el.querySelector('#cEmail').value.trim(), el.querySelector('#cPass').value)));
+    on('[data-act="signout"]', () => run(() => C.signOut()));
+    on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
+    on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
+    on('[data-act="cnew"]', () => run(async () => {
+      const c = await C.saveChild({ display_name: app.state.name || '', theme: app.state.theme, avatar: (M.THEMES[app.state.theme] || M.THEMES.cars).mascot, age_band: 'k', settings: {} });
+      await app.linkCloudChild(c);
+    }, 'Linked.'));
+  }
+  async function loadCloudKids(el, app, again) {
+    const C = window.LGCloud, box = el.querySelector('#cKids');
+    if (!box || !C || !C.session()) return;
+    try {
+      const kids = await C.listChildren();
+      box.innerHTML = kids.length ? kids.map(k => '<div class="kidrow"><span>' + esc(k.avatar || '🙂') + ' ' + esc(k.display_name || 'Child') + '</span><button class="pbtn ghost" data-link="' + esc(k.id) + '">Link</button></div>').join('') : '<p class="muted small">No children on your account yet.</p>';
+      box.querySelectorAll('[data-link]').forEach(b => { b.onclick = async () => { const k = kids.find(x => x.id === b.dataset.link); try { await app.linkCloudChild(k); again(); } catch (e) { b.textContent = e.message; } }; });
+    } catch (e) { box.innerHTML = '<p class="small">' + esc(e.message) + '</p>'; }
+  }
+
+  window.LGReport = { render, itemLabel, CHECKLIST, level, helpItems, weekStats, streak };
+})();
