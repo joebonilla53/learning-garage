@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Parent quick-reference guide</title>
+<meta name="claude:search" content="A one-page quick-reference guide for parents using the Learning Garage learning app. It walks through creating a parent account, adding a child, linking the child's tablet, reading progress and the weekly report, switching editions, and common questions. Calm linen, navy and gold pages with numbered steps and a simple picture of the parent website, account and tablet connected.">
+<meta name="description" content="How to create your Learning Garage parent account, add a child, link the tablet, and check progress.">
+<meta name="theme-color" content="#1E2A44">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&family=Lexend:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, warm, plain words for a parent skimming on a phone.
+   IDEA: the folded welcome card a good church or school hands a new family.
+   PICTURE: parent website, your account and the child's tablet joined by a gold thread of light.
+   COLOUR and TYPE: linen ground, chapel navy ink and bands, lamplight gold accent; Fraunces titles, Lexend text.
+   LAYOUT: navy title band with the picture, section links, then one calm column of numbered steps and short answers. */
+:root{color-scheme:light dark;
+  --bg:light-dark(#F6F1E7,#141c2f);--ink:light-dark(#1E2A44,#F6F1E7);--muted:light-dark(#55607a,#b9b6ad);
+  --card:light-dark(#fffdf8,#1E2A44);--line:light-dark(#e4dccb,#2e3b5a);--gold:#C9A24A;--goldt:light-dark(#8A6420,#D9B565);
+  --band:#1E2A44;--sage:#7D8F72;--clay:#B4694E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Lexend,system-ui,sans-serif;overflow-x:clip}
+a{color:var(--goldt);text-underline-offset:3px}
+a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
+h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,6vw,48px)}h2{font-size:clamp(26px,4vw,32px)}h3{font-size:19px;font-family:Lexend,system-ui,sans-serif;font-weight:600;line-height:1.3}
+.wrap{max-width:760px;margin:0 auto}
+.band{padding:clamp(28px,5vw,56px) max(5vw,16px)}
+header.band{background:var(--band);color:#F6F1E7;padding-bottom:0}
+header .lead{font-size:17px;color:#d9d3c5;max-width:36em;margin:14px 0 0}
+.brand{display:flex;align-items:center;gap:10px;color:#F6F1E7;text-decoration:none;font-weight:500;margin-bottom:22px}
+.brand svg{flex:none}
+.hero{display:block;width:100%;height:auto;margin-top:22px}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:6px;overflow-x:auto;padding:10px max(5vw,16px);scrollbar-width:none}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:9px 14px;border:1px solid var(--line);border-radius:999px;background:var(--card)}
+nav.scroll a:hover{border-color:var(--gold)}
+@media(max-width:899px){nav.scroll{position:static}}
+section{padding:clamp(28px,4vw,44px) 0;border-bottom:1px solid var(--line)}
+section:last-of-type{border-bottom:0}
+.where{color:var(--muted);margin:8px 0 18px}
+ol.steps{list-style:none;counter-reset:s;margin:0;padding:0;display:grid;gap:12px}
+ol.steps>li{counter-increment:s;position:relative;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px 14px 60px}
+ol.steps>li::before{content:counter(s);position:absolute;left:14px;top:13px;width:32px;height:32px;border-radius:50%;background:var(--band);color:#F6F1E7;font:600 15px/32px Lexend,sans-serif;text-align:center;box-shadow:inset 0 -3px 0 var(--gold)}
+:root[data-theme=dark] ol.steps>li::before{background:#2e3b5a}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]) ol.steps>li::before{background:#2e3b5a}}
+ol.steps b{font-weight:600}
+.btn{display:inline-block;font-weight:500;background:var(--band);color:#F6F1E7;border:1px solid #F6F1E7;padding:2px 9px;border-radius:7px;font-size:14px;white-space:nowrap}
+.tip{margin-top:16px;padding:14px 16px;border-radius:14px;background:light-dark(#efe6d2,#232f4b);border-left:4px solid var(--gold)}
+.tip p{margin:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
+table{width:100%;border-collapse:collapse;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:15px}
+th,td{text-align:left;padding:11px 14px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:14px;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+.lvl{white-space:nowrap;font-weight:600}
+.lvl i{font-style:normal;display:inline-block;width:1.4em;color:var(--goldt)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px}
+.ed{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.ed.lamp{background:#1E2A44;color:#F6F1E7;border-color:#1E2A44}
+.ed.lamp h3{color:#D9B565}
+.ed p{margin:6px 0 0}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin-top:10px}
+summary{cursor:pointer;padding:14px 16px;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:12px;min-height:44px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--goldt);font-size:20px;line-height:1}
+details[open] summary::after{content:"\2013"}
+details>div{padding:0 16px 14px}
+details p{margin:0 0 8px}
+footer{background:var(--band);color:#d9d3c5;font-size:14px}
+footer a{color:#D9B565}
+footer p{margin:4px 0}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack tr:last-child{border-bottom:0}.stack td{display:flow-root;border:0;padding:3px 14px;padding-inline-start:calc(14px + 7.5em);text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;white-space:normal;color:var(--muted);font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.thread{stroke-dasharray:6 8;animation:flow 2.4s linear infinite}@keyframes flow{to{stroke-dashoffset:-28}}}
+@media print{nav.scroll{display:none}header.band,footer{background:none;color:#000}details{break-inside:avoid}details>div{display:block}}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <a class="brand" href="https://learn.leadthewaylogistics.info/parents/">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M4 28V13a11 11 0 0 1 22 0v15z" fill="none" stroke="#C9A24A" stroke-width="2"/><path d="M8 18h14M8 22h14M8 26h14" stroke="#F6F1E7" stroke-width="2"/><path d="M15 4l1.2 3.3L19.5 8.5l-3.3 1.2L15 13l-1.2-3.3L10.5 8.5l3.3-1.2z" fill="#C9A24A"/></svg>
+      Learning Garage for Parents
+    </a>
+    <h1>Parent quick-reference guide</h1>
+    <p class="lead">Set up your parent account once, link your child’s tablet, and see their progress from any phone or computer. About five minutes, start to finish.</p>
+    <svg class="hero" viewBox="0 0 720 230" role="img" aria-label="Your phone or computer and your child’s tablet both connect to your parent account, so progress flows between them.">
+      <defs><linearGradient id="glow" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C9A24A" stop-opacity=".45"/><stop offset="1" stop-color="#C9A24A" stop-opacity="0"/></linearGradient></defs>
+      <ellipse cx="360" cy="214" rx="330" ry="14" fill="#000" opacity=".18"/>
+      <path class="thread" d="M168 118 C 250 60, 290 60, 318 96" fill="none" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/>
+      <path class="thread" d="M402 96 C 430 60, 470 60, 552 118" fill="none" stroke="#C9A24A" stroke-width="3" stroke-linecap="round"/>
+      <!-- phone -->
+      <g transform="translate(92 40)"><rect width="92" height="170" rx="16" fill="#2e3b5a"/><rect x="6" y="6" width="80" height="158" rx="11" fill="#F6F1E7"/><rect x="14" y="20" width="44" height="7" rx="3" fill="#1E2A44"/>
+        <rect x="14" y="36" width="64" height="36" rx="6" fill="#fffdf8" stroke="#e4dccb"/><rect x="20" y="46" width="30" height="5" rx="2" fill="#7D8F72"/><rect x="20" y="57" width="46" height="5" rx="2" fill="#C9A24A"/>
+        <rect x="14" y="80" width="64" height="36" rx="6" fill="#fffdf8" stroke="#e4dccb"/><rect x="20" y="90" width="40" height="5" rx="2" fill="#7F9CB5"/><rect x="20" y="101" width="24" height="5" rx="2" fill="#B4694E"/>
+        <rect x="14" y="128" width="64" height="14" rx="7" fill="#1E2A44"/></g>
+      <text x="138" y="228" text-anchor="middle" fill="#d9d3c5" font-size="13" font-family="Lexend,sans-serif">Parent website</text>
+      <!-- account: arched door -->
+      <g transform="translate(318 40)"><path d="M0 150V48a42 42 0 0 1 84 0v102z" fill="url(#glow)"/><path d="M8 150V50a34 34 0 0 1 68 0v100z" fill="#2e3b5a" stroke="#C9A24A" stroke-width="3"/>
+        <path d="M18 98h48M18 114h48M18 130h48" stroke="#F6F1E7" stroke-width="4" stroke-linecap="round"/><rect x="8" y="146" width="68" height="6" fill="#C9A24A"/>
+        <path d="M42 28l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" fill="#C9A24A"/></g>
+      <text x="360" y="228" text-anchor="middle" fill="#F6F1E7" font-size="13" font-weight="600" font-family="Lexend,sans-serif">Your parent account</text>
+      <!-- tablet -->
+      <g transform="translate(520 64)"><rect width="150" height="126" rx="14" fill="#2e3b5a"/><rect x="8" y="8" width="134" height="110" rx="8" fill="#F6F1E7"/>
+        <circle cx="48" cy="54" r="18" fill="#C9A24A"/><circle cx="102" cy="54" r="18" fill="#7D8F72"/><rect x="30" y="84" width="36" height="16" rx="8" fill="#7F9CB5"/><rect x="84" y="84" width="36" height="16" rx="8" fill="#B4694E"/></g>
+      <text x="595" y="228" text-anchor="middle" fill="#d9d3c5" font-size="13" font-family="Lexend,sans-serif">Child’s tablet</text>
+    </svg>
+  </div>
+</header>
+
+<nav class="scroll" aria-label="Sections">
+  <a href="#account">Create account</a><a href="#child">Add a child</a><a href="#tablet">Link the tablet</a><a href="#progress">Check progress</a><a href="#editions">Editions</a><a href="#faq">Questions</a>
+</nav>
+
+<main class="band" style="padding-top:0">
+<div class="wrap">
+
+<section id="account">
+  <h2>Create your parent account</h2>
+  <p class="where">On your phone or computer. Only grown-ups get an account. Children never need an email or password.</p>
+  <ol class="steps">
+    <li>Go to <a href="https://learn.leadthewaylogistics.info/parents/"><b>learn.leadthewaylogistics.info/parents</b></a>.</li>
+    <li>Tap <span class="btn">Create an account</span>. Enter your email and a password of at least 8 characters.</li>
+    <li>Tick the box that says you are a parent or guardian, 18 or older, then tap <span class="btn">Create account</span>.</li>
+    <li>Open the email we send you and tap the link to <b>confirm your account</b>. Check your spam folder if it isn’t there in a few minutes.</li>
+    <li>Come back to the parent website and <b>sign in</b>. The first time, you’ll be asked to choose an edition (you can change it later).</li>
+  </ol>
+</section>
+
+<section id="child">
+  <h2>Add a child</h2>
+  <p class="where">On the parent website: Family, then <span class="btn">+ Add a child</span>.</p>
+  <ol class="steps">
+    <li><b>Name:</b> a first name or nickname. It’s optional, and we never ask for a last name, birthday or photo.</li>
+    <li><b>Picture and age group:</b> pick a picture, then the age group, from Toddler (2 to 3) up to 2nd grade.</li>
+    <li><b>Theme:</b> the pictures and characters your child will see. Any child can pick any theme.
+      <ul class="chips"><li>Cars &amp; trucks</li><li>Fairies &amp; magic</li><li>Space</li><li>Animals</li><li>Dinosaurs</li><li>Ocean</li></ul></li>
+    <li><b>Sessions (optional):</b> session length (10 minutes suits most 5-year-olds), days per week, quiet hours and spoken hints.</li>
+    <li>Tap <span class="btn">Add child</span>. Repeat for each child.</li>
+  </ol>
+  <div class="tip"><p>The look of the app (Classic or Lamplight) is set once for the whole family, not per child. See <a href="#editions">Editions</a>.</p></div>
+</section>
+
+<section id="tablet">
+  <h2>Link the tablet</h2>
+  <p class="where">On your child’s Fire tablet or iPad, with the Learning Garage app open.</p>
+  <ol class="steps">
+    <li>Tap <span class="btn">Grown-ups</span> at the bottom of the kids’ screen, then answer the quick grown-ups question.</li>
+    <li>Open the <b>Settings</b> tab and scroll to <b>Parent account</b>.</li>
+    <li>Enter the same email and password you used on the website, then tap <span class="btn">Sign in</span>.</li>
+    <li>Under “Link this child to a child on your account”, tap <span class="btn">Link</span> next to your child’s name. Haven’t added them on the website yet? Tap <span class="btn">Add this child to my account</span> instead.</li>
+    <li>You’ll see <b>“This child is linked and syncs automatically.”</b> You’re done.</li>
+  </ol>
+  <div class="tip"><p><b>What linking does:</b> after each session the tablet sends your child’s progress to your account, so you can see it on the website from anywhere. Changes you make on the website, like theme or session length, show up on the tablet next time it’s online. If the tablet is lost, their progress is safe in your account.</p></div>
+</section>
+
+<section id="progress">
+  <h2>Check progress</h2>
+  <p class="where">On the parent website, sign in and open <b>Family</b>.</p>
+  <ol class="steps">
+    <li>Each child’s card shows <b>minutes this week</b>, <b>days played</b>, <b>skills mastered</b> and one <b>next step</b>.</li>
+    <li>Tap the card for more: <b>Overview</b>, <b>Skills</b>, <b>Trends</b>, <b>Next steps</b>, <b>Offline play</b> (activities to do at home) and <b>Settings</b>.</li>
+    <li>Tap <span class="btn">Weekly report</span> at the top of a child’s page for a one-page summary you can print or save as a PDF.</li>
+  </ol>
+  <h3 style="margin:24px 0 10px">What the skill levels mean</h3>
+  <table class="stack">
+    <thead><tr><th scope="col">Level</th><th scope="col">What it means</th><th scope="col">What to do</th></tr></thead>
+    <tbody>
+      <tr><td class="lvl"><i>○</i>Not started</td><td>Hasn’t come up in a game yet.</td><td>Nothing. The app will bring it in when it’s time.</td></tr>
+      <tr><td class="lvl"><i>◔</i>Learning</td><td>Just started. Getting fewer than 4 in 10 right over time.</td><td>Normal at first. Try an Offline play idea.</td></tr>
+      <tr><td class="lvl"><i>◐</i>Practising</td><td>Getting there, roughly 4 to 8 in 10.</td><td>Keep the routine going.</td></tr>
+      <tr><td class="lvl"><i>★</i>Mastered</td><td>Remembered correctly on separate days, not just once.</td><td>Celebrate. The app still reviews it now and then.</td></tr>
+    </tbody>
+  </table>
+  <h3 style="margin:24px 0 10px">Reading the weekly report</h3>
+  <table class="stack">
+    <thead><tr><th scope="col">Part</th><th scope="col">What it tells you</th></tr></thead>
+    <tbody>
+      <tr><td><b>Minutes</b></td><td>Time played this week, next to the goal you set.</td></tr>
+      <tr><td><b>Days played</b></td><td>How many of the last 7 days they played, next to your days-per-week goal.</td></tr>
+      <tr><td><b>Right first time</b></td><td>Share of answers right on the first try, and how it compares with last week.</td></tr>
+      <tr><td><b>Skills practised</b></td><td>Every skill they worked on this week, with its level.</td></tr>
+      <tr><td><b>Next steps</b></td><td>Up to three things to do next, each with the reason.</td></tr>
+      <tr><td><b>Try at home</b></td><td>Two short hands-on activities for the skills that need it most.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section id="editions">
+  <h2>Switch editions</h2>
+  <p class="where">Both editions have the same games, lessons, progress and reports. Only the colours and a few words change.</p>
+  <div class="two">
+    <div class="ed"><h3>Classic</h3><p>Warm linen, navy and gold. The standard Learning Garage look.</p></div>
+    <div class="ed lamp"><h3>Lamplight (faith)</h3><p>The same calm look with gentle words of encouragement, and an optional daily verse for grown-ups.</p></div>
+  </div>
+  <ol class="steps" style="margin-top:14px">
+    <li><b>On the tablet:</b> Grown-ups, then Settings, then <b>Edition</b>. Tap Classic or Lamplight.</li>
+    <li><b>On the website:</b> open <b>Account</b> and choose under <b>Edition</b>.</li>
+    <li>When you’re signed in, your choice is saved to your account and the other devices follow it.</li>
+  </ol>
+</section>
+
+<section id="faq">
+  <h2>Common questions</h2>
+  <details><summary>What if the tablet is offline?</summary><div><p>Your child can keep playing. Progress is saved on the tablet and sends itself to your account the next time the tablet is online. To send it right away, go to Grown-ups, then Settings, then tap <b>Sync now</b>.</p></div></details>
+  <details><summary>How do I add a second child?</summary><div><p>On the website, tap <b>+ Add a child</b> on the Family page. On a shared tablet, go to Grown-ups, then Settings, then <b>Children on this tablet</b>, type their name and tap <b>Add</b>. Switch to them, then link them under Parent account the same way as the first child.</p></div></details>
+  <details><summary>How do I reset a child’s progress?</summary><div><p>On the tablet: Grown-ups, then Settings, then <b>Your data</b>, then <b>Reset this child’s progress</b>. Tap it twice to confirm. This clears progress on that tablet.</p><p>To remove a child and all their progress from your account for good, open the child on the website, go to Settings and choose <b>Delete</b>. You can add them again as new.</p></div></details>
+  <details><summary>I forgot my password.</summary><div><p>On the website’s sign-in screen, tap <b>Forgot password?</b> and we’ll email you a link to choose a new one.</p></div></details>
+  <details><summary>We got a new tablet.</summary><div><p>Install the app, then follow <a href="#tablet">Link the tablet</a> and tap Link next to your child’s name. Their progress comes back from your account.</p></div></details>
+  <details><summary>What do you store about my child?</summary><div><p>Only a first name or nickname (optional), a picture, the age group, settings and learning progress. No ads, no tracking, and nothing is ever sold. You can download or delete everything from Account on the website.</p></div></details>
+</section>
+
+</div>
+</main>
+
+<footer class="band">
+  <div class="wrap">
+    <p><a href="https://learn.leadthewaylogistics.info/parents/">Open the parent website</a> · <a href="https://learn.leadthewaylogistics.info/">Open the kids’ app</a></p>
+    <p>Learning Garage. No ads, nothing sold to a child, and your data is never sold.</p>
+  </div>
+</footer>
+</body>
+</html>
