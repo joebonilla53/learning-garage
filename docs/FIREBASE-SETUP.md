@@ -61,6 +61,13 @@ Go to <https://console.firebase.google.com> and sign in with **bonillajoe@gmail.
 
 If sign-in says the web address is not allowed, step 5 is missing a domain. If it says Google sign-in is not turned on, redo step 4.
 
+## 8. Restrict the web API key (recommended)
+GitHub may flag the `apiKey` in `shared/config.js`. A Firebase web API key is meant to be public, but restricting it stops anyone reusing it elsewhere:
+1. Open <https://console.cloud.google.com/apis/credentials> for the project and click the **Browser key (auto created by Firebase)**.
+2. **Application restrictions → Websites**, add `https://learn.leadthewaylogistics.info/*`, `https://joebonilla53.github.io/*` and `https://<project-id>.firebaseapp.com/*`.
+3. **API restrictions → Restrict key**: keep the APIs Firebase already listed (Identity Toolkit, Token Service, Cloud Firestore, Firebase Installations). **Save**.
+4. In GitHub, close the secret-scanning alert as "used in tests"/"false positive" once restricted.
+
 ## Notes
 - **Data layout**: `parents/{uid}` (family preferences), `parents/{uid}/children/{childId}` (profile, settings, app state),
   and under each child `skill_progress/{skillId}` and `daily_activity/{YYYY-MM-DD}`. Only the signed-in parent can reach their own documents.

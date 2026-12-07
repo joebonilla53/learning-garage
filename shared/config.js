@@ -4,7 +4,10 @@
 //   Firebase console -> Project settings -> General -> Your apps -> the web app -> "SDK setup and configuration" -> Config.
 //   Copy the values from that firebaseConfig object into the matching lines below.
 // These values are designed to be public: the security rules in firebase/firestore.rules are what protect the data.
-// Never paste a service account key (a JSON file with "private_key") here.
+//
+// IMPORTANT: Never paste real secrets here (service account / private keys, client secrets, etc.).
+// GitHub secret scanning will flag them. The Firebase web API key must stay in client code; restrict it in
+// Google Cloud Console (APIs & Services -> Credentials) to the APIs it needs and to this app's web addresses.
 window.LG_CONFIG = {
   firebase: {
     apiKey: 'AIzaSyBIqeQu545a26o4sOHFTHLanJe3ZPi0-vU',
