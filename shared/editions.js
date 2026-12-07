@@ -51,8 +51,7 @@
                    '--ed-primary-ink': '#fff', '--ed-soft': '#ece4d3', '--ed-gold': '#d9b565', '--ed-gold-ink': '#8a6420', '--ed-head': '#f3ecdd', '--ed-head-muted': '#b9b3a6' }
       },
       copy: {
-        rest: 'Learning time is over for today. Rest well, and see you tomorrow!',
-        restIcon: '🌙'
+        rest: 'Learning time is over for today. Rest well, and see you tomorrow!'
       },
       welcome: {
         title: 'Help your child grow in wisdom, one small step at a time.',

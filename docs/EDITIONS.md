@@ -39,7 +39,7 @@ its tables and charts keep their contrast.
 - `shared/cloud.js`: `getAccountPrefs` / `saveAccountPrefs` (auth metadata only).
 - Hooks in markup: `data-ed-brand` (brand name), `data-ed-tagline` (tagline, hidden when empty),
   `data-ed-text="key"` (swapped for `copy[key]`, falls back to the original text).
-- Tests: `tests/editions.mjs` (runs in `npm test`).
+- Tests: `tests/editions.mjs` (runs in `npm test`). Requirements ED-01..ED-08 with their tests: `docs/ACE-PLAN.md` section 10.
 
 ## Adding a new edition
 
