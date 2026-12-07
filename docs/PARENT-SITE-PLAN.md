@@ -70,7 +70,7 @@ Tests: `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and o
 | PS-12 | Works without cloud: This-device mode and Demo mode | Claude | parents-site "device/demo" | Built |
 | PS-13 | Privacy: privacy page, export my data, delete account, minimal child data | Claude | parents-site "privacy" | Built |
 | PS-14 | UI gate: axe 0 serious/critical, 44px targets, 16px text, no page over ~3 screens at 390px | Claude | parents-site "ui gate" | Built |
-| PS-15 | Custom domain learn.leadthewaylogistics.info | Joe | DNS + Pages setting (guide) | Waiting on Joe |
+| PS-15 | Custom domain learn.leadthewaylogistics.info | Joe | DNS + Pages setting (docs/CUSTOM-DOMAIN.md) | Waiting on Joe |
 | PS-16 | Supabase project created and keys added | Joe | guide steps | Waiting on Joe |
 
 ## 7. UI gate results (Gate 1, automated in tests/parents-site.mjs)
