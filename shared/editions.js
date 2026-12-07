@@ -16,21 +16,39 @@
   //   copy              text swaps: any element with data-ed-text="key" gets copy[key] (kid app and parent site)
   //   welcome           parent website landing page: title, text, features [[icon, bold, rest]]
   //   verse             true offers the optional daily verse card on the grown-ups dashboards
+
+  // Brand fonts (Fraunces display, Lexend parent UI, Andika kid text) are used when the device has them; the
+  // fallbacks keep the look close without loading anything from the web.
+  var DISPLAY = 'Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
+  var UI = 'Lexend, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   var EDITIONS = {
     neutral: {
-      id: 'neutral', label: 'Classic', blurb: 'Clean and bright. The standard Learning Garage look.',
-      brand: 'Learning Garage', tagline: '', verse: false, vars: { parents: {}, kid: {} }, copy: {},
+      id: 'neutral', label: 'Classic', blurb: 'Warm linen, chapel navy and lamplight gold. The standard Learning Garage look.',
+      brand: 'Learning Garage', tagline: '', verse: false, copy: {},
+      // Brand guide, light: linen ground, navy ink, gold as a fill, darker gold for text.
+      vars: {
+        parents: { '--bg': '#f6f1e7', '--card': '#fbf8f2', '--ink': '#1e2a44', '--ink-2': '#3d4559', '--ink-3': '#5b5e66', '--line': '#e2d9c7', '--line-strong': '#b9ad96',
+                   '--navy': '#1e2a44', '--primary': '#1e2a44', '--primary-ink': '#fff', '--primary-hover': '#2c3c5e', '--primary-soft': '#ece4d3', '--learn': '#1e2a44',
+                   '--gold': '#c9a24a', '--gold-ink': '#8a6420', '--topbar-ink': '#f6f1e7', '--topbar-accent': '#e7cf95',
+                   '--font': UI, '--font-display': DISPLAY },
+        kid:     { '--ed-bg': '#f6f1e7', '--ed-card': '#fbf8f2', '--ed-ink': '#1e2a44', '--ed-muted': '#5b5e66', '--ed-line': '#e2d9c7', '--ed-primary': '#1e2a44',
+                   '--ed-primary-ink': '#fff', '--ed-soft': '#ece4d3', '--ed-gold': '#c9a24a', '--ed-gold-ink': '#8a6420', '--ed-head': '#1e2a44', '--ed-head-muted': '#5b5e66' }
+      },
       welcome: null // null keeps the parent site's built-in landing copy
     },
     faith: {
       id: 'faith', label: 'Lamplight (faith)', blurb: 'Warm linen, chapel navy and lamplight gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
       brand: 'Learning Garage', tagline: 'Growing in wisdom, one small step at a time.', verse: true,
+      // Brand guide, dark: navy ground, linen text, one gold for fill and text.
       vars: {
-        parents: { '--ink': '#1f2535', '--ink-2': '#47495a', '--ink-3': '#5e5a52', '--line': '#e6dcc8', '--bg': '#f6f1e7', '--card': '#fffdf8',
-                   '--navy': '#1e2a44', '--primary': '#1e2a44', '--primary-ink': '#fff', '--primary-soft': '#f3ead6', '--learn': '#1e2a44',
-                   '--gold': '#c9a24a', '--gold-ink': '#8a6420',
-                   '--font-display': '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif' },
-        kid:     { '--ed-card': '#fffdf8', '--ed-bg': '#f6f1e7', '--ed-primary': '#1e2a44', '--ed-soft': '#efe6d2', '--ed-gold': '#c9a24a' }
+        parents: { '--bg': '#141b2d', '--card': '#1e2840', '--ink': '#f3ecdd', '--ink-2': '#ddd6c8', '--ink-3': '#b9b3a6', '--line': '#2e3a57', '--line-strong': '#4a5878',
+                   '--navy': '#0f1524', '--primary': '#d9b565', '--primary-ink': '#141b2d', '--primary-hover': '#e6c77f', '--primary-soft': '#2a3552', '--learn': '#93aec4',
+                   '--good': '#a9bf99', '--good-soft': '#24342b', '--warn': '#e3bb72', '--warn-soft': '#3a311d', '--bad': '#eba48c', '--bad-soft': '#3e2722', '--new': '#8f8a80',
+                   '--gold': '#d9b565', '--gold-ink': '#d9b565', '--topbar-ink': '#f3ecdd', '--topbar-accent': '#d9b565',
+                   '--font': UI, '--font-display': DISPLAY },
+        // The kids' grown-ups dashboard: navy ground and header, linen cards so its tables and charts keep their contrast.
+        kid:     { '--ed-bg': '#141b2d', '--ed-card': '#f6f1e7', '--ed-ink': '#1e2a44', '--ed-muted': '#5b5e66', '--ed-line': '#2e3a57', '--ed-primary': '#1e2a44',
+                   '--ed-primary-ink': '#fff', '--ed-soft': '#ece4d3', '--ed-gold': '#d9b565', '--ed-gold-ink': '#8a6420', '--ed-head': '#f3ecdd', '--ed-head-muted': '#b9b3a6' }
       },
       copy: {
         rest: 'Learning time is over for today. Rest well, and see you tomorrow!',
@@ -138,7 +156,7 @@
   function pickerHtml() {
     var cur = id();
     return '<div class="edpick" role="radiogroup" aria-label="Edition">' + list().map(function (e) {
-      var v = e.vars.parents || {}, sw = [v['--navy'] || '#1a2a4a', v['--bg'] || '#f5f7fb', v['--gold'] || v['--primary'] || '#1f4fd1'];
+      var v = e.vars.parents || {}, sw = [v['--bg'] || '#f5f7fb', v['--ink'] || '#142033', v['--gold'] || '#c9a24a'];
       return '<button type="button" role="radio" data-edition="' + e.id + '" aria-checked="' + (e.id === cur) + '"><b>' + esc(e.label) + '</b><span>' + esc(e.blurb) + '</span>' +
         '<span class="sw" aria-hidden="true">' + sw.map(function (c) { return '<i style="background:' + c + '"></i>'; }).join('') + '</span></button>';
     }).join('') + '</div>';

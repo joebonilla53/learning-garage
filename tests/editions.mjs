@@ -48,7 +48,7 @@ async function axe(page) {
   await page.goto(base + 'index.html'); await settle(page);
   check('neutral is the default edition', await page.evaluate(() => document.documentElement.dataset.edition === 'neutral' && LGEdition.id() === 'neutral' && !LGEdition.chosen()));
   check('neutral: kid home unchanged (title, no tagline)', (await page.textContent('#homeTitle')) === 'Learning Garage' && await page.isHidden('#homeTagline'));
-  check('neutral: no edition CSS variables set', await page.evaluate(() => document.documentElement.style.cssText.indexOf('--ed-') < 0));
+  check('neutral: grown-up screens use the brand linen palette', (await cssVar(page, '--ed-bg')) === '#f6f1e7' && (await cssVar(page, '--ed-primary')) === '#1e2a44');
   check('neutral: no script errors', page.errors.length === 0, page.errors.join(' | '));
   await ctx.close();
 }
@@ -60,7 +60,7 @@ async function axe(page) {
   check('parents: first setup asks for an edition', await page.isVisible('#edcard') && (await page.$$('#edcard button[data-edition]')).length === 2);
   await page.click('#edcard button[data-edition="faith"]'); await settle(page);
   check('parents: picking faith applies it and saves it', await page.evaluate(() => document.documentElement.dataset.edition === 'faith' && localStorage.getItem('lgEdition') === 'faith'));
-  check('parents: faith palette is linen and chapel navy', (await cssVar(page, '--bg')) === '#f6f1e7' && (await cssVar(page, '--navy')) === '#1e2a44');
+  check('parents: faith palette is the navy ground with linen text and gold', (await cssVar(page, '--bg')) === '#141b2d' && (await cssVar(page, '--ink')) === '#f3ecdd' && (await cssVar(page, '--gold')) === '#d9b565');
   check('parents: edition chooser is not asked again', !(await page.$('#edcard')));
   check('parents: faith shows the tagline and the daily verse', await page.isVisible('.foot .tagline') && await page.isVisible('.verse blockquote'));
   const v = await axe(page);
@@ -73,8 +73,24 @@ async function axe(page) {
   check('parents: verse can be turned off', !(await page.$('.verse')));
   await page.goto(base + 'parents/index.html#/account'); await settle(page);
   await page.click('#edcard button[data-edition="neutral"]'); await settle(page);
-  check('parents: switching back to neutral restores the original palette', (await cssVar(page, '--bg')) === '#f5f7fb' && await page.evaluate(() => document.documentElement.dataset.edition === 'neutral'));
+  check('parents: switching back to neutral gives the linen palette', (await cssVar(page, '--bg')) === '#f6f1e7' && await page.evaluate(() => document.documentElement.dataset.edition === 'neutral'));
   check('parents: no script errors', page.errors.length === 0, page.errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------- Faith (dark) across the parent website's screens ----------
+{
+  const { ctx, page } = await newPage({ width: 390, height: 844 }, () => { localStorage.setItem('lgEdition', 'faith'); sessionStorage.setItem('lgpMode', 'demo'); });
+  await page.goto(base + 'parents/index.html#/family'); await settle(page);
+  const href = await page.getAttribute('a.kid', 'href');
+  const bad = [];
+  for (const route of ['#/family', href, href.replace('/overview', '/skills'), href.replace('/overview', '/trends'), href.replace('/overview', '/settings'), '#/account']) {
+    await page.goto(base + 'parents/index.html' + route); await settle(page);
+    (await axe(page)).forEach(v => bad.push(route + ': ' + v));
+    await shot(page, 'faith-' + route.replace(/[#/]+/g, '-').replace(/^-/, ''));
+  }
+  check('parents: every faith screen passes accessibility checks on the navy ground', bad.length === 0, bad.slice(0, 4).join(' | '));
+  check('parents: no script errors (faith screens)', page.errors.length === 0, page.errors.join(' | '));
   await ctx.close();
 }
 
@@ -100,6 +116,13 @@ async function axe(page) {
   await shot(page, 'faith-kid-home');
   await page.evaluate(() => LGApp.openParent('overview')); await settle(page);
   check('kid: grown-ups overview shows the daily verse', await page.isVisible('#parentBody .verse'));
+  await shot(page, 'faith-kid-dashboard');
+  const kidBad = [];
+  for (const t of await page.$$eval('#parentBody .tabs button', bs => bs.map(b => b.dataset.tab))) {
+    await page.click(`#parentBody .tabs [data-tab="${t}"]`); await settle(page);
+    (await axe(page)).filter(v => v.startsWith('color-contrast')).forEach(v => kidBad.push(t + ': ' + v));
+  }
+  check('kid: faith grown-ups dashboard text keeps its contrast on every tab', kidBad.length === 0, kidBad.slice(0, 4).join(' | '));
   await page.evaluate(() => LGApp.openParent('settings')); await settle(page);
   check('kid: grown-ups settings offer the edition', (await page.$$('#parentBody button[data-edition]')).length === 2 && await page.isVisible('#parentBody [data-verse="0"]'));
   await page.click('#parentBody [data-verse="0"]'); await settle(page);

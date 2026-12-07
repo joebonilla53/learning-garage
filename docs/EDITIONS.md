@@ -8,13 +8,18 @@ progress, Supabase schema, sync and dashboard logic. An edition only changes:
 - a few words of copy (the parent landing page, the home tagline, the "rest" message),
 - optional extras the edition turns on (today: a daily verse card for grown-ups).
 
-The child's own theme (cars, fairies, space, animals, dinos, ocean) and every learning screen stay the same in
+The child's own theme (cars, fairies, space, animals, dinos, ocean) still sets the learning screens' background in
 every edition.
 
 | Edition | id | Look |
 |---|---|---|
-| Classic | `neutral` | The original app, unchanged. Default. |
-| Lamplight (faith) | `faith` | Linen #F6F1E7, chapel navy #1E2A44 and lamplight gold #C9A24A (brand guide), serif headings, tagline "Growing in wisdom, one small step at a time.", optional daily verse (World English Bible, public domain) on the grown-ups dashboards. No religious icons in the learning screens. |
+| Classic | `neutral` | Brand guide, light: linen #F6F1E7 ground, raised #FBF8F2, chapel navy #1E2A44 ink, gold #C9A24A as a fill and #8A6420 for gold text. Default. |
+| Lamplight (faith) | `faith` | Brand guide, dark: navy #141B2D ground, raised #1E2840, linen #F3ECDD text, gold #D9B565. Tagline "Growing in wisdom, one small step at a time.", optional daily verse (World English Bible, public domain) on the grown-ups dashboards. No religious icons in the learning screens. |
+
+Both editions use the brand play colours on the kid home tiles (dusk blue, sage, clay in place of red, gold) and the
+brand fonts when the device has them (Fraunces display, Lexend parent UI, Andika kid text), with system fallbacks so
+nothing is downloaded. The kid app's grown-ups dashboard keeps linen cards on the navy ground in the faith edition, so
+its tables and charts keep their contrast.
 
 ## How the edition is chosen
 
@@ -63,5 +68,5 @@ and never fork game, skill or progress code per edition.
 
 ## Brand note
 
-Brand names, logos and the final palette come from the brand identity work (brand guide palette is in use; the edition name "Lamplight" and the slogan are still proposals). Verses are World English Bible (public domain) for now; moving to NKJV must go through the verse ledger and credit line in the research doc. Changing them is a one-line edit per
+Brand names, logos and the final palette come from the brand identity work (brand guide palette is in use in both editions; the edition name "Lamplight" and the slogan are still proposals). Verses are World English Bible (public domain) for now; moving to NKJV must go through the verse ledger and credit line in the research doc. Changing them is a one-line edit per
 edition here; nothing else needs to change.
