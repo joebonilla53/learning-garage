@@ -12,7 +12,7 @@
 .edpick .sw i { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0,0,0,.12); display: inline-block; }
 .verse { border-left: 4px solid var(--gold, #c9a55c); margin: 0 0 1rem; }
 .foot { flex-wrap: wrap; }
-.foot .tagline { flex-basis: 100%; text-align: center; }
+.foot .tagline { flex-basis: 100%; text-align: center; opacity: 1; }
 .verse blockquote { margin: 0; font-size: 1.1rem; line-height: 1.5; font-style: italic; }
 .verse cite { display: block; margin-top: .4rem; font-style: normal; font-size: .9rem; opacity: .8; }
 
