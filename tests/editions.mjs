@@ -29,6 +29,8 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 async function newPage(viewport, init) {
   const ctx = await browser.newContext({ viewport, reducedMotion: 'reduce' });
   if (init) await ctx.addInitScript(init);
+  // Every page gets the fake Firebase SDK, so no check ever reaches the real project in shared/config.js.
+  await useFakeFirebase(ctx, {});
   const page = await ctx.newPage();
   page.errors = [];
   page.on('pageerror', e => page.errors.push(e.message));

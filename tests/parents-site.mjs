@@ -14,7 +14,9 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     page.errors = [];
     page.on('pageerror', e => page.errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') page.errors.push(m.text()); });
-    if (opts.cloud) await useFakeFirebase(page, { base });
+    // Every page gets the fake Firebase SDK, so no check ever reaches the real project in shared/config.js.
+    await useFakeFirebase(page, { base, config: !!opts.cloud });
+    if (opts.blank) await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.LG_CONFIG = { firebase: {} };' }));
     return { ctx, page };
   }
   const text = (page, sel) => page.textContent(sel).then(t => (t || '').replace(/\s+/g, ' ').trim());
@@ -42,9 +44,9 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     return { axe, ...m };
   }
 
-  // ---------- Welcome with no cloud set up ----------
+  // ---------- Welcome with no cloud set up (config.js served blank, whatever the repo's copy holds) ----------
   {
-    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    const { ctx, page } = await newPage({ width: 390, height: 844 }, { blank: true });
     await page.goto(url);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
