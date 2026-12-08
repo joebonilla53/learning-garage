@@ -92,8 +92,8 @@ iPhone sign-in URL scheme to `Info.plist` after `npx cap sync`.
      step 2; under OAuth code flow: your Apple Team ID, the Key ID and the contents of the `.p8`. Save.
   5. Tell Claude "Apple is set up" (Claude flips `appleSignIn` to true), or change it yourself in `shared/config.js`.
   An Apple account is separate from a Google account, even for the same person. A parent who signs in with Apple on
-  the iPhone uses Apple on the parent website too. To share children between both, use family sharing (Account →
-  Invite a parent). Deleting an Apple-signed account in the iPhone app also revokes the app's Apple access, as Apple
+  the iPhone uses Apple on the parent website too. To share children between both, use Account → Family sharing on the parent
+  website. Deleting an Apple-signed account in the iPhone app also revokes the app's Apple access, as Apple
   requires.
 - [ ] **A6 Listing.** Category Education, age rating 4+. Recommended: do **not** opt into the Kids Category for v1:
   its rules forbid third-party SDKs that send data (Google Sign-In counts) and require a parental gate on every link
