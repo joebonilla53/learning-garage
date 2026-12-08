@@ -124,7 +124,7 @@
       '<ul class="features">' +
       '<li><span aria-hidden="true">📊</span><span><b>Mastery by skill</b>, measured by what your child remembers over days, not minutes on a screen.</span></li>' +
       '<li><span aria-hidden="true">🧭</span><span><b>Clear next steps</b> with the reason for each one.</span></li>' +
-      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs or ocean.</span></li>' +
+      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs, ocean, or street racers with a Tune Shop.</span></li>' +
       '<li><span aria-hidden="true">⏱️</span><span><b>Your rules</b>: session length, days per week, focus areas and goals.</span></li>' +
       '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
       '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>') +

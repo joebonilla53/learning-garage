@@ -24,7 +24,7 @@
 <section id="home" class="screen active">
   <div class="topbar">
     <button class="chip" id="profileChip" data-go="profiles"></button>
-    <span class="starbox">⭐ <span class="starCount">0</span> · 🏆 <span class="prizeCount">0</span></span>
+    <span class="starbox">⭐ <span class="starCount">0</span> · 🏆 <span class="prizeCount">0</span><span class="cashbox" hidden> · <span class="cashCount">$0</span></span></span>
   </div>
   <div class="mascot">🚙</div>
   <h1 id="homeTitle">Learning Garage</h1>
@@ -37,7 +37,8 @@
     <button class="strand s-numbers" id="strand-numbers" data-go="strand:numbers"><span class="ico">🔢</span>Numbers<span class="meter"><div></div></span></button>
   </div>
   <div class="row3">
-    <button class="btn small" data-go="garage"><span class="ico">🏆</span> My prizes</button>
+    <button class="btn small" id="prizeBtn" data-go="garage"><span class="ico">🏆</span> My prizes</button>
+    <button class="btn small shop" id="shopBtn" data-go="shop" hidden><span class="ico">🔧</span> Tune Shop</button>
     <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
   </div>
   <button class="parent-link" data-go="gate">Grown-ups</button>
@@ -82,6 +83,16 @@
   <div class="prizes" id="garageGrid"></div>
 </section>
 
+<!-- TUNE SHOP (Street racers theme) -->
+<section id="shop" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox cash">💵 <span class="cashCount">$0</span></span></div>
+  <h1>Tune Shop</h1>
+  <div class="shop-car" id="shopCar"></div>
+  <div class="shop-tabs" id="shopTabs"></div>
+  <p class="progress" id="shopNote"></p>
+  <div class="shop-grid" id="shopGrid"></div>
+</section>
+
 <!-- WHO IS PLAYING -->
 <section id="profiles" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span></span></div>
@@ -111,6 +122,7 @@
 <script src="shared/cloud.js" onerror="void 0"></script>
 <script src="shared/editions.js"></script>
 <script src="shared/skills.js"></script>
+<script src="js/cars.js"></script>
 <script src="js/model.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>

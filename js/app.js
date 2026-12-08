@@ -8,6 +8,8 @@
   let store = M.loadStore();
   let state = store.profiles[store.active];
   const theme = () => M.THEMES[state.theme] || M.THEMES.cars;
+  const C2 = window.LGCars;
+  const art = (x, cls) => C2 ? C2.art(x, cls) : x; // street-car tokens become drawings; emoji pass through
   const kid = () => state.name || 'friend';
   function save() { M.snapshot(state); M.saveStore(store); }
 
@@ -25,17 +27,21 @@
     r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
     r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2); r.setProperty('--hot', t.hot);
     document.body.dataset.theme = state.theme;
-    $$('.mascot').forEach(e => { e.textContent = t.mascot; });
-    $$('.mover').forEach(e => { e.textContent = t.mover; });
+    if (C2) C2.setRide(state.ride);
+    $$('.mascot').forEach(e => { if (!e.closest('#rest') && e.id !== 'finishIcon') e.innerHTML = art(t.mascot); });
+    $$('.mover').forEach(e => { e.innerHTML = art(t.mover); });
+    $('#shopBtn').hidden = !t.tuneShop; $('#prizeBtn').hidden = !!t.tuneShop;
+    $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
-    $('#profileChip').innerHTML = '<span>' + t.mascot + '</span>' + esc(state.name || 'Player');
+    $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'Player');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
   }
   function refreshStars() {
     $$('.starCount').forEach(e => { e.textContent = state.stars; });
     $$('.prizeCount').forEach(e => { e.textContent = state.garage.filter(g => g.startsWith(state.theme + ':')).length; });
+    $$('.cashCount').forEach(e => { e.textContent = money(M.cash(state)); });
   }
 
   // ---------- Home ----------
@@ -241,7 +247,7 @@
     const vis = $('#visual');
     q.counted = 0;
     let h = '<div class="objects' + (q.n > 10 ? ' many' : '') + '">';
-    for (let i = 0; i < q.n; i++) h += '<span class="object">' + q.emoji + '</span>';
+    for (let i = 0; i < q.n; i++) h += '<span class="object">' + art(q.emoji) + '</span>';
     vis.innerHTML = h + '</div>';
     $$('#visual .object').forEach(o => { o.onclick = () => tapObject(o); });
     A.speak(q.say);
@@ -375,7 +381,7 @@
     session = null;
     save(); refreshStars();
     $('#finishTitle').textContent = title;
-    $('#finishIcon').textContent = icon;
+    $('#finishIcon').innerHTML = art(icon);
     $('#finishScore').textContent = sub;
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
     show('finish');
@@ -389,7 +395,7 @@
     const bits = ['⭐', '✨', t.mover, '🎉'];
     for (let i = 0; i < 10; i++) {
       const s = document.createElement('span');
-      s.className = 'confetti'; s.textContent = pick(bits);
+      s.className = 'confetti'; s.innerHTML = art(pick(bits));
       s.style.left = (r.left + r.width / 2) + 'px'; s.style.top = (r.top + r.height / 2) + 'px';
       s.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
       s.style.setProperty('--dy', (-Math.random() * 260 - 60) + 'px');
@@ -399,7 +405,7 @@
   }
   function celebrate(icon, title, sub, then) {
     const o = $('#celebrate');
-    o.querySelector('.big').textContent = icon;
+    o.querySelector('.big').innerHTML = art(icon);
     o.querySelector('h2').textContent = title;
     o.querySelector('p').textContent = sub || '';
     o.hidden = false;
@@ -420,7 +426,7 @@
     $('#garageNext').textContent = next + ' more ⭐ for the next prize';
     $('#garageGrid').innerHTML = t.collect.map(c => {
       const got = have.includes(state.theme + ':' + c[0]);
-      return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? c[0] : '❔') + '</button>';
+      return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? art(c[0]) : '❔') + '</button>';
     }).join('');
     $$('#garageGrid .prize').forEach(b => {
       b.onclick = () => {
@@ -433,13 +439,81 @@
     A.speak('Your ' + t.place + '!');
   }
 
+  // ---------- Tune Shop (Street racers theme): spend street cash on paint, wheels, wings, neon, vinyl, stance ----------
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  let shopTab = 'cars';
+  function openShop(tab) {
+    if (tab) shopTab = tab;
+    renderShop();
+    show('shop');
+    A.speak('Welcome to the Tune Shop! You have ' + M.cash(state) + ' dollars.');
+  }
+  function renderShop() {
+    const ride = Object.assign({}, C2.STARTER, state.ride || {});
+    C2.setRide(ride);
+    $('#shopCar').innerHTML = C2.render(ride, 'art hero');
+    refreshStars();
+    const tabs = [{ id: 'cars', label: 'Cars', ico: '🏎️' }].concat(C2.SHOP);
+    $('#shopTabs').innerHTML = tabs.map(t => '<button class="stab' + (t.id === shopTab ? ' on' : '') + '" data-tab="' + t.id + '"><span>' + t.ico + '</span>' + t.label + '</button>').join('');
+    $$('#shopTabs .stab').forEach(b => { b.onclick = () => { shopTab = b.dataset.tab; A.sfx.tap(); renderShop(); A.speak(b.textContent.replace(/[^A-Za-z ]/g, '').trim()); }; });
+    const have = M.cash(state);
+    let h = '';
+    if (shopTab === 'cars') {
+      const next = M.STARS_PER_PRIZE - (state.stars % M.STARS_PER_PRIZE);
+      h = theme().collect.map((c, i) => {
+        const key = c[0].slice(4), spec = C2.PRESETS[key][0];
+        const won = i === 0 || state.garage.includes(state.theme + ':' + c[0]); // the orange coupe is every driver's first car
+        const on = won && ride.shape === spec.shape && ride.paint === spec.paint;
+        return '<button class="part car' + (won ? '' : ' locked') + (on ? ' on' : '') + '" data-car="' + key + '" data-name="' + esc(c[1]) + '">' +
+          C2.render(spec, 'art') + '<span class="pn">' + (won ? esc(c[1]) : '???') + '</span><span class="pp">' + (on ? 'Driving' : won ? 'Drive it' : '⭐ prize') + '</span></button>';
+      }).join('');
+      $('#shopNote').textContent = next + ' more ⭐ wins the next car';
+    } else {
+      const cat = C2.SHOP.find(x => x.id === shopTab);
+      h = Object.entries(cat.list).map(([id, v]) => {
+        const price = cat.price(v), owned = price === 0 || M.owns(state, cat.id, id), on = ride[cat.id] === id;
+        const preview = C2.render(Object.assign({}, ride, { [cat.id]: id }), 'art');
+        const tag = on ? 'On your car' : owned ? 'Owned' : money(price);
+        return '<button class="part' + (on ? ' on' : '') + (!owned && price > have ? ' short' : '') + '" data-part="' + id + '" data-price="' + price + '" data-name="' + esc(cat.name(v)) + '">' +
+          (cat.swatch ? '<i class="sw" style="background:' + cat.swatch(v) + '"></i>' : '') + preview + '<span class="pn">' + esc(cat.name(v)) + '</span><span class="pp">' + tag + '</span></button>';
+      }).join('');
+      $('#shopNote').textContent = 'Every ⭐ you earn = $' + M.CASH_PER_STAR;
+    }
+    $('#shopGrid').innerHTML = h;
+    $$('#shopGrid .part').forEach(b => { b.onclick = () => tapPart(b); });
+  }
+  function tapPart(b) {
+    if (b.dataset.car) {
+      if (b.classList.contains('locked')) { A.speak('Win more stars to unlock this car!'); return; }
+      state.ride = Object.assign({}, C2.PRESETS[b.dataset.car][0]);
+      // The parts that came on a car you won are yours to swap back to for free.
+      const owned = state.owned || (state.owned = []);
+      ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance'].forEach(k => { const key = k + ':' + state.ride[k]; if (!owned.includes(key)) owned.push(key); });
+      state.metaAt = Date.now(); M.touch(state); save();
+      A.sfx.vroom(); A.speak('You are driving the ' + b.dataset.name + '!');
+    } else {
+      const res = M.buyPart(state, shopTab, b.dataset.part, +b.dataset.price);
+      if (res === 'short') {
+        const need = +b.dataset.price - M.cash(state);
+        b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+        A.sfx.wrong(); A.speak('You need ' + need + ' more dollars. Keep learning to earn more cash!');
+        return;
+      }
+      save();
+      if (res === 'bought') { A.sfx.fanfare(); A.speak('You bought ' + b.dataset.name + '!'); confetti($('#shopCar')); }
+      else { A.sfx.vroom(); A.speak(b.dataset.name + '!'); }
+    }
+    renderShop(); applyTheme(); sync();
+  }
+
   // ---------- Profiles ----------
   function openProfiles() {
     const list = Object.values(store.profiles);
     $('#profileList').innerHTML = list.map(p => {
       const t = M.THEMES[p.theme] || M.THEMES.cars;
-      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + t.mascot + '</span>' + esc(p.name || 'Player') + '</button>';
+      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(p.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(p.name || 'Player') + '</button>';
     }).join('');
+    if (C2) C2.setRide(state.ride);
     $$('#profileList .profile').forEach(b => { b.onclick = () => { switchProfile(b.dataset.id); goHome(); }; });
     show('profiles');
     A.speak('Who is playing?');
@@ -483,7 +557,7 @@
   }
   function publishActiveChild() {
     const C = cloud(); if (!C || !C.setActiveChild) return;
-    C.setActiveChild({ id: childId(), display_name: state.name, avatar: theme().mascot, theme: state.theme, age_band: 'k', settings: state.cloudSettings || {} });
+    C.setActiveChild({ id: childId(), display_name: state.name, avatar: theme().avatar || theme().mascot, theme: state.theme, age_band: 'k', settings: state.cloudSettings || {} });
   }
   let syncTimer = null;
   function sync(now) {
@@ -547,6 +621,7 @@
 
   // ---------- Wire up ----------
   const API = {
+    openShop,
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
     resetProfile() { const fresh = M.freshProfile(state.name, state.theme); fresh.id = state.id; fresh.cloudId = state.cloudId; fresh.cloudSettings = state.cloudSettings; store.profiles[state.id] = fresh; state = fresh; save(); }
@@ -564,6 +639,7 @@
     else if (go === 'drive') startDrive();
     else if (go === 'race') startRace();
     else if (go === 'garage') openGarage();
+    else if (go === 'shop') openShop();
     else if (go === 'gate') openGate();
     else if (go === 'profiles') openProfiles();
     else if (go.startsWith('strand:')) openStrand(go.slice(7));

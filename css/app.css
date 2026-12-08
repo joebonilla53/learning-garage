@@ -238,3 +238,51 @@ details .items { margin-top: 6px; }
   .opt { min-height: 110px; }
   .bigq { font-size: 5rem; }
 }
+
+/* ---------- Street racers theme: drawn sports cars, neon night look, Tune Shop ---------- */
+.art { display:inline-block; width: 2em; height: .84em; vertical-align: middle; overflow: visible; }
+.road .mover .art { transform: scaleX(-1); }           /* the road flips emoji to face right; drawn cars already do */
+.confetti .art { width: 2.2em; }
+body[data-theme="street"] {
+  background: radial-gradient(ellipse 90% 40% at 50% 105%, rgba(255,45,149,.32), transparent 70%),
+              radial-gradient(ellipse 70% 30% at 50% -5%, rgba(0,229,255,.18), transparent 70%),
+              linear-gradient(170deg, var(--bg1) 0%, var(--bg2) 100%) fixed;
+}
+body[data-theme="street"] h1 { font-style: italic; text-transform: uppercase; letter-spacing: 2px; text-shadow: 0 0 10px rgba(0,229,255,.8), 0 3px 0 rgba(0,0,0,.5); }
+body[data-theme="street"] #home .mascot { font-size: 7.6rem; animation: idle 1.6s ease-in-out infinite; filter: drop-shadow(0 0 14px rgba(0,229,255,.35)); }
+@keyframes idle { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+body[data-theme="street"] .btn.drive { background: linear-gradient(135deg, #ff6d00, #d50000); box-shadow: 0 7px 0 rgba(0,0,0,.35), 0 0 26px rgba(255,109,0,.45); }
+body[data-theme="street"] .strand { background: rgba(10,10,22,.75); border: 3px solid var(--neon, #00e5ff); box-shadow: 0 0 16px var(--neon, #00e5ff), inset 0 0 12px rgba(255,255,255,.05); text-shadow: 0 0 8px var(--neon); }
+body[data-theme="street"] .s-letters { --neon: #7c83ff; }
+body[data-theme="street"] .s-sounds { --neon: #1de9b6; }
+body[data-theme="street"] .s-words { --neon: #ff6d00; }
+body[data-theme="street"] .s-numbers { --neon: #ff2d95; }
+body[data-theme="street"] .road > div { background: linear-gradient(90deg, #00e5ff, #ff2d95); }
+body[data-theme="street"] .group { font-size: 2.1rem; }
+body[data-theme="street"] .objects .object { font-size: 4.6rem; }
+body[data-theme="street"] .objects.many .object { font-size: 2.4rem; flex-basis: 18%; }
+body[data-theme="street"] .opt small .art { width: 2.4em; }
+body[data-theme="street"] .seq.pattern b { font-size: 2.2rem; }
+body[data-theme="street"] .celebrate .big { font-size: 7rem; }
+.btn.shop { background: linear-gradient(135deg, #00e5ff, #6a1b9a); }
+.starbox.cash { color: #7CFF6B; text-shadow: 0 0 8px rgba(124,255,107,.6); }
+.shop-car { text-align:center; font-size: 8.5rem; line-height: 1; margin: 0 0 6px; filter: drop-shadow(0 0 18px rgba(0,229,255,.3)); }
+.shop-car .art.hero { width: 2.2em; height: .92em; }
+.shop-tabs { display:flex; gap: 8px; overflow-x:auto; padding: 4px 2px 8px; scrollbar-width: none; }
+.stab { flex: none; border: 2px solid rgba(0,229,255,.4); background: rgba(0,0,0,.35); color:#fff; border-radius: 18px; padding: 8px 14px; font-weight: 900; font-size: 1.05rem; display:flex; align-items:center; gap: 6px; min-height: 52px; cursor:pointer; }
+.stab span { font-size: 1.4rem; }
+.stab.on { background: linear-gradient(135deg, #00e5ff, #0077c2); border-color: #fff; box-shadow: 0 0 14px rgba(0,229,255,.7); }
+.shop-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.part { position: relative; border: 3px solid transparent; border-radius: 18px; background: rgba(255,255,255,.08); color:#fff; padding: 8px 6px 10px; display:flex; flex-direction:column; align-items:center; gap: 3px; cursor:pointer; font-size: 3.6rem; align-self: start; }
+.part .art { width: 2em; height: .84em; }
+.part .pn { font-size: .95rem; font-weight: 800; text-align:center; line-height: 1.15; }
+.part .pp { font-size: .95rem; font-weight: 900; color: #7CFF6B; }
+.part .sw { position:absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; }
+.part.on { border-color: #00e5ff; box-shadow: 0 0 14px rgba(0,229,255,.6); background: rgba(0,229,255,.14); }
+.part.on .pp { color: #00e5ff; }
+.part.short .pp { color: #ff8a80; }
+.part.short .art { opacity: .7; }
+.part.locked .art { filter: brightness(0); opacity: .55; }
+.part.locked .pp { color: #ffd54f; }
+.part.wrong { animation: shake .4s; border-color: #ff5252; }
+@media (min-width: 700px) and (min-height: 1000px) { .part { font-size: 4.2rem; } .part .pn, .part .pp { font-size: 1.1rem; } .shop-car { font-size: 10rem; } }
