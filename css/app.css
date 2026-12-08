@@ -171,6 +171,7 @@ body[data-screen="parent"] .home-btn { background: #e3e8f0; color: #1a2233; }
 .pbtn { display:inline-block; background:#1a56c4; color:#fff; border:none; border-radius: 10px; padding: 12px 18px; font-size: 1rem; font-weight: 700; cursor:pointer; text-decoration:none; min-height: 44px; margin: 4px 4px 4px 0; }
 .pbtn.ghost { background:#eef2f8; color:#1a56c4; }
 .pbtn.danger { color: #b3261e; }
+.pbtn.apple { background:#000; color:#fff; display:inline-flex; align-items:center; gap:6px; }
 .sh { display:grid; grid-template-columns: 44px 1fr 60px; gap: 10px; align-items:start; margin-bottom: 8px; }
 .sh .ico { font-size: 1.8rem; }
 .chips { display:flex; flex-wrap:wrap; gap: 6px; margin: 8px 0; }

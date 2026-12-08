@@ -22,5 +22,8 @@ window.LG_CONFIG = {
   googleWebClientId: '436564787411-jsskljiarulvp58mfjptjmp958aft1g1.apps.googleusercontent.com',
   // iOS client: created when you add an iOS app in Firebase (or an "iOS" OAuth client in Google Cloud). Blank = the
   // iPhone app shows "sign in on the parent website for now" instead of a Google button that can't work.
-  googleIosClientId: ''
+  googleIosClientId: '',
+  // Sign in with Apple (iPhone app + parent website). Turn on only after Firebase -> Authentication -> Sign-in method
+  // -> Apple is enabled with your Apple Services ID and key (docs/STORE-RELEASE.md, A5). false = no Apple button.
+  appleSignIn: false
 };

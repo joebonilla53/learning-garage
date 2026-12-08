@@ -249,9 +249,55 @@ for (const plat of ['android', 'ios']) {
   check(`NAT-01 ${plat} no script errors`, errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
+// ---------- 6. Sign in with Apple (App Store rule 4.8): iPhone app + web pop-up; off until config.appleSignIn ----------
+for (const where of ['ios', 'android', 'web']) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await useFakeFirebase(page, {});
+  await page.goto(base + 'index.html');
+  await page.setContent('<html><body></body></html>');
+  await page.evaluate(() => localStorage.clear());
+  const setup = async on => {
+    await page.evaluate(([w, on]) => {
+      window.__native = [];
+      if (w !== 'web') window.Capacitor = { isNativePlatform: () => true, getPlatform: () => w,
+        nativePromise: (plugin, method, opts) => { window.__native.push({ plugin, method, opts });
+          if (plugin === 'SocialLogin' && method === 'login' && opts.provider === 'apple')
+            return Promise.resolve({ provider: 'apple', result: { idToken: 'fake-apple-token:' + opts.options.nonce, accessToken: { token: 'apple-auth-code' } } });
+          return Promise.resolve({}); } };
+      window.LG_CONFIG = { firebase: { apiKey: 'k', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:1:web:x' }, googleWebClientId: 'web-123.apps.googleusercontent.com', googleIosClientId: '', appleSignIn: on };
+    }, [where, on]);
+    await page.addScriptTag({ content: cloudSrc });
+  };
+  await setup(false);
+  const off = await page.evaluate(async () => [LGCloud.appleAvailable(), await LGCloud.signInWithApple().then(() => 'ok', e => e.code)]);
+  check(`APL-01 ${where}: no Apple sign-in until it is switched on in config`, off[0] === false && off[1] === 'apple_not_configured');
+  await page.setContent('<html><body></body></html>');
+  await setup(true);
+  const avail = await page.evaluate(() => LGCloud.appleAvailable());
+  if (where === 'android') { check('APL-01 android app has no Apple button (Google is native there)', avail === false); await ctx.close(); continue; }
+  const s = await page.evaluate(() => LGCloud.signInWithApple());
+  let db = await fakeDb(page);
+  if (where === 'ios') {
+    const calls = await page.evaluate(() => window.__native);
+    const login = calls.find(c => c.method === 'login');
+    check('APL-01 iPhone app signs in with the Apple sheet and a hashed one-time nonce', avail && s && s.user.email.endsWith('privaterelay.appleid.com')
+      && login && /^[0-9a-f]{64}$/.test(login.opts.options.nonce) && db.calls.some(c => c.op === 'signInWithCredential:apple')
+      && calls.some(c => c.method === 'initialize' && c.opts.apple));
+    await page.evaluate(() => LGCloud.deleteMyAccount());
+    db = await fakeDb(page);
+    check('APL-02 iPhone app: deleting an Apple account revokes Apple access and removes the sign-in', db.calls.some(c => c.op === 'revokeAccessToken' && c.code === 'apple-auth-code') && !db.users.apple1);
+  } else {
+    check('APL-01 web: Apple pop-up asks for email and name', avail && s && db.calls.some(c => c.op === 'signInWithPopup:apple' && c.scopes.join() === 'email,name'));
+  }
+  check(`APL-01 ${where}: no script errors`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
 {
   const cfg = await readFile(join(root, 'shared/config.js'), 'utf8');
   const w = {}; new Function('window', cfg)(w);
+  check('APL-01 Apple sign-in stays off in config until Firebase has Apple set up', w.LG_CONFIG.appleSignIn === false);
   check('NAT-01 config has the Firebase web OAuth client for the Android app', /^\d+-\w+\.apps\.googleusercontent\.com$/.test(w.LG_CONFIG.googleWebClientId || ''));
 }
 

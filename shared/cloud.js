@@ -103,7 +103,9 @@
       opts.webClientId = c.googleWebClientId;
       opts.skipAuthOnlyAuthorizationAfterSignIn = true;   // only the ID token is needed; avoids a known hang on stock BridgeActivity
     }
-    if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', { google: opts }).catch(function (e) { nativeInit = null; throw e; });
+    var init = { google: opts };
+    if (appleEnabled() && platform() === 'ios') init.apple = { redirectUrl: '' };   // iOS uses the system Apple sheet, no redirect
+    if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', init).catch(function (e) { nativeInit = null; throw e; });
     return nativeInit;
   }
   async function nativeGoogleCredential(s) {
@@ -119,6 +121,58 @@
     if (!token) throw CloudError('Google sign-in did not return an account. Please try again.', 0, 'native_failed');
     return s.Au.GoogleAuthProvider.credential(token);
   }
+
+  // ---------- Sign in with Apple ----------
+  // App Store rule 4.8: an app offering Google sign-in must also offer a private option, so parents can use Apple too.
+  // Off until Firebase has the Apple provider set up (config appleSignIn: true, docs/STORE-RELEASE.md A5).
+  // iPhone/iPad app: the system Apple sheet (plugin) + Firebase credential with a one-time nonce.
+  // Web (parent site, web app): Firebase's Apple pop-up. The Android app has no Apple button (Google is native there).
+  function appleEnabled() { return enabled() && !!cfg().appleSignIn; }
+  function appleAvailable() { return appleEnabled() && (!isNative() || platform() === 'ios'); }
+  function appleProvider(s) { var p = new s.Au.OAuthProvider('apple.com'); p.addScope('email'); p.addScope('name'); return p; }
+  function randomNonce() { var a = new Uint8Array(32); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  async function sha256hex(text) {
+    var d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(d), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  // Returns { cred, code }: the Firebase credential, and Apple's authorization code (used to revoke access on delete).
+  async function nativeAppleCredential(s) {
+    if (!appleAvailable()) throw CloudError('Sign in with Apple is not switched on yet.', 0, 'apple_not_configured');
+    await nativeGoogleReady().catch(function () {
+      if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', { apple: { redirectUrl: '' } }).catch(function (e) { nativeInit = null; throw e; });
+      return nativeInit;
+    });
+    var raw = randomNonce(), r;
+    try { r = await cap().nativePromise('SocialLogin', 'login', { provider: 'apple', options: { nonce: await sha256hex(raw) } }); }
+    catch (e) {
+      var msg = String(e && (e.message || e.code) || e);
+      if (/cancel|1001/i.test(msg)) throw CloudError('Sign-in was cancelled. Tap the button to try again.', 0, 'auth/user-cancelled');
+      throw CloudError('Sign in with Apple did not finish (' + msg + ').', 0, 'native_failed');
+    }
+    var res = r && r.result || {};
+    if (!res.idToken) throw CloudError('Sign in with Apple did not return an account. Please try again.', 0, 'native_failed');
+    return { cred: appleProvider(s).credential({ idToken: res.idToken, rawNonce: raw }), code: res.authorizationCode || (res.accessToken && res.accessToken.token) || '' };
+  }
+  async function signInWithApple() {
+    var s = await load();
+    if (!appleAvailable()) throw CloudError('Sign in with Apple is not switched on yet.', 0, 'apple_not_configured');
+    try {
+      if (isNative()) {
+        var n = await nativeAppleCredential(s);
+        var res = await s.Au.signInWithCredential(s.auth, n.cred);
+        mirror(res.user); flush(); return session();
+      }
+      var r = await s.Au.signInWithPopup(s.auth, appleProvider(s));
+      mirror(r.user); flush(); return session();
+    } catch (e) {
+      if (!isNative() && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+        await s.Au.signInWithRedirect(s.auth, appleProvider(s));
+        return null;
+      }
+      throw wrap(e);
+    }
+  }
+  function usedApple(u) { return !!(u && (u.providerData || []).some(function (p) { return p && p.providerId === 'apple.com'; })); }
 
   // Opens Google's account chooser. Falls back to a full-page redirect where pop-ups are blocked (some tablet browsers).
   async function signInWithGoogle() {
@@ -145,6 +199,7 @@
   async function signOut() {
     try { if (sdk) { var s = await load(); await s.Au.signOut(s.auth); } } catch (e) { /* signing out locally is what matters */ }
     if (isNative() && nativeInit) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'google' }); } catch (e) { /* the phone keeps its own Google account either way */ } }
+    if (isNative() && nativeInit && appleAvailable()) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'apple' }); } catch (e) { /* nothing to undo */ } }
     fam = null;
     write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); emit();
   }
@@ -320,10 +375,23 @@
     }
     await guard(c.F.deleteDoc(myDoc(c)));
     fam = null;
-    try { await c.s.Au.deleteUser(c.user); } catch (e) {
+    var apple = usedApple(c.user);
+    // Apple requires apps to revoke Sign in with Apple access when an account is deleted. That needs a fresh Apple
+    // authorization code, so in the iPhone app an Apple account always confirms with Apple once before deleting.
+    if (apple && isNative() && c.s.Au.revokeAccessToken) {
+      var n = await nativeAppleCredential(c.s);
+      await guard(c.s.Au.reauthenticateWithCredential(c.user, n.cred));
+      if (n.code) { try { await c.s.Au.revokeAccessToken(c.s.auth, n.code); } catch (e) { /* deleting the account still goes ahead */ } }
+    }
+    try { await c.s.Au.deleteUser(c.s.auth.currentUser || c.user); } catch (e) {
       if (e && e.code === 'auth/requires-recent-login') {
-        if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(c.user, await nativeGoogleCredential(c.s)));
-        else await guard(c.s.Au.reauthenticateWithPopup(c.user, provider(c.s)));
+        var u = c.s.auth.currentUser || c.user;
+        if (apple) {
+          if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(u, (await nativeAppleCredential(c.s)).cred));
+          else await guard(c.s.Au.reauthenticateWithPopup(u, appleProvider(c.s)));
+        }
+        else if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(u, await nativeGoogleCredential(c.s)));
+        else await guard(c.s.Au.reauthenticateWithPopup(u, provider(c.s)));
         await guard(c.s.Au.deleteUser(c.s.auth.currentUser));
       } else throw wrap(e);
     }
@@ -410,7 +478,7 @@
   window.LGCloud = {
     provider: 'firebase', sdkVersion: SDK_VERSION,
     enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange,
-    signInWithGoogle: signInWithGoogle, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
+    signInWithGoogle: signInWithGoogle, signInWithApple: signInWithApple, appleAvailable: appleAvailable, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
     getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,

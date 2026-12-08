@@ -15,12 +15,13 @@ secrets below are in the repo. Everything Joe does here works from a Windows PC 
 |---|---|---|---|---|
 | PHN-01 | Kid screens fit phones in portrait (iPhone SE 375x667 up to Pixel 8 412x915); the ten-game Numbers menu may scroll | Claude | `tests/tablet.mjs` TAB-02 PHN-01 | Done |
 | NAT-01 | Sign in with Google works inside the apps: the phone's own Google account chooser gives an ID token, Firebase signs in with it (no web pop-up, which can't run in an app). Sign out and delete-account work the same. | Claude | `tests/cloud.mjs` NAT-01 (simulated) | Android: needs P2. iPhone: needs A4 |
+| APL-01 | Sign in with Apple on iPhone (system sheet, one-time hashed nonce) and on the web (Firebase pop-up); off until `appleSignIn: true`. APL-02: deleting an Apple account in the app revokes Apple access. | Claude | `tests/cloud.mjs` APL, `tests/parents-site.mjs`, `tests/tablet.mjs` | Built, needs A5 |
 | STO-01 | Store images made from the real app: Play phone, 7in and 10in tablet screenshots, 512px icon, 1024x500 feature graphic; App Store 6.9in iPhone and 13in iPad screenshots | Claude | `npm run store:assets` (writes `store/`, git-ignored) | Done |
 | STO-02 | Each main push sends the signed AAB to the Play internal testing track | Claude | `.github/workflows/android.yml` | Runs after P3 + P6 |
 | STO-03 | Each main push builds the signed iPhone/iPad app and uploads it to TestFlight | Claude | `.github/workflows/ios-testflight.yml` (skips with a note until A3) | Runs after A1-A3 |
 | STO-04 | Listing copy, privacy answers and content-rating answers ready to paste | Claude | This page | Done, Joe reviews |
 
-Native sign-in uses `@capgo/capacitor-social-login` (Google only; Facebook, Apple and Twitter are switched off in
+Native sign-in uses `@capgo/capacitor-social-login` (Google and Apple; Facebook and Twitter are switched off in
 `capacitor.config.json`, which also keeps the advertising-ID permission out of the Android app). The OAuth client
 IDs live in `shared/config.js` (`googleWebClientId`, `googleIosClientId`); `scripts/native-config.mjs` adds the
 iPhone sign-in URL scheme to `Info.plist` after `npx cap sync`.
@@ -76,11 +77,24 @@ iPhone sign-in URL scheme to `Info.plist` after `npx cap sync`.
   That creates an iOS OAuth client. Copy its client ID (`…apps.googleusercontent.com`, in the downloaded
   `GoogleService-Info.plist` as `CLIENT_ID`) and send it to Claude, or paste it into `googleIosClientId` in
   `shared/config.js`. Until then the iPhone app says "sign in on the parent website for now".
-- [ ] **A5 Decision: Sign in with Apple.** App Store guideline 4.8 says an app that offers a third-party login
-  (Google) must also offer an equally private option, and Sign in with Apple is the usual answer. Expect App Review
-  to ask for it. Options: (a) add Sign in with Apple (Claude builds it after A1; Firebase supports it, and the parent
-  website would get the button too so the same account works everywhere), or (b) ship the first iPhone version with
-  no sign-in at all (progress stays on the phone) and add accounts in the next version.
+- [ ] **A5 Sign in with Apple (Joe chose this on 2026-12-08; built, switched off).** App Store guideline 4.8 asks for a
+  private sign-in option next to Google. The iPhone app, the parent website and the web app all have an Apple button
+  that appears once `appleSignIn: true` is set in `shared/config.js`. The Android app keeps Google only. To switch it on
+  (after A1, about 15 minutes, all at https://developer.apple.com/account/resources):
+  1. Identifiers → the App ID `info.leadthewaylogistics.learninggarage` → tick **Sign in with Apple** → Save.
+  2. Identifiers → + → **Services IDs** → description "Learning Garage web", identifier
+     `info.leadthewaylogistics.learninggarage.web` → tick Sign in with Apple → Configure: primary App ID as above;
+     domains `core-period-476615-t1.firebaseapp.com` and `learn.leadthewaylogistics.info`; return URL
+     `https://core-period-476615-t1.firebaseapp.com/__/auth/handler` → Save.
+  3. Keys → + → name "Learning Garage Apple sign-in" → tick Sign in with Apple → Configure (primary App ID) →
+     download the `.p8` (only offered once) and note its Key ID.
+  4. Firebase console → Authentication → Sign-in method → Add new provider → **Apple** → Enable. Services ID from
+     step 2; under OAuth code flow: your Apple Team ID, the Key ID and the contents of the `.p8`. Save.
+  5. Tell Claude "Apple is set up" (Claude flips `appleSignIn` to true), or change it yourself in `shared/config.js`.
+  An Apple account is separate from a Google account, even for the same person. A parent who signs in with Apple on
+  the iPhone uses Apple on the parent website too. To share children between both, use family sharing (Account →
+  Invite a parent). Deleting an Apple-signed account in the iPhone app also revokes the app's Apple access, as Apple
+  requires.
 - [ ] **A6 Listing.** Category Education, age rating 4+. Recommended: do **not** opt into the Kids Category for v1:
   its rules forbid third-party SDKs that send data (Google Sign-In counts) and require a parental gate on every link
   out. Privacy policy URL as in P4. App Privacy answers: same as the Play data safety answers below. Images from
@@ -92,6 +106,7 @@ iPhone sign-in URL scheme to `Info.plist` after `npx cap sync`.
 
 - **Name:** Learning Garage
 - **Play short description (80):** Letters, sounds, words and numbers for ages 3-6. No ads. Grown-up check-ins.
+- **Sign-in line for the listing:** Optional free parent account (Sign in with Google or Apple).
 - **App Store subtitle (30):** Joyful learning, built to last
 - **App Store keywords (100):** preschool,kindergarten,phonics,abc,letters,sight words,counting,numbers,toddler,learn to read
 - **Full description:**
@@ -103,7 +118,7 @@ iPhone sign-in URL scheme to `Info.plist` after `npx cap sync`.
   • Every question is read aloud, so pre-readers can play on their own.
   • Stars, prizes and a garage to fill keep kids coming back. Nothing is ever for sale.
   • Grown-ups get a check-in screen behind a parental gate: what your child knows, what's next, time spent.
-  • Optional free parent account (Sign in with Google) syncs progress between devices and the parent website.
+  • Optional free parent account (Sign in with Google or Apple) syncs progress between devices and the parent website.
   • No ads. No in-app purchases. Data is never sold.
 
 ## Privacy answers (Play data safety and App Store privacy)

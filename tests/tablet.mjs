@@ -131,6 +131,23 @@ for (const plat of ['android', 'ios']) {
   await page.close();
 }
 
+// APL-01: with Apple switched on, the iPhone app offers Sign in with Apple even before Google's iOS client ID is added.
+{
+  const page = await browser.newPage({ viewport: { width: 393, height: 852 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://www.gstatic.com/**', r => r.abort());
+  await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript',
+    body: "window.LG_CONFIG = { firebase: { apiKey: 'k', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:1:web:x' }, googleWebClientId: 'w.apps.googleusercontent.com', googleIosClientId: '', appleSignIn: true };" }));
+  await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', nativePromise: () => Promise.resolve({}), addListener: () => ({ remove() {} }) }; });
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => LGApp.openParent('settings'));
+  await page.waitForTimeout(300);
+  check('APL-01 iPhone app shows Sign in with Apple (and no Google button without its iOS ID)', await page.locator('[data-act="signin-apple"]').count() === 1 && await page.locator('[data-act="signin"]').count() === 0);
+  check('APL-01 no errors in Grown-ups with Apple on', errors.length === 0, errors.slice(0, 2).join(' | '));
+  await page.close();
+}
+
 await browser.close();
 server.close();
 
