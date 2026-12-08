@@ -120,7 +120,7 @@
   function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
 
   // ---------- Tabs ----------
-  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
+  const TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
 
   function overview(p, app) {
     const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
@@ -128,7 +128,10 @@
     const totalItems = LG_SKILLS.reduce((a, s) => a + M.allItems(s).length, 0);
     const delta = (a, b, unit = '') => { const d = a - b; return d === 0 ? '<span class="delta">same as last week</span>' : '<span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>'; };
     const E = window.LGEdition;
-    let h = (app && E ? E.verseHtml('card2') : '') + '<div class="tiles">';
+    const waiting = (p.earned || []).filter(e => !e.given);
+    let h = (app && E ? E.verseHtml('card2') : '');
+    if (waiting.length) h += '<div class="card2 rewardnote"><b>🎁 ' + esc(p.name || 'Your child') + ' earned ' + (waiting.length === 1 ? 'a reward' : waiting.length + ' rewards') + ':</b> ' + waiting.map(e => esc(e.prize) + ' (' + e.at + ' ⭐)').join(', ') + '. <button class="pbtn ghost" data-tab="rewards">Open Rewards</button></div>';
+    h += '<div class="tiles">';
     h += '<div class="tile"><div class="k">Days played</div><div class="v">' + w.played + '<small> of 7</small></div>' + delta(w.played, lw.played) + '</div>';
     h += '<div class="tile"><div class="k">Learning time</div><div class="v">' + Math.round(w.secs / 60) + '<small> min</small></div>' + delta(Math.round(w.secs / 60), Math.round(lw.secs / 60), ' min') + '</div>';
     h += '<div class="tile"><div class="k">First-try accuracy</div><div class="v">' + pct(w.c, w.a) + '</div><span class="delta">' + w.a + ' answers this week</span></div>';
@@ -225,6 +228,31 @@
     return h;
   }
 
+  // Real-world rewards: every 100 stars the child earns a prize the grown-up picks.
+  function rewards(p, app) {
+    const earned = (p.earned || []).slice().sort((a, b) => a.at - b.at), waiting = earned.filter(e => !e.given), given = earned.filter(e => e.given);
+    const nx = M.nextReward(p), plan = M.rewardPlan(p);
+    let h = '<div class="card2"><h3>How rewards work</h3><p class="small">Every correct answer earns a star. Every <b>' + M.REWARD_STEP + ' stars</b> your child gets a big celebration on screen and is told to come and show you, and it lands here for you to hand over.' +
+      ' Around ' + M.REWARD_STEP + ' stars is roughly a week of daily play.</p>';
+    h += '<p><b>Next:</b> ' + esc(nx.prize) + ' at ' + nx.at + ' ⭐ (' + nx.left + ' to go)</p>' + meter((M.REWARD_STEP - nx.left) / M.REWARD_STEP, '#f9a825') + '</div>';
+    h += '<div class="card2"><h3>Waiting to be given</h3>' + (waiting.length ? waiting.map(e => '<div class="kidrow"><span>🎁 <b>' + esc(e.prize) + '</b> <span class="muted small">' + e.at + ' stars · ' + new Date(e.t).toLocaleDateString() + '</span></span>' +
+      (app ? '<button class="pbtn" data-given="' + e.at + '">Mark as given</button>' : '') + '</div>').join('') : '<p class="muted small">Nothing waiting. Nice job keeping up!</p>') + '</div>';
+    if (given.length) h += '<div class="card2"><h3>Given</h3>' + given.map(e => '<div class="kidrow"><span>✅ ' + esc(e.prize) + ' <span class="muted small">' + e.at + ' stars · given ' + new Date(e.given).toLocaleDateString() + '</span></span></div>').join('') + '</div>';
+    if (app) {
+      const tiers = Object.entries(plan.tiers).sort((a, b) => a[0] - b[0]);
+      h += '<div class="card2"><h3>Choose the prizes</h3><p class="small">Pick what your child wins. Bigger prizes at special numbers replace the usual one.</p>' +
+        '<label class="fld">Usual prize every ' + M.REWARD_STEP + ' stars<input id="rwEvery" maxlength="40" value="' + esc(plan.every) + '"></label>' +
+        '<div class="fld">Special prizes<div id="rwTiers">' + tiers.map(([at, pr]) => tierRow(at, pr)).join('') + '</div>' +
+        '<button class="pbtn ghost" data-act="rwAdd">Add a special prize</button></div>' +
+        '<div class="row"><button class="pbtn" data-act="rwSave">Save prizes</button><button class="pbtn ghost" data-act="rwDefault">Use suggested prizes</button></div><p id="rwMsg" class="small"></p></div>';
+    }
+    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every 10 stars still wins a theme prize.</li></ul></div>';
+    return h;
+  }
+  function tierRow(at, pr) {
+    return '<div class="row tier"><input class="rwAt" type="number" min="100" step="100" value="' + esc(at) + '" aria-label="Stars"> <span class="muted small">stars</span><input class="rwPrize" maxlength="40" value="' + esc(pr) + '" aria-label="Prize"><button class="pbtn ghost danger" data-act="rwDel">✕</button></div>';
+  }
+
   function settings(p, app) {
     if (!app) return '<p class="muted">Settings are changed on the child\'s tablet.</p>';
     const store = app.store, C = window.LGCloud;
@@ -270,6 +298,7 @@
     h += '<nav class="tabs">' + TABS.filter(x => app || x[0] !== 'settings').map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
     if (tab === 'overview') h += overview(p, app);
     else if (tab === 'trends') h += trends(p);
+    else if (tab === 'rewards') h += rewards(p, app);
     else if (tab === 'checklist') h += checklist(p);
     else if (tab === 'settings') h += settings(p, app);
     else h += strandTab(p, tab);
@@ -285,6 +314,20 @@
   function wire(el, app, again) {
     const on = (sel, fn) => el.querySelectorAll(sel).forEach(b => { b.onclick = () => fn(b); });
     on('[data-act="checkup"]', () => app.startCheckup());
+    on('[data-given]', b => { M.markGiven(app.state, +b.dataset.given); app.save(); app.sync(true); again(); });
+    on('[data-act="rwAdd"]', () => { el.querySelector('#rwTiers').insertAdjacentHTML('beforeend', tierRow('', '')); on('[data-act="rwDel"]', d => d.closest('.tier').remove()); });
+    on('[data-act="rwDel"]', d => d.closest('.tier').remove());
+    on('[data-act="rwSave"]', () => {
+      const tiers = {};
+      el.querySelectorAll('#rwTiers .tier').forEach(r => {
+        const at = Math.round(+r.querySelector('.rwAt').value / M.REWARD_STEP) * M.REWARD_STEP, pr = r.querySelector('.rwPrize').value.trim().slice(0, 40);
+        if (at >= M.REWARD_STEP && pr) tiers[String(at)] = pr;
+      });
+      app.state.settings.rewards = { every: el.querySelector('#rwEvery').value.trim().slice(0, 40) || M.DEFAULT_REWARDS.every, tiers };
+      app.updateProfile({}); again();
+      const msg = el.querySelector('#rwMsg'); if (msg) msg.textContent = 'Saved.';
+    });
+    on('[data-act="rwDefault"]', () => { delete app.state.settings.rewards; app.updateProfile({}); again(); });
     on('[data-act="name"]', () => { app.updateProfile({ name: el.querySelector('#setName').value.trim().slice(0, 20) }); again(); });
     on('[data-theme]', b => { app.updateProfile({ theme: b.dataset.theme }); again(); });
     on('[data-len]', b => { app.state.settings.driveLen = b.dataset.len; app.updateProfile({}); again(); });

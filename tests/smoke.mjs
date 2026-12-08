@@ -209,7 +209,7 @@ for (const t of tabs) {
   if (!txt || txt.length < 40 || /undefined|NaN/.test(txt)) tabErr.push(t);
   await shot('parent-' + t, true);
 }
-check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 9, tabErr.join(','));
+check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 10, tabErr.join(','));
 await page.click('#parentBody .tabs [data-tab="numbers"]');
 await page.$$eval('#parentBody details', ds => ds.forEach(d => { d.open = true; }));
 check('dashboard shows per-item mastery', (await page.$$('#parentBody .items .it')).length > 50);

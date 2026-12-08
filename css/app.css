@@ -286,3 +286,25 @@ body[data-theme="street"] .celebrate .big { font-size: 7rem; }
 .part.locked .pp { color: #ffd54f; }
 .part.wrong { animation: shake .4s; border-color: #ff5252; }
 @media (min-width: 700px) and (min-height: 1000px) { .part { font-size: 4.2rem; } .part .pn, .part .pp { font-size: 1.1rem; } .shop-car { font-size: 10rem; } }
+
+/* ---------- Every 100 stars: real-world reward party ---------- */
+.next-reward { text-align:center; font-size: 1.05rem; font-weight: 700; margin: -4px 0 6px; color: rgba(255,255,255,.9); }
+.next-reward b { color: #ffd54f; }
+.confetti.big { z-index: 45; font-size: 2.6rem; animation-duration: 1.2s; }
+.milestone { position: fixed; inset: 0; z-index: 40; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding: 24px;
+  background: radial-gradient(circle at 50% 38%, #8a5a12, #5a1f10 32%, #0a081e 72%); animation: fadein .3s; }
+.milestone[hidden] { display:none; }
+.milestone .mstar { font-size: 6rem; animation: spinin 1.2s ease-out, pulse 1.6s 1.2s ease-in-out infinite; line-height: 1; }
+.milestone .mnum { font-size: 8rem; font-weight: 900; line-height: .95; color: #fff; text-shadow: 0 0 20px #ffd54f, 0 6px 0 rgba(0,0,0,.35); animation: zoom 1s; }
+.milestone .mlabel { font-size: 2.4rem; font-weight: 900; letter-spacing: 6px; color: #ffd54f; }
+.milestone .mbadge { margin: 14px 0 6px; font-size: 1.6rem; font-weight: 900; background: rgba(0,0,0,.35); border: 2px solid #ffd54f; border-radius: 30px; padding: 8px 22px; }
+.milestone .mwon { font-size: 1.4rem; margin-top: 10px; }
+.milestone .mprize { font-size: 2.6rem; font-weight: 900; color: #fff; background: linear-gradient(135deg, #ff6d00, #d50000); border-radius: 22px; padding: 10px 26px; margin: 8px 0; box-shadow: 0 0 30px rgba(255,109,0,.6); }
+.milestone .mcash { font-size: 1.5rem; font-weight: 900; color: #7CFF6B; text-shadow: 0 0 10px rgba(124,255,107,.6); }
+.milestone .mhint { font-size: 1.5rem; margin: 8px 0 10px; }
+.milestone .btn { max-width: 360px; }
+.milestone .btn:disabled { opacity: .45; }
+@keyframes spinin { from { transform: scale(0) rotate(-540deg); } to { transform: none; } }
+.rewardnote { background: #fff8e1; border: 2px solid #ffd54f; }
+.tier .rwAt { width: 90px; }
+.tier .rwPrize { flex: 1; min-width: 160px; }

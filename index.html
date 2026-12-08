@@ -29,6 +29,7 @@
   <div class="mascot">🚙</div>
   <h1 id="homeTitle">Learning Garage</h1>
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
+  <p class="next-reward" id="nextReward"></p>
   <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
@@ -116,6 +117,15 @@
   <div id="parentBody"></div>
 </section>
 
+<div id="milestone" class="milestone" hidden role="dialog" aria-label="Big reward">
+  <div class="mstar">⭐</div><div class="mnum">100</div><div class="mlabel">STARS!</div>
+  <div class="mbadge"></div>
+  <p class="mwon">You earned a real prize:</p>
+  <p class="mprize"></p>
+  <p class="mcash" hidden></p>
+  <p class="mhint">Go show a grown-up! 🎁</p>
+  <button class="btn green" id="mOk"><span class="ico">🙌</span> Yay!</button>
+</div>
 <div id="celebrate" class="celebrate" hidden><div class="big">🏆</div><h2></h2><p></p></div>
 
 <script src="shared/config.js" onerror="void 0"></script>
