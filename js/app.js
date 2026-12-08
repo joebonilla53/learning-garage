@@ -541,6 +541,8 @@
     show('gate');
   }
   function openParent(tab) {
+    // On the web the links stay on this site; the store apps don't carry the parent website, so they keep the live address.
+    if (!window.Capacitor) document.querySelectorAll('#parent [data-site]').forEach(a => { a.setAttribute('href', a.dataset.site); });
     show('parent');
     LGReport.render($('#parentBody'), state, { tab: tab || 'overview', app: API });
   }
