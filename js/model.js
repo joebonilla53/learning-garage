@@ -286,6 +286,8 @@
   // logs are unioned; name, theme and settings come from whichever copy was edited last.
   function merge(a, b) {
     if (!a) return b; if (!b) return a;
+    // A grown-up reset one copy: work from before the reset must not come back, so the newer reset wins outright.
+    if ((a.resetAt || 0) !== (b.resetAt || 0)) return JSON.parse(JSON.stringify((a.resetAt || 0) > (b.resetAt || 0) ? a : b));
     const out = JSON.parse(JSON.stringify(a));
     const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;

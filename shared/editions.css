@@ -63,7 +63,8 @@ html[data-surface="kid"] .btn.drive { background: linear-gradient(135deg, #b4694
 /* Grown-ups dashboard inside the kid app: ground, header and cards from the edition. */
 html[data-surface="kid"] body[data-screen="parent"] { background: var(--ed-bg, #f4f6fa); color: var(--ed-ink, #1a2233); }
 html[data-surface="kid"] body[data-screen="parent"] .ptitle,
-html[data-surface="kid"] body[data-screen="parent"] .dhead h2 { color: var(--ed-head, inherit); }
+html[data-surface="kid"] body[data-screen="parent"] .dhead h2,
+html[data-surface="kid"] body[data-screen="parent"] .pnav a { color: var(--ed-head, inherit); }
 html[data-surface="kid"] body[data-screen="parent"] .dhead .muted { color: var(--ed-head-muted, #5b6576); }
 html[data-surface="kid"] body[data-screen="parent"] .tabs { background: var(--ed-bg, #f4f6fa); border-bottom-color: var(--ed-line, #dde3ec); }
 html[data-surface="kid"] body[data-screen="parent"] .tabs button { color: var(--ed-head-muted, #5b6576); }

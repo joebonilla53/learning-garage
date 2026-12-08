@@ -18,6 +18,10 @@
     $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     window.scrollTo(0, 0);
     document.body.dataset.screen = id;
+    // Kids' menu: hidden during a game (the top Home button ends it) and in the grown-ups area.
+    const nav = $('#kidnav'), hide = id === 'play' || id === 'gate' || id === 'parent';
+    nav.hidden = hide; document.body.classList.toggle('with-nav', !hide);
+    $$('#kidnav [data-for]').forEach(b => { if (b.dataset.for === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   let timer = null;
   const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
@@ -31,6 +35,7 @@
     $$('.mascot').forEach(e => { if (!e.closest('#rest') && e.id !== 'finishIcon') e.innerHTML = art(t.mascot); });
     $$('.mover').forEach(e => { e.innerHTML = art(t.mover); });
     $('#shopBtn').hidden = !t.tuneShop; $('#prizeBtn').hidden = !!t.tuneShop;
+    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
@@ -625,6 +630,17 @@
     const C = cloud(); if (!C || !C.enabled() || !C.session() || !state.cloudId) return;
     try {
       const c = await C.getChild(state.cloudId);
+      // Deleted on the parent website: keep playing on this tablet, just stop syncing to a profile that is gone.
+      if (c === null) { delete state.cloudId; save(); publishActiveChild(); return; }
+      // Reset on the parent website (or on another tablet): start this copy over too, once.
+      const resetAt = +((c && c.settings) || {}).progress_reset_at || 0;
+      if (resetAt > (state.resetAt || 0)) {
+        const fresh = freshCopy(state, resetAt);
+        fresh.cloudSettings = c.settings || fresh.cloudSettings;
+        store.profiles[state.id] = fresh; state = fresh; save();
+        if (document.body.dataset.screen === 'home') goHome(true);
+        return;
+      }
       if (c && c.progress && c.progress.id) {
         const merged = M.merge(state, Object.assign({}, c.progress, { id: state.id, cloudId: state.cloudId }));
         merged.cloudId = state.cloudId; merged.cloudSettings = c.settings || merged.cloudSettings;
@@ -635,7 +651,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); });
 
   // ---------- Grown-up gate ----------
-  function openGate() {
+  let gateNext = null; // dashboard tab to open after the grown-up check
+  function openGate(next) {
+    gateNext = next || null;
     const a = 4 + G.rand(5), b = 5 + G.rand(5), ans = a + b;
     $('#gateQ').textContent = a + ' + ' + b + ' = ?';
     const opts = shuffle([ans, ans + 1 + G.rand(3), ans - 1 - G.rand(3), ans + 5]);
@@ -643,13 +661,15 @@
     opts.forEach(n => {
       const btn = document.createElement('button');
       btn.className = 'opt num'; btn.innerHTML = '<b>' + n + '</b>';
-      btn.onclick = () => n === ans ? openParent() : goHome(true);
+      btn.onclick = () => n === ans ? openParent(gateNext) : goHome(true);
       $('#gateOpts').appendChild(btn);
     });
     A.stop();
     show('gate');
   }
   function openParent(tab) {
+    // On the web the links stay on this site; the store apps don't carry the parent website, so they keep the live address.
+    if (!window.Capacitor) document.querySelectorAll('#parent [data-site]').forEach(a => { a.setAttribute('href', a.dataset.site); });
     show('parent');
     LGReport.render($('#parentBody'), state, { tab: tab || 'overview', app: API });
   }
@@ -659,8 +679,33 @@
     openShop,
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
-    resetProfile() { const fresh = M.freshProfile(state.name, state.theme); fresh.id = state.id; fresh.cloudId = state.cloudId; fresh.cloudSettings = state.cloudSettings; store.profiles[state.id] = fresh; state = fresh; save(); }
+    renameProfile(id, name) {
+      const p = store.profiles[id]; if (!p) return;
+      p.name = name; p.metaAt = Date.now(); M.touch(p); M.saveStore(store);
+      if (p === state) { applyTheme(); publishActiveChild(); sync(true); }
+    },
+    // Starts a child over. A linked child is reset on the parent account too, so other devices don't bring the old progress back.
+    async resetProfile(id) {
+      id = id || state.id;
+      const fresh = freshCopy(store.profiles[id], Date.now());
+      store.profiles[id] = fresh; if (id === state.id) state = fresh;
+      M.saveStore(store);
+      const C = cloud();
+      if (fresh.cloudId && C && C.enabled && C.enabled() && C.session()) {
+        const at = await C.resetChildProgress(fresh.cloudId);
+        fresh.resetAt = at; fresh.cloudSettings = Object.assign({}, fresh.cloudSettings, { progress_reset_at: at }); M.saveStore(store);
+      }
+      if (id === state.id) { applyTheme(); refreshStars(); sync(true); }
+    }
   };
+  // A fresh profile that keeps who the child is (id, name, theme, link to the parent account) and when it was reset.
+  function freshCopy(old, at) {
+    const fresh = M.freshProfile(old.name, old.theme);
+    fresh.id = old.id; fresh.created = old.created || fresh.created; fresh.settings = Object.assign({}, fresh.settings, old.settings);
+    if (old.cloudId) fresh.cloudId = old.cloudId;
+    fresh.cloudSettings = old.cloudSettings; fresh.resetAt = at;
+    return fresh;
+  }
   window.LGApp = API;
   // Test and debug hooks.
   Object.defineProperty(window, 'state', { get: () => state });
@@ -676,6 +721,7 @@
     else if (go === 'garage') openGarage();
     else if (go === 'shop') openShop();
     else if (go === 'gate') openGate();
+    else if (go.startsWith('gate:')) openGate(go.slice(5));
     else if (go === 'profiles') openProfiles();
     else if (go.startsWith('strand:')) openStrand(go.slice(7));
     else if (go === 'replay') replay();
@@ -686,6 +732,6 @@
   pullCloud();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
-    '#letters': () => startPractice('letters.sounds'), '#test': startRace, '#race': startRace };
+    '#letters': () => startPractice('letters.sounds'), '#test': startRace, '#race': startRace, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();

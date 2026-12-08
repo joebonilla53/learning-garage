@@ -35,7 +35,7 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   check('config: no service-account secrets in the config', !/private_key|client_secret|service_account/i.test(cfg.replace(/\/\/.*$/gm, '')));
   const rules = await readFile(join(root, 'firebase/firestore.rules'), 'utf8');
   check('rules: firestore.rules exists and uses rules version 2', /rules_version\s*=\s*'2'/.test(rules) && /service cloud\.firestore/.test(rules));
-  check('rules: every path is under parents/{uid} and owner-only', /match \/parents\/\{uid\}/.test(rules) && /request\.auth\.uid == uid/.test(rules)
+  check('rules: every path is under parents/{uid}, open only to its owner and the parents they invited', /match \/parents\/\{uid\}/.test(rules) && /request\.auth\.uid == uid/.test(rules) && /function isMember/.test(rules) && /email_verified == true/.test(rules)
     && !/if\s+true/.test(rules) && !/match \/\{document=\*\*\}/.test(rules));
   check('rules: child documents only accept the app\'s fields (no birthdate, photo or email)', /hasOnly\(\['display_name', 'avatar', 'theme', 'age_band', 'settings', 'progress', 'created_at'\]\)/.test(rules));
   const left = [];
@@ -134,6 +134,16 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   await page.evaluate(id => LGCloud.deleteChild(id), c2.id);
   check('cloud: deleting a child removes its progress too', !Object.keys((await fakeDb(page)).docs).some(p => p.includes(c2.id)));
 
+  // Reset (MGMT-04): progress rows go, the profile and its settings stay, and the reset time is recorded in settings.
+  const c3 = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Three', settings: { session_minutes: 15 } }));
+  await page.evaluate(id => LGCloud.pushProgress(id, { skills: { 'numbers.count': { attempts: 5, correct: 4, mastery: 0.5, level: 2 } }, day: { date: '2026-12-07', minutes: 3, stars: 1, sessions: 1, skills: {} }, progress: { id: 'x', stars: 9 } }), c3.id);
+  await page.evaluate(id => LGCloud.resetChildProgress(id), c3.id);
+  const r3 = await page.evaluate(id => LGCloud.getChild(id), c3.id);
+  const left3 = Object.keys((await fakeDb(page)).docs).filter(p => p.includes(c3.id));
+  check('cloud: reset clears progress but keeps the child and settings (MGMT-04)', left3.length === 1 && r3.display_name === 'Three' && r3.settings.session_minutes === 15
+    && r3.settings.progress_reset_at > 0 && r3.progress.resetAt === r3.settings.progress_reset_at && !r3.progress.stars, JSON.stringify(left3));
+  await page.evaluate(id => LGCloud.deleteChild(id), c3.id);
+
   await page.evaluate(() => LGCloud.deleteMyAccount());
   db = await fakeDb(page);
   check('cloud: delete account removes every document and the Google sign-in', !Object.keys(db.docs).length && !db.users.u1 && await page.evaluate(() => LGCloud.session() === null));
@@ -141,6 +151,67 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   await page.evaluate(() => LGCloud.signOut());
   check('cloud: sign out clears the session', await page.evaluate(() => LGCloud.session() === null) && (await fakeDb(page)).uid === null);
   check('cloud: no script errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
+// ---------- 4. Family sharing: two parents, one child ----------
+{
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await useFakeFirebase(page, {});
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => localStorage.clear());
+  await page.setContent('<html><body></body></html>');
+  await page.addScriptTag({ content: FAKE_CONFIG });
+  await page.addScriptTag({ content: cloudSrc });
+  const as = (uid, email) => page.evaluate(([uid, email]) => { window.__fakeGoogleUser = { uid, email, displayName: uid }; return LGCloud.signOut().then(() => LGCloud.signInWithGoogle()); }, [uid, email]);
+
+  await as('dad', 'dad@example.com');
+  const kid = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Luisito', theme: 'cars' }));
+  await page.evaluate(id => LGCloud.pushProgress(id, { day: { date: '2026-12-07', minutes: 14, stars: 8, sessions: 1, skills: {} } }), kid.id);
+  check('family: a bad email is refused', await page.evaluate(() => LGCloud.inviteParent('not-an-email').then(() => 'ok', e => e.code)) === 'bad_email');
+  await page.evaluate(() => LGCloud.inviteParent('Mom@Example.com'));
+  let f = await page.evaluate(() => LGCloud.getFamily());
+  check('family: the owner invites a second parent by Google email', f.owner && f.invites[0] === 'mom@example.com' && f.parents.length === 1);
+
+  check('family: a pending invite is stored under invites/{email} for that parent to find', (await fakeDb(page)).docs['invites/mom@example.com'].family === 'dad');
+  await as('other-owner', 'other@example.com');
+  check('family: another family cannot take over a pending invite', await page.evaluate(() => LGCloud.inviteParent('mom@example.com').then(() => 'ok', e => e.code)) === 'invited_elsewhere');
+  await as('stranger', 'stranger@example.com');
+  check('family: a parent who was not invited sees none of the children', await page.evaluate(() => LGCloud.listChildren().then(k => k.length)) === 0);
+
+  await as('mom', 'mom@example.com');
+  const momKids = await page.evaluate(() => LGCloud.listChildren());
+  const momDays = await page.evaluate(id => LGCloud.getDailyActivity(id), kid.id);
+  check('family: the invited parent signs in with Google and sees the same child and progress', momKids.length === 1 && momKids[0].display_name === 'Luisito' && momDays[0].minutes === 14);
+  check('family: the used invite is cleared', !(await fakeDb(page)).docs['invites/mom@example.com']);
+  f = await page.evaluate(() => LGCloud.getFamily());
+  check('family: the second parent is shown as sharing the owner\'s family', !f.owner && f.ownerEmail === 'dad@example.com' && f.invites.length === 0 && f.parents.some(p => p.you && p.email === 'mom@example.com'));
+  await page.evaluate(id => LGCloud.pushProgress(id, { day: { date: '2026-12-08', minutes: 6, stars: 2, sessions: 1, skills: {} } }), kid.id);
+  await page.evaluate(id => LGCloud.saveChild({ id, settings: { session_minutes: 15 } }), kid.id);
+  let db = await fakeDb(page);
+  check('family: progress and settings from either parent land on the one shared child', db.docs['parents/dad/children/' + kid.id + '/daily_activity/2026-12-08'].minutes === 6
+    && db.docs['parents/dad/children/' + kid.id].settings.session_minutes === 15 && !Object.keys(db.docs).some(p => p.startsWith('parents/mom/children')));
+  check('family: only the owner can invite or remove parents', await page.evaluate(() => LGCloud.inviteParent('x@example.com').then(() => 'ok', e => e.code)) === 'not_owner');
+
+  await as('dad', 'dad@example.com');
+  f = await page.evaluate(() => LGCloud.getFamily());
+  const mom = f.parents.find(p => p.email === 'mom@example.com');
+  check('family: the owner sees both parents', f.parents.length === 2 && mom && !mom.owner);
+  await page.evaluate(uid => LGCloud.removeParent(uid), mom.uid);
+  await as('mom', 'mom@example.com');
+  check('family: a removed parent loses access', await page.evaluate(() => LGCloud.listChildren().then(k => k.length)) === 0);
+
+  await as('dad', 'dad@example.com');
+  await page.evaluate(() => LGCloud.inviteParent('mom@example.com'));
+  await as('mom', 'mom@example.com');
+  await page.evaluate(() => LGCloud.listChildren());
+  await page.evaluate(() => LGCloud.deleteMyAccount());
+  db = await fakeDb(page);
+  check('family: when the second parent deletes their account, the family\'s child stays', !!db.docs['parents/dad/children/' + kid.id] && !(db.docs['parents/dad'].members || []).length && !db.users.mom);
+  check('family: no script errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
 

@@ -25,6 +25,8 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
   // UI gate measurements for the current screen.
   const gatePages = [];
   async function uiGate(page, name) {
+    // A toast is a 2.6 s message over the page; measure the screen itself once it has gone.
+    await page.waitForSelector('.toast.show', { state: 'detached', timeout: 4000 }).catch(() => {});
     await page.addScriptTag({ content: axeSrc });
     const axe = await page.evaluate(async () => {
       const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
@@ -51,11 +53,22 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
     check('site: welcome offers this-device and demo when cloud is not set up (PS-12)',
-      await page.isVisible('#useDevice') && await page.isVisible('#demo') && !(await page.$('a[href="#/signin"]')));
+      await page.isVisible('#useDevice') && await page.isVisible('#demo') && !(await page.$('main a[href="#/signin"]')));
     await uiGate(page, 'welcome-390');
     await shot(page, 'welcome-390');
     await page.goto(url + '#/signin');
     check('site: sign-in explains accounts are not set up yet', (await text(page, 'main')).includes('not set up yet'));
+    // Main menu (NAV-01): folds behind a Menu button on phones, opens and closes, and links the main pages.
+    await page.goto(url); await settle(page);
+    const folded = !(await page.isVisible('#topnav')) && await page.isVisible('#menuBtn');
+    await page.click('#menuBtn');
+    const links = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.textContent.trim()));
+    const opened = await page.isVisible('#topnav') && (await page.getAttribute('#menuBtn', 'aria-expanded')) === 'true';
+    await uiGate(page, 'menu-390');
+    await page.click('#topnav a[data-nav="privacy"]'); await settle(page);
+    check('site: phone menu opens, lists Home, Kids\' app and Privacy, and closes after a tap (NAV-01)',
+      folded && opened && ['Home', "Kids' app", 'Privacy'].every(l => links.includes(l)) && !(await page.isVisible('#topnav'))
+      && (await page.getAttribute('#topnav a[data-nav="privacy"]', 'aria-current')) === 'page');
     check('site: no script errors (welcome)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
@@ -69,6 +82,11 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.click('#demo');
     await page.waitForSelector('.kid');
     const kids = await page.$$('.kid');
+    const navs = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.dataset.nav));
+    if (vp.tag === '1440') check('site: desktop menu is always visible with Home, Kids\' app, Privacy and Account (NAV-01)',
+      await page.isVisible('#topnav') && !(await page.isVisible('#menuBtn'))
+      && ['home', 'kids', 'privacy', 'account'].every(n => navs.includes(n))
+      && (await page.getAttribute('#topnav a[data-nav="home"]', 'href')) === '#/family');
     if (vp.tag === '390') check('site: demo family shows two children with weekly numbers (PS-04)', kids.length === 2 && (await text(page, '.kid')).includes('min this week'));
     await uiGate(page, 'family-' + vp.tag); await shot(page, 'family-' + vp.tag);
     await kids[0].click();
@@ -141,11 +159,44 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
       await page.click('.kid:last-of-type');
       await page.waitForSelector('.kpis');
       await page.click('.tabs a[href$="/settings"]'); await settle(page);
-      await page.click('[data-sub="learning"]');
-      await page.click('#delChild');
+      const zoneVisible = await page.isVisible('.danger-zone [data-delete]') && await page.isVisible('.danger-zone [data-reset]');
+      check('site: child settings always show Reset and Delete, not hidden under a sub-tab (MGMT-03)', zoneVisible);
+      await page.click('.danger-zone [data-delete]');
       await page.click('.modal [data-ok]');
-      await page.waitForSelector('.kid');
-      check('site: add and delete child profiles, delete asks first (PS-04)', three && (await page.$$('.kid')).length === 2);
+      await page.waitForSelector('.mkid');
+      check('site: add and delete child profiles, delete asks first (PS-04)', three && (await page.$$('.mkid')).length === 2);
+
+      // Manage children (MGMT-01..05): reachable from the menu and the family page, shows every child, flags same-name
+      // duplicates, resets and deletes only after a confirm.
+      await page.goto(url + '#/family'); await page.waitForSelector('.kid');
+      const famLink = await page.isVisible('main a[href="#/children"]');
+      await page.click('#menuBtn'); await page.click('#topnav a[data-nav="children"]'); await page.waitForSelector('.mkid');
+      check('site: Manage children is in the main menu and on the family page (MGMT-01)', famLink && (await page.getAttribute('#topnav a[data-nav="children"]', 'aria-current')) === 'page');
+      const mk = await text(page, 'main');
+      check('site: Manage children lists each child with edit, reset and delete (MGMT-02)', (await page.$$('.mkid')).length === 2 && mk.includes('Alex') && mk.includes('Sam')
+        && (await page.$$('.mkid a[href$="/settings"]')).length === 2 && (await page.$$('.mkid [data-reset]')).length === 2 && (await page.$$('.mkid [data-delete]')).length === 2);
+      await page.click('.mkid:first-child [data-reset]');
+      const resetAsk = await page.isVisible('.modal [data-ok]');
+      await page.click('.modal [data-x]'); await settle(page);
+      const before = await text(page, '.mkid:first-child');
+      await page.click('.mkid:first-child [data-reset]'); await page.click('.modal [data-ok]'); await settle(page); await page.waitForSelector('.mkid');
+      const after = await text(page, '.mkid:first-child');
+      check('site: reset asks first, cancel keeps progress, confirm clears it and keeps the profile (MGMT-04)', resetAsk && !before.includes(' 0 skills started')
+        && after.includes('0 skills started') && after.includes('Alex') && (await page.$$('.mkid')).length === 2, before + ' / ' + after);
+      // Duplicate: add a second "Sam" and both pages say so.
+      await page.goto(url + '#/add'); await page.waitForSelector('#settingsForm');
+      await page.fill('#dname', 'sam'); await page.click('#save'); await page.waitForSelector('.kpis');
+      await page.goto(url + '#/family'); await page.waitForSelector('.kid');
+      const famDup = (await text(page, 'main')).includes('Two profiles have the same name');
+      await page.goto(url + '#/children'); await page.waitForSelector('.mkid');
+      const dups = (await page.$$('.mkid.dup')).length;
+      await uiGate(page, 'manage-390'); await shot(page, 'manage-390');
+      await page.click('.mkid.dup:last-child [data-delete]'); await page.click('.modal [data-ok]'); await settle(page); await page.waitForSelector('.mkid');
+      check('site: same-name profiles are flagged and the extra one can be deleted (MGMT-05)', famDup && dups === 2 && (await page.$$('.mkid')).length === 2 && !(await page.$('.mkid.dup')));
+      await page.click('.crumbs a[href="#/family"]'); await page.waitForSelector('.kid');
+      await page.click('.kid:first-child'); await page.waitForSelector('.kpis');
+      await page.click('.tabs a[href$="/trends"]'); await settle(page);
+      check('site: child pages show a breadcrumb back to Family (NAV-03)', (await text(page, '.crumbs')).startsWith('Family') && await page.isVisible('.crumbs a[href="#/family"]'));
       await page.goto(url + '#/account'); await settle(page);
       check('site: account page has data download (PS-13)', await page.$('#export'));
       await page.goto(url + '#/privacy'); await settle(page);
@@ -201,7 +252,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.goto(url);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
-    check('site: with cloud set up, welcome offers Sign in with Google (PS-03)', await page.isVisible('a[href="#/signin"]') && (await text(page, '.card.stack')).includes('Sign in with Google'));
+    check('site: with cloud set up, welcome offers Sign in with Google (PS-03)', await page.isVisible('main a[href="#/signin"]') && (await text(page, '.card.stack')).includes('Sign in with Google'));
     await page.goto(url + '#/signup'); await settle(page);
     check('site: old create-account and reset links land on Google sign-in (PS-03)', (await page.evaluate(() => location.hash)) === '#/signin' && await page.isVisible('#google'));
     await page.click('#google'); await settle(page);
@@ -230,10 +281,31 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     check('site: a returning parent is signed in after a reload', (await text(page, 'main')).includes('Jo'));
     await page.goto(url + '#/account'); await settle(page);
     check('site: account shows the Google email and no password settings', (await text(page, 'main')).includes('parent@example.com') && (await text(page, 'main')).includes('Signed in with Google') && !(await page.$('a[href="#/reset"]')));
+    await page.waitForSelector('#famEmail');
+    await page.fill('#famEmail', 'Mom@Example.com'); await page.click('#famInvite');
+    await page.waitForFunction(() => document.querySelector('#famcard').textContent.includes('mom@example.com'));
+    check('site: Account → Family sharing invites a second parent by Google email (FAM-01)', (await text(page, '#famcard')).includes('invited, joins when they sign in'));
+    await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('show')); await page.waitForTimeout(600); // let the toast fade first
+    await uiGate(page, 'account-390'); await shot(page, 'account-390');
+    // The other parent signs in with that Google account and sees the same child.
+    await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u2', email: 'mom@example.com', displayName: 'Mom' }; });
+    await page.click('#signout'); await page.waitForSelector('.hero');
+    await page.goto(url + '#/signin'); await settle(page);
+    await page.check('#adult'); await page.click('#google');
+    await page.waitForSelector('.kid');
+    check('site: the invited parent signs in with Google and sees the same child (FAM-02)', (await text(page, 'main')).includes('Jo'));
+    await page.goto(url + '#/account'); await page.waitForSelector('#famLeave');
+    check('site: the second parent sees who shares the family and can stop sharing (FAM-03)', (await text(page, '#famcard')).includes('parent@example.com'));
+    await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u1', email: 'parent@example.com', displayName: 'Pat' }; });
+    await page.click('#signout'); await page.waitForSelector('.hero');
+    await page.goto(url + '#/signin'); await settle(page);
+    await page.check('#adult'); await page.click('#google');
+    await page.waitForSelector('.kid');
+    await page.goto(url + '#/account'); await page.waitForSelector('#famcard [data-remove]');
     await page.click('#delAcct'); await page.click('.modal [data-ok]');
     await page.waitForSelector('.hero');
     db = await fakeDb(page);
-    check('site: delete account removes everything and signs out (PS-13)', !Object.keys(db.docs).length && await page.evaluate(() => LGCloud.session() === null));
+    check('site: delete account removes everything and signs out (PS-13)', !Object.keys(db.docs).some(p => p.startsWith('parents/u1')) && await page.evaluate(() => LGCloud.session() === null));
     check('site: no script errors (cloud)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
