@@ -28,7 +28,11 @@
     ocean:   { label: 'Under the sea', place: 'Ocean Reef', mascot: '🐠', mover: '🐟', finish: '🏝️', bg: ['#0d3b66', '#06203a'], accent: '#4dd0e1', accent2: '#00838f', hot: '#ff8a65',
                drive: "Today's Dive", things: [['🐟','fish'],['🐙','octopuses'],['🐢','turtles'],['🐚','shells'],['🦀','crabs']],
                cheers: ['Splash! Great job!', 'Fin-tastic!', 'You got it!', 'Swimmingly! Yes!'],
-               collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🧜','merperson']] }
+               collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🧜','merperson']] },
+    street:  { label: 'Street racers', place: 'Street Garage', mascot: 'car:ride', mover: 'car:ride', finish: '🏁', bg: ['#1a1030', '#05040a'], accent: '#00e5ff', accent2: '#0077c2', hot: '#ff6d00',
+               avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','turbo coupes'],['car:gt-blue','GT racers'],['car:rotary-red','rotary racers'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
+               cheers: ['Full boost! Great job!', 'Clean shift! You got it!', 'Turbo time! Yes!', 'Nice drift!', 'Pole position!'],
+               collect: Object.entries(window.LGCars ? LGCars.PRESETS : {}).map(([k, v]) => ['car:' + k, v[1]]) },
   };
   // Very new emoji (Emoji 13+) may not draw on older Fire tablets; skip those in collections.
   const NEW_EMOJI = ['🪨','🦭','🪸','🦤'];
@@ -178,6 +182,26 @@
     return prizes;
   }
 
+  // ---------- Street cash and the Tune Shop (Street racers theme) ----------
+  // Cash is earned with stars ($100 a star) and never stored on its own, so two copies of a child's
+  // progress merge cleanly: cash = stars x 100 - spent.
+  const CASH_PER_STAR = 100;
+  const cash = p => Math.max(0, (p.stars || 0) * CASH_PER_STAR - (p.spent || 0));
+  const owns = (p, kind, id) => (p.owned || []).includes(kind + ':' + id);
+  // Buys a part (or just fits it if owned or free). Returns 'fitted', 'bought' or 'short'.
+  function buyPart(p, kind, id, price) {
+    const ride = p.ride || (p.ride = {});
+    if (price > 0 && !owns(p, kind, id)) {
+      if (cash(p) < price) return 'short';
+      p.spent = (p.spent || 0) + price;
+      (p.owned || (p.owned = [])).push(kind + ':' + id);
+      ride[kind] = id; p.metaAt = Date.now(); touch(p);
+      return 'bought';
+    }
+    ride[kind] = id; p.metaAt = Date.now(); touch(p);
+    return 'fitted';
+  }
+
   // ---------- Store: several children on one device ----------
   const KEY = 'learningGarage';
   function loadStore(ls = localStorage) {
@@ -241,6 +265,9 @@
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
     out.stars = Math.max(a.stars || 0, b.stars || 0);
     out.garage = Array.from(new Set([...(a.garage || []), ...(b.garage || [])]));
+    out.spent = Math.max(a.spent || 0, b.spent || 0);
+    out.owned = Array.from(new Set([...(a.owned || []), ...(b.owned || [])]));
+    if (meta.ride || a.ride || b.ride) out.ride = Object.assign({}, meta.ride || a.ride || b.ride);
     Object.entries(b.skills || {}).forEach(([id, sb]) => {
       const so = out.skills[id];
       if (!so) { out.skills[id] = JSON.parse(JSON.stringify(sb)); return; }
@@ -284,5 +311,5 @@
   window.LGModel = { THEMES, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
-    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY };
+    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY, CASH_PER_STAR, cash, owns, buyPart };
 })();

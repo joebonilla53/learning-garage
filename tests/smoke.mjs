@@ -287,6 +287,10 @@ for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 
   if (h > 2600) longTabs.push(t + '=' + h);
 }
 check('UI gate: dashboard tabs stay short on a phone', longTabs.length === 0, longTabs.join(', '));
+check('grown-ups dashboard links to the parent website and privacy page (NAV-02)', await page.evaluate(() => {
+  const l = [...document.querySelectorAll('#parent .pnav a')].map(x => x.getAttribute('href'));
+  return l.includes('parents/') && l.includes('parents/#/privacy') && [...document.querySelectorAll('#parent .pnav a')].every(x => x.getBoundingClientRect().height >= 44);
+}));
 await shot('parent-phone', true);
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 

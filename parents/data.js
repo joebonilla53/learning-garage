@@ -10,9 +10,10 @@
     { id: 'space', label: 'Space', emoji: '🚀', color: '#3b5bdb' },
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
-    { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' }
+    { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' },
+    { id: 'street', label: 'Street racers (sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' }
   ];
-  var AVATARS = ['🚗', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨'];
+  var AVATARS = ['🚗', '🏎️', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨'];
   var AGE_BANDS = [
     { id: 'toddler', label: 'Toddler (2–3)' }, { id: 'prek', label: 'Pre-K (4)' },
     { id: 'k', label: 'Kindergarten (5–6)' }, { id: 'grade1', label: '1st grade (6–7)' }, { id: 'grade2', label: '2nd grade (7–8)' }

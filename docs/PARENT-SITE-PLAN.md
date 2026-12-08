@@ -61,7 +61,7 @@ Tests: `tests/cloud.mjs` (Firebase client), `tests/parents.mjs` (+ `tests/parent
 | PS-02 | Zero-dependency cloud client: sign up/in/out, reset password, children CRUD, progress push with offline queue | Claude | parents.mjs "cloud:" checks | Built |
 | PS-03 | Parent Sign in with Google (creates the account on first use), parent/guardian confirmation, friendly errors | Claude | parents-site "auth" checks | Built |
 | PS-04 | Multiple child profiles: add, edit, delete (with confirm) | Claude | parents-site "children" | Built |
-| PS-05 | Theme per child from six themes, not tied to gender; avatar emoji | Claude | parents-site "theme" | Built |
+| PS-05 | Theme per child from seven themes (incl. Street racers + Tune Shop), not tied to gender; avatar emoji | Claude | parents-site "theme" | Built |
 | PS-06 | Learning settings: session length, days per week, focus areas, goals with dates, quiet hours | Claude | parents-site "settings saved" | Built |
 | PS-07 | Dashboard: mastery by skill, accuracy, minutes vs goal, streak | Claude | parents-site "dashboard" | Built |
 | PS-08 | Trends: minutes per day and accuracy over 14/30 days, with table view | Claude | parents-site "trends" | Built |

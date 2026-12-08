@@ -26,6 +26,16 @@ p { margin: 0 0 .75rem; }
 .topnav { display: flex; gap: .25rem; }
 .topnav a { color: #dbe4ff; text-decoration: none; padding: .6rem .8rem; border-radius: 10px; min-height: 44px; display: inline-flex; align-items: center; }
 .topnav a[aria-current="page"] { background: rgba(255,255,255,.14); color: #fff; }
+.topnav a:hover { color: #fff; text-decoration: underline; }
+.topnav a[hidden] { display: none; }
+.menubtn { display: none; appearance: none; background: rgba(255,255,255,.1); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 10px; font: inherit; font-weight: 600; min-height: 44px; padding: .5rem .9rem; cursor: pointer; }
+@media (max-width: 760px) {
+  .topbar { flex-wrap: wrap; }
+  .menubtn { display: inline-flex; align-items: center; gap: .4rem; }
+  .topnav { display: none; flex-basis: 100%; flex-direction: column; gap: 0; padding-bottom: .5rem; }
+  body.menu-open .topnav { display: flex; }
+  .topnav a { width: 100%; }
+}
 .banner { background: var(--warn-soft); color: #5b3a00; padding: .6rem 1rem; font-size: .95rem; text-align: center; }
 .banner a { color: #5b3a00; font-weight: 600; }
 main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 1rem; outline: none; }

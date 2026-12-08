@@ -51,11 +51,22 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
     check('site: welcome offers this-device and demo when cloud is not set up (PS-12)',
-      await page.isVisible('#useDevice') && await page.isVisible('#demo') && !(await page.$('a[href="#/signin"]')));
+      await page.isVisible('#useDevice') && await page.isVisible('#demo') && !(await page.$('main a[href="#/signin"]')));
     await uiGate(page, 'welcome-390');
     await shot(page, 'welcome-390');
     await page.goto(url + '#/signin');
     check('site: sign-in explains accounts are not set up yet', (await text(page, 'main')).includes('not set up yet'));
+    // Main menu (NAV-01): folds behind a Menu button on phones, opens and closes, and links the main pages.
+    await page.goto(url); await settle(page);
+    const folded = !(await page.isVisible('#topnav')) && await page.isVisible('#menuBtn');
+    await page.click('#menuBtn');
+    const links = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.textContent.trim()));
+    const opened = await page.isVisible('#topnav') && (await page.getAttribute('#menuBtn', 'aria-expanded')) === 'true';
+    await uiGate(page, 'menu-390');
+    await page.click('#topnav a[data-nav="privacy"]'); await settle(page);
+    check('site: phone menu opens, lists Home, Kids\' app and Privacy, and closes after a tap (NAV-01)',
+      folded && opened && ['Home', "Kids' app", 'Privacy'].every(l => links.includes(l)) && !(await page.isVisible('#topnav'))
+      && (await page.getAttribute('#topnav a[data-nav="privacy"]', 'aria-current')) === 'page');
     check('site: no script errors (welcome)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
@@ -69,6 +80,11 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.click('#demo');
     await page.waitForSelector('.kid');
     const kids = await page.$$('.kid');
+    const navs = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.dataset.nav));
+    if (vp.tag === '1440') check('site: desktop menu is always visible with Home, Kids\' app, Privacy and Account (NAV-01)',
+      await page.isVisible('#topnav') && !(await page.isVisible('#menuBtn'))
+      && ['home', 'kids', 'privacy', 'account'].every(n => navs.includes(n))
+      && (await page.getAttribute('#topnav a[data-nav="home"]', 'href')) === '#/family');
     if (vp.tag === '390') check('site: demo family shows two children with weekly numbers (PS-04)', kids.length === 2 && (await text(page, '.kid')).includes('min this week'));
     await uiGate(page, 'family-' + vp.tag); await shot(page, 'family-' + vp.tag);
     await kids[0].click();
@@ -201,7 +217,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.goto(url);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
-    check('site: with cloud set up, welcome offers Sign in with Google (PS-03)', await page.isVisible('a[href="#/signin"]') && (await text(page, '.card.stack')).includes('Sign in with Google'));
+    check('site: with cloud set up, welcome offers Sign in with Google (PS-03)', await page.isVisible('main a[href="#/signin"]') && (await text(page, '.card.stack')).includes('Sign in with Google'));
     await page.goto(url + '#/signup'); await settle(page);
     check('site: old create-account and reset links land on Google sign-in (PS-03)', (await page.evaluate(() => location.hash)) === '#/signin' && await page.isVisible('#google'));
     await page.click('#google'); await settle(page);

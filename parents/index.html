@@ -17,9 +17,13 @@
   <a class="brand" href="#/family" aria-label="Learning Garage for Parents, home">
     <img src="../icon.svg" alt="" width="32" height="32"><span><span data-ed-brand>Learning Garage</span> <em>for Parents</em></span>
   </a>
-  <nav class="topnav" id="topnav" aria-label="Main" hidden>
-    <a href="#/family" data-nav="family">Family</a>
-    <a href="#/account" data-nav="account">Account</a>
+  <button class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="topnav"><span aria-hidden="true">☰</span> Menu</button>
+  <nav class="topnav" id="topnav" aria-label="Main">
+    <a href="#/" data-nav="home">Home</a>
+    <a href="../index.html" data-nav="kids">Kids' app</a>
+    <a href="#/privacy" data-nav="privacy">Privacy</a>
+    <a href="#/account" data-nav="account" data-when="mode">Account</a>
+    <a href="#/signin" data-nav="signin" data-when="signin">Sign in</a>
   </nav>
 </header>
 <div id="banner" class="banner" role="status" hidden></div>
