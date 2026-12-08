@@ -486,8 +486,10 @@
       (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
       (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
+      (cloud ? '<section class="card" id="famcard" style="margin-top:1rem"><h2>Family sharing</h2><p class="muted small">Loading…</p></section>' : '') +
       '<div style="margin-top:1rem">' + editionCard(false) + '</div>', 'Account');
     wireEdition();
+    if (cloud) familyCard();
     var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
     $('#export').onclick = async function () {
@@ -500,9 +502,52 @@
       toast('Download started');
     };
     var da = $('#delAcct');
-    if (da) da.onclick = function () {
-      confirmBox('Delete your account?', 'This permanently deletes your account, every child profile and all progress. This can’t be undone.', 'Delete everything', async function () {
+    if (da) da.onclick = async function () {
+      var fam = await LGCloud.getFamily().catch(function () { return { owner: true }; });
+      var shared = fam.owner && fam.parents && fam.parents.length > 1;
+      confirmBox('Delete your account?', fam.owner
+        ? 'This permanently deletes your account, every child profile and all progress' + (shared ? ', for every parent you share the family with' : '') + '. This can’t be undone.'
+        : 'This removes your sign-in. The children and their progress stay with ' + (fam.ownerEmail || 'the parent who shared them') + '.', fam.owner ? 'Delete everything' : 'Delete my account', async function () {
         await LGCloud.deleteMyAccount(); setMode(null); toast('Your account was deleted'); go('#/');
+      });
+    };
+  }
+  // Lets a second parent (for example the other parent) see and manage the same children with their own Google account.
+  async function familyCard() {
+    var box = $('#famcard');
+    if (!box) return;
+    var f;
+    try { f = await LGCloud.getFamily(); } catch (e) { box.innerHTML = '<h2>Family sharing</h2><p class="error">' + esc(e.message) + '</p>'; return; }
+    var list = '<ul class="people">' + f.parents.map(function (p) {
+      return '<li><span>' + esc(p.email || 'A parent') + (p.you ? ' <span class="muted">(you)</span>' : '') + (p.owner ? ' <span class="muted">· set up the family</span>' : '') + '</span>' +
+        (f.owner && !p.owner ? '<button class="btn ghost" data-remove="' + esc(p.uid) + '" data-label="' + esc(p.email) + '">Remove</button>' : '') + '</li>';
+    }).join('') + f.invites.map(function (e) {
+      return '<li><span>' + esc(e) + ' <span class="muted">· invited, joins when they sign in</span></span>' + (f.owner ? '<button class="btn ghost" data-remove="' + esc(e) + '" data-label="' + esc(e) + '">Cancel</button>' : '') + '</li>';
+    }).join('') + '</ul>';
+    box.innerHTML = '<h2>Family sharing</h2>' + (f.owner
+      ? '<p class="muted small">Add another parent or guardian. They sign in on this website with Google using the email you enter here, and then see and manage the same children and progress.</p>' + list +
+        '<div id="famMsg" aria-live="polite"></div><div class="field"><label for="famEmail">Their Google email</label><div class="row"><input id="famEmail" type="email" autocomplete="off" placeholder="name@gmail.com"><button class="btn primary" id="famInvite">Invite</button></div></div>'
+      : '<p class="muted small">You share this family with ' + esc(f.ownerEmail || 'another parent') + '. You both see and manage the same children and progress.</p>' + list +
+        '<div id="famMsg" aria-live="polite"></div><button class="btn ghost" id="famLeave">Stop sharing this family</button>');
+    var msg = $('#famMsg');
+    var inv = $('#famInvite');
+    if (inv) inv.onclick = async function () {
+      var email = $('#famEmail').value.trim();
+      inv.disabled = true; msg.innerHTML = '';
+      try { await LGCloud.inviteParent(email); toast('Invited ' + email.toLowerCase()); familyCard(); }
+      catch (e) { msg.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; inv.disabled = false; }
+    };
+    $$('#famcard [data-remove]').forEach(function (b) {
+      b.onclick = function () {
+        confirmBox('Remove ' + b.dataset.label + '?', 'They will no longer see your children or their progress. You can invite them again later.', 'Remove', async function () {
+          await LGCloud.removeParent(b.dataset.remove); toast('Removed'); familyCard();
+        });
+      };
+    });
+    var lv = $('#famLeave');
+    if (lv) lv.onclick = function () {
+      confirmBox('Stop sharing this family?', 'You will no longer see these children. Their progress stays with ' + (f.ownerEmail || 'the other parent') + '.', 'Stop sharing', async function () {
+        await LGCloud.leaveFamily(); toast('You left the family'); go('#/family');
       });
     };
   }
@@ -512,7 +557,7 @@
       '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
       '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts or device identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
       '<h2>Without an account</h2><p>If you don’t create an account, everything stays in the browser on your device and nothing is sent anywhere.</p>' +
-      '<h2>Who can see it</h2><p>Only you, when signed in. Database rules make every row readable only by the parent who owns it.</p>' +
+      '<h2>Who can see it</h2><p>Only you, when signed in, and any other parent or guardian you invite under Account → Family sharing. Database rules make your family’s data readable only by those Google accounts. You can remove someone at any time.</p>' +
       '<h2>Your choices</h2><ul><li>Download all your data from Account → Download my data.</li><li>Delete a child from the child’s Settings, or delete your whole account from Account. Deletion removes all progress.</li></ul>' +
       '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why only parents have accounts.</p>' +
       '<a class="btn ghost" href="#/">Back</a></div>', 'Privacy');
