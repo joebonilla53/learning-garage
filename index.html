@@ -41,7 +41,6 @@
     <button class="btn small shop" id="shopBtn" data-go="shop" hidden><span class="ico">🔧</span> Tune Shop</button>
     <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
   </div>
-  <button class="parent-link" data-go="gate">Grown-ups</button>
   <div id="rest" class="rest" hidden><div class="mascot">😴</div><p data-ed-text="rest">Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
 </section>
 
@@ -98,7 +97,7 @@
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span></span></div>
   <h1>Who is playing?</h1>
   <div id="profileList"></div>
-  <p class="progress">Grown-ups can add a child in Grown-ups → Settings.</p>
+  <button class="parent-link dark" data-go="gate:children">Grown-ups: add, rename or remove a child</button>
 </section>
 
 <!-- GROWN-UP GATE -->
@@ -112,10 +111,20 @@
 
 <!-- GROWN-UPS DASHBOARD -->
 <section id="parent" class="screen parent">
-  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Back to the kids' screen">🏠</button><span class="ptitle">Grown-ups dashboard</span>
+  <div class="topbar"><button class="home-btn exit" data-go="home" aria-label="Back to the kids' screen"><span aria-hidden="true">🏠</span> <span class="lbl">Kids' home</span></button><span class="ptitle">Grown-ups dashboard</span>
     <nav class="pnav" aria-label="Grown-ups"><a href="https://learn.leadthewaylogistics.info/parents/" data-site="parents/">Parent website</a><a href="https://learn.leadthewaylogistics.info/parents/#/privacy" data-site="parents/#/privacy">Privacy</a></nav></div>
   <div id="parentBody"></div>
 </section>
+
+<!-- KIDS' MENU: always on screen except during a game and in the grown-ups area (NAV-04). Icons first, for pre-readers. -->
+<nav id="kidnav" class="kidnav" aria-label="Main">
+  <button data-go="home" data-for="home"><span class="ico" aria-hidden="true">🏠</span><span class="lbl">Home</span></button>
+  <button data-go="drive" data-for="drive"><span class="ico" aria-hidden="true">🚦</span><span class="lbl">Play</span></button>
+  <button data-go="garage" data-for="garage" id="navPrizes"><span class="ico" aria-hidden="true">🏆</span><span class="lbl">Prizes</span></button>
+  <button data-go="shop" data-for="shop" id="navShop" hidden><span class="ico" aria-hidden="true">🔧</span><span class="lbl">Shop</span></button>
+  <button data-go="profiles" data-for="profiles"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Players</span></button>
+  <button data-go="gate" data-for="gate" class="grown"><span class="ico" aria-hidden="true">🔒</span><span class="lbl">Grown-ups</span></button>
+</nav>
 
 <div id="celebrate" class="celebrate" hidden><div class="big">🏆</div><h2></h2><p></p></div>
 
