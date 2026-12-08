@@ -46,11 +46,24 @@
   }
   function banner() {
     var b = $('#banner'), m = store && store.mode;
-    $('#topnav').hidden = !m;
+    navState();
     if (m === 'demo') { b.hidden = false; b.innerHTML = 'You are looking at a demo with sample children. Nothing is saved. <a href="#/exit">Leave the demo</a>'; }
     else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signin">Sign in with Google</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
     else b.hidden = true;
   }
+
+  // ---------- Main menu (always shown; on phones it folds behind a Menu button) ----------
+  function navState() {
+    var m = store && store.mode;
+    $$('#topnav [data-when]').forEach(function (a) {
+      a.hidden = a.dataset.when === 'mode' ? !m : !(LGCloud.enabled() && m !== 'cloud');
+    });
+    $('#topnav [data-nav="home"]').setAttribute('href', m ? '#/family' : '#/');
+  }
+  function setMenu(open) { document.body.classList.toggle('menu-open', open); $('#menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  $('#menuBtn').onclick = function () { setMenu(!document.body.classList.contains('menu-open')); };
+  $('#topnav').addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
 
   // ---------- Modals ----------
   function modal(html, onOpen) {
@@ -90,7 +103,9 @@
     var r = parts[0];
     if (r === 'exit') { setMode(null); return go('#/'); }
     if (!store) { var m = pickMode(); if (m) setMode(m); }
-    $$('.topnav a').forEach(function (a) { a.setAttribute('aria-current', a.dataset.nav === r ? 'page' : 'false'); });
+    var cur = (r === '' || r === 'welcome' || (store && (r === 'family' || r === 'child' || r === 'report' || r === 'add'))) ? 'home' : r;
+    $$('.topnav a').forEach(function (a) { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    navState();
     var open = { '': 1, welcome: 1, signin: 1, signup: 1, forgot: 1, reset: 1, privacy: 1 };
     if (!store && !open[r]) r = '';
     if (store && (r === '' || r === 'welcome' || (r === 'signin' && store.mode === 'cloud'))) r = 'family';

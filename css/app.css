@@ -138,6 +138,9 @@ h1 { font-size: 2.3rem; text-align:center; margin: 4px 0 10px; font-weight: 900;
 body[data-screen="parent"] { background: #f4f6fa; color: #1a2233; }
 body[data-screen="parent"] .home-btn { background: #e3e8f0; color: #1a2233; }
 .ptitle { font-weight: 800; font-size: 1.2rem; }
+.pnav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.pnav a { color: #1a2233; text-decoration: none; font-weight: 700; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 12px; }
+.pnav a:hover { background: #e3e8f0; }
 .dash { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.45; }
 .dhead { display:flex; align-items:center; gap: 14px; margin: 4px 0 12px; }
 .dhead .av { font-size: 2.6rem; background:#fff; border-radius: 50%; width: 64px; height: 64px; display:flex; align-items:center; justify-content:center; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
