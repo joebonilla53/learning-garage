@@ -3,6 +3,7 @@
 (function () {
   const M = window.LGModel;
   const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const art = x => window.LGCars ? LGCars.art(x) : x; // street-car tokens become drawings
   const pct = (c, a) => a ? Math.round(c / a * 100) + '%' : '—';
   // In the Android/iPad app the parent site is not bundled, so link to the web copy.
   const PARENT_URL = window.Capacitor ? 'https://learn.leadthewaylogistics.info/parents/' : 'parents/';
@@ -228,14 +229,14 @@
     if (!app) return '<p class="muted">Settings are changed on the child\'s tablet.</p>';
     const store = app.store, C = window.LGCloud;
     let h = '<div class="card2"><h3>This child</h3><label class="fld">First name or nickname (stays on this device unless you link a parent account)<div class="row"><input id="setName" maxlength="20" value="' + esc(p.name) + '" placeholder="first name"><button class="pbtn" data-act="name">Save</button></div></label>';
-    h += '<div class="fld">Theme<div class="themes">' + Object.entries(M.THEMES).map(([id, t]) => '<button class="theme' + (p.theme === id ? ' on' : '') + '" data-theme="' + id + '" style="background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')"><span>' + t.mascot + '</span>' + esc(t.label) + '</button>').join('') + '</div></div>';
+    h += '<div class="fld">Theme<div class="themes">' + Object.entries(M.THEMES).map(([id, t]) => '<button class="theme' + (p.theme === id ? ' on' : '') + '" data-theme="' + id + '" style="background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')"><span>' + art(t.mascot) + '</span>' + esc(t.label) + '</button>').join('') + '</div></div>';
     const len = p.settings.driveLen || 'normal';
     h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Sound effects<div class="seg"><button data-sound="1" class="' + (p.settings.sound !== false ? 'on' : '') + '">On</button><button data-sound="0" class="' + (p.settings.sound === false ? 'on' : '') + '">Off</button></div></div></div>';
     h += '<div class="card2"><h3>Children on this tablet</h3><div class="kids">' + Object.values(store.profiles).map(k => {
       const t = M.THEMES[k.theme] || M.THEMES.cars;
-      return '<div class="kidrow"><span>' + t.mascot + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
+      return '<div class="kidrow"><span>' + art(t.mascot) + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
         (k.id === p.id ? '' : '<button class="pbtn ghost" data-switch="' + k.id + '">Switch</button><button class="pbtn ghost danger" data-remove="' + k.id + '">Remove</button>') + '</div>';
     }).join('') + '</div><div class="row"><input id="newKid" maxlength="20" placeholder="Add a child: first name"><button class="pbtn" data-act="add">Add</button></div></div>';
     const E = window.LGEdition;
@@ -265,7 +266,7 @@
   function render(el, p, opts = {}) {
     const tab = opts.tab || 'overview', app = opts.app;
     const t = M.THEMES[p.theme] || M.THEMES.cars;
-    let h = '<div class="dash"><div class="dhead"><span class="av">' + t.mascot + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div></div>';
+    let h = '<div class="dash"><div class="dhead"><span class="av">' + art(t.mascot) + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div></div>';
     h += '<nav class="tabs">' + TABS.filter(x => app || x[0] !== 'settings').map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
     if (tab === 'overview') h += overview(p, app);
     else if (tab === 'trends') h += trends(p);
@@ -307,7 +308,7 @@
     on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
     on('[data-act="cnew"]', () => run(async () => {
-      const c = await C.saveChild({ display_name: app.state.name || '', theme: app.state.theme, avatar: (M.THEMES[app.state.theme] || M.THEMES.cars).mascot, age_band: 'k', settings: {} });
+      const c = await C.saveChild({ display_name: app.state.name || '', theme: app.state.theme, avatar: (M.THEMES[app.state.theme] || M.THEMES.cars).avatar || (M.THEMES[app.state.theme] || M.THEMES.cars).mascot, age_band: 'k', settings: {} });
       await app.linkCloudChild(c);
     }, 'Linked.'));
   }

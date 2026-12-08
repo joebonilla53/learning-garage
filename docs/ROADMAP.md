@@ -23,3 +23,9 @@ Each age band reuses the same shell (spoken prompts, stars, levels, check-in) wi
 - Multiple children/profiles on one device (needed before adding a second learner).
 - Whether parent check-ins should sync across devices (would need accounts, currently a non-goal).
 - Repo name and visibility: see J3 in ACE-PLAN.md.
+
+## Street racers theme and Tune Shop (Dec 2026)
+- Theme id `street`: 20 drawn sports cars (js/cars.js, side-view SVG, no emoji), neon night look, the child's own car as the home mascot and road marker.
+- Tune Shop replaces "My prizes" in this theme. Every star = $100 street cash (cash = stars x 100 - spent, so device and cloud copies merge cleanly). Spend on paint, wheels, wings, neon, vinyl, stance. Won prize cars can be driven.
+- Cars use generic descriptive names (turbo coupe, GT racer, rotary racer...), not maker or film names, to stay clear of trademarks.
+- Checks: tests/street.mjs (STREET-01..06).

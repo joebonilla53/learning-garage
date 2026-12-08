@@ -54,6 +54,7 @@
 
   const opt = (key, html, cls) => ({ key: String(key), html, cls });
   const theme = p => M.THEMES[p.theme] || M.THEMES.cars;
+  const art = x => window.LGCars ? LGCars.art(x) : x; // street-car tokens become drawings; emoji pass through
   const numWord = n => String(n);
 
   // Ten-frame and dot drawings for number games.
@@ -70,7 +71,7 @@
   }
   function group(emoji, n, cls = '') {
     let h = '<div class="group ' + cls + '">';
-    for (let i = 0; i < n; i++) h += '<span>' + emoji + '</span>';
+    for (let i = 0; i < n; i++) h += '<span>' + art(emoji) + '</span>';
     return h + '</div>';
   }
   function numberOptions(answer, lo, hi, n = 4, extra = []) {
@@ -242,7 +243,7 @@
     'numbers.sub'(item, p) {
       const [a, b] = item.split('-').map(Number), [emoji, name] = pick(theme(p).things), left = a - b;
       let g = '<div class="group">';
-      for (let i = 0; i < a; i++) g += '<span class="' + (i >= left ? 'gone' : '') + '">' + emoji + '</span>';
+      for (let i = 0; i < a; i++) g += '<span class="' + (i >= left ? 'gone' : '') + '">' + art(emoji) + '</span>';
       g += '</div>';
       return { say: a + ' ' + name + '. ' + b + ' go away. How many are left?', prompt: a + ' − ' + b + ' = ?', visual: '<div class="story">' + g + '</div>',
         options: numberOptions(left, 0, 10), answer: String(left), praise: a + ' take away ' + b + ' is ' + left + '!', hint: 'Count the ones still here.' };
@@ -270,8 +271,8 @@
       const opts = shuffle(Array.from(new Set([ans, ...set])).slice(0, 3));
       if (!opts.includes(ans)) opts[0] = ans;
       return { say: 'What comes next in the pattern?', prompt: 'What comes next?',
-        visual: '<div class="seq pattern">' + seq.map(x => '<b>' + x + '</b>').join('') + '<b class="q">?</b></div>',
-        options: shuffle(opts).map(x => opt(x, '<span class="pic">' + x + '</span>', 'pic3')), answer: ans, cols: 3,
+        visual: '<div class="seq pattern">' + seq.map(x => '<b>' + art(x) + '</b>').join('') + '<b class="q">?</b></div>',
+        options: shuffle(opts).map(x => opt(x, '<span class="pic">' + art(x) + '</span>', 'pic3')), answer: ans, cols: 3,
         praise: 'Yes! The pattern keeps going!', hint: 'Say the pattern out loud.' };
     }
   };
