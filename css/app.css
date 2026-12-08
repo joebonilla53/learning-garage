@@ -240,7 +240,7 @@ details .items { margin-top: 6px; }
 }
 
 /* ---------- Street racers theme: drawn sports cars, neon night look, Tune Shop ---------- */
-.art { display:inline-block; width: 2em; height: .84em; vertical-align: middle; overflow: visible; }
+.art { display:inline-block; width: 2em; height: .75em; vertical-align: middle; overflow: visible; }
 .road .mover .art { transform: scaleX(-1); }           /* the road flips emoji to face right; drawn cars already do */
 .confetti .art { width: 2.2em; }
 body[data-theme="street"] {
@@ -267,14 +267,14 @@ body[data-theme="street"] .celebrate .big { font-size: 7rem; }
 .btn.shop { background: linear-gradient(135deg, #00e5ff, #6a1b9a); }
 .starbox.cash { color: #7CFF6B; text-shadow: 0 0 8px rgba(124,255,107,.6); }
 .shop-car { text-align:center; font-size: 8.5rem; line-height: 1; margin: 0 0 6px; filter: drop-shadow(0 0 18px rgba(0,229,255,.3)); }
-.shop-car .art.hero { width: 2.2em; height: .92em; }
+.shop-car .art.hero { width: 2.3em; height: .86em; }
 .shop-tabs { display:flex; gap: 8px; overflow-x:auto; padding: 4px 2px 8px; scrollbar-width: none; }
 .stab { flex: none; border: 2px solid rgba(0,229,255,.4); background: rgba(0,0,0,.35); color:#fff; border-radius: 18px; padding: 8px 14px; font-weight: 900; font-size: 1.05rem; display:flex; align-items:center; gap: 6px; min-height: 52px; cursor:pointer; }
 .stab span { font-size: 1.4rem; }
 .stab.on { background: linear-gradient(135deg, #00e5ff, #0077c2); border-color: #fff; box-shadow: 0 0 14px rgba(0,229,255,.7); }
 .shop-grid { display:grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .part { position: relative; border: 3px solid transparent; border-radius: 18px; background: rgba(255,255,255,.08); color:#fff; padding: 8px 6px 10px; display:flex; flex-direction:column; align-items:center; gap: 3px; cursor:pointer; font-size: 3.6rem; align-self: start; }
-.part .art { width: 2em; height: .84em; }
+.part .art { width: 2em; height: .75em; }
 .part .pn { font-size: .95rem; font-weight: 800; text-align:center; line-height: 1.15; }
 .part .pp { font-size: .95rem; font-weight: 900; color: #7CFF6B; }
 .part .sw { position:absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; }
