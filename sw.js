@@ -1,6 +1,6 @@
 // Offline cache so the app opens without internet after the first visit.
 // Bump VERSION whenever app files change so tablets pick up the new copy.
-const VERSION = 'garage-v6';
+const VERSION = 'garage-v7';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './css/app.css', './tablet.css', './native-bridge.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './shared/config.js', './shared/cloud.js', './shared/editions.js', './shared/editions.css', './shared/skills.js',

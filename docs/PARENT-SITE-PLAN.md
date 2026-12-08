@@ -73,6 +73,9 @@ Tests: `tests/cloud.mjs` (Firebase client), `tests/parents.mjs` (+ `tests/parent
 | PS-14 | UI gate: axe 0 serious/critical, 44px targets, 16px text, no page over ~3 screens at 390px | Claude | parents-site "ui gate" | Built |
 | PS-15 | Custom domain learn.leadthewaylogistics.info | Joe | DNS + Pages setting (docs/CUSTOM-DOMAIN.md) | Waiting on Joe |
 | PS-16 | Firebase project created, Google sign-in on, domains authorized, rules published, config in shared/config.js | Joe | docs/FIREBASE-SETUP.md | Waiting on Joe |
+| FAM-01 | Owner invites another parent by Google email (Account → Family sharing); one pending invite per email | Claude | cloud.mjs "family:", parents-site FAM-01 | Built |
+| FAM-02 | Invited parent signs in with Google and sees and updates the same children and progress | Claude | cloud.mjs "family:", parents-site FAM-02 | Built |
+| FAM-03 | Owner removes a parent; a parent stops sharing; a second parent deleting their account keeps the family's data | Claude | cloud.mjs "family:", parents-site FAM-03 | Built |
 
 ## 7. UI gate results (Gate 1, automated in tests/parents-site.mjs)
 | Check | Result |

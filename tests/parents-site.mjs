@@ -250,6 +250,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.fill('#famEmail', 'Mom@Example.com'); await page.click('#famInvite');
     await page.waitForFunction(() => document.querySelector('#famcard').textContent.includes('mom@example.com'));
     check('site: Account → Family sharing invites a second parent by Google email (FAM-01)', (await text(page, '#famcard')).includes('invited, joins when they sign in'));
+    await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('show')); await page.waitForTimeout(600); // let the toast fade first
     await uiGate(page, 'account-390'); await shot(page, 'account-390');
     // The other parent signs in with that Google account and sees the same child.
     await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u2', email: 'mom@example.com', displayName: 'Mom' }; });
