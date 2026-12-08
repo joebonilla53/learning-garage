@@ -48,7 +48,7 @@
     var b = $('#banner'), m = store && store.mode;
     $('#topnav').hidden = !m;
     if (m === 'demo') { b.hidden = false; b.innerHTML = 'You are looking at a demo with sample children. Nothing is saved. <a href="#/exit">Leave the demo</a>'; }
-    else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signup">Create a free account</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
+    else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signin">Sign in with Google</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
     else b.hidden = true;
   }
 
@@ -93,13 +93,11 @@
     $$('.topnav a').forEach(function (a) { a.setAttribute('aria-current', a.dataset.nav === r ? 'page' : 'false'); });
     var open = { '': 1, welcome: 1, signin: 1, signup: 1, forgot: 1, reset: 1, privacy: 1 };
     if (!store && !open[r]) r = '';
-    if (store && (r === '' || r === 'welcome' || r === 'signin')) r = 'family';
+    if (store && (r === '' || r === 'welcome' || (r === 'signin' && store.mode === 'cloud'))) r = 'family';
     try {
       if (r === '' || r === 'welcome') return welcome();
       if (r === 'signin') return signIn();
-      if (r === 'signup') return signUp();
-      if (r === 'forgot') return forgot();
-      if (r === 'reset') return resetPassword();
+      if (r === 'signup' || r === 'forgot' || r === 'reset') return go('#/signin'); // old email links
       if (r === 'privacy') return privacy();
       if (r === 'family') return family();
       if (r === 'add') return childSettings(null);
@@ -131,71 +129,38 @@
       '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
       '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>') +
       '<div class="card stack">' +
-      (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in</a><a class="btn ghost block" href="#/signup">Create a free account</a>'
+      (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in with Google</a><p class="muted small">New here? Signing in with your Google account creates your free parent account.</p>'
              : '<h2>Get started</h2><p class="muted small">Parent accounts and sync across devices turn on once the family account service is set up. Until then you can use this page on the family tablet.</p>') +
       '<button class="btn ghost block" id="useDevice">Use on this device</button>' +
       '<button class="btn link block" id="demo">See a demo with sample children</button></div></section>', 'Welcome');
     $('#demo').onclick = function () { setMode('demo'); go('#/family'); };
     $('#useDevice').onclick = function () { grownUpGate(function () { setMode('device'); go('#/family'); }); };
   }
-  function authForm(opts) {
-    paint('<div class="auth card"><h1>' + opts.title + '</h1>' + (opts.intro ? '<p class="muted">' + opts.intro + '</p>' : '') +
-      '<div id="msg" aria-live="polite"></div><form novalidate>' + opts.fields + '<button class="btn primary block" id="submit">' + opts.button + '</button></form>' +
-      '<div class="alt">' + (opts.alt || '') + '</div></div>', opts.title);
-    var form = $('form', main);
-    form.onsubmit = async function (e) {
-      e.preventDefault();
-      var btn = $('#submit'), msg = $('#msg');
-      msg.innerHTML = '';
-      var bad = $$('input[required]', form).filter(function (i) { return !i.value || (i.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(i.value)); })[0];
-      if (bad) { msg.innerHTML = '<p class="error">Please enter a valid ' + esc(bad.dataset.name || bad.name) + '.</p>'; bad.focus(); return; }
-      btn.disabled = true;
-      try { await opts.submit(form, msg); } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
-      btn.disabled = false;
-    };
-  }
   function needCloud() {
     if (LGCloud.enabled()) return false;
     paint('<div class="auth card"><h1>Accounts are not set up yet</h1><p>Parent accounts need the family account service, which hasn’t been connected yet. You can still use this page on the family tablet, or look at the demo.</p><a class="btn primary block" href="#/">Back</a></div>', 'Accounts');
     return true;
   }
-  var emailField = '<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" data-name="email" required></div>';
+  // Google's "G" mark for the sign-in button (Google sign-in branding guidelines: white button, colored G, "Sign in with Google").
+  var GOOGLE_G = '<svg class="g" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  // One screen for new and returning parents: Google decides whether the account is new.
   function signIn() {
     if (needCloud()) return;
-    authForm({ title: 'Sign in', button: 'Sign in',
-      fields: emailField + '<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" data-name="password" required></div>',
-      alt: '<a href="#/forgot">Forgot password?</a> · <a href="#/signup">Create an account</a>',
-      submit: async function (f) { await LGCloud.signIn(f.email.value.trim(), f.password.value); setMode('cloud'); go('#/family'); } });
-  }
-  function signUp() {
-    if (needCloud()) return;
-    authForm({ title: 'Create your parent account', intro: 'For parents and guardians. Children never get an account or an email.', button: 'Create account',
-      fields: emailField + '<div class="field"><label for="password">Password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" data-name="password" required></div>' +
-        '<label class="check"><input type="checkbox" name="adult" required data-name="confirmation that you are a parent or guardian over 18"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>',
-      alt: 'Already have an account? <a href="#/signin">Sign in</a>',
-      submit: async function (f, msg) {
-        if (!f.adult.checked) { msg.innerHTML = '<p class="error">Please confirm you are a parent or guardian.</p>'; return; }
-        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
-        var r = await LGCloud.signUp(f.email.value.trim(), f.password.value);
-        if (r.needsConfirmation) { msg.innerHTML = '<p class="notice">Check your email and tap the link to confirm your account. Then come back and sign in.</p>'; f.reset(); return; }
-        setMode('cloud'); go('#/add');
-      } });
-  }
-  function forgot() {
-    if (needCloud()) return;
-    authForm({ title: 'Reset your password', intro: 'We’ll email you a link to choose a new password.', button: 'Send reset link', fields: emailField,
-      alt: '<a href="#/signin">Back to sign in</a>',
-      submit: async function (f, msg) { await LGCloud.sendPasswordReset(f.email.value.trim()); msg.innerHTML = '<p class="notice">If that email has an account, a reset link is on its way.</p>'; } });
-  }
-  function resetPassword() {
-    if (needCloud()) return;
-    if (!LGCloud.session()) return go('#/forgot');
-    authForm({ title: 'Choose a new password', button: 'Save password',
-      fields: '<div class="field"><label for="password">New password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" data-name="password" required></div>',
-      submit: async function (f, msg) {
-        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
-        await LGCloud.updatePassword(f.password.value); setMode('cloud'); toast('Password saved'); go('#/family');
-      } });
+    paint('<div class="auth card"><h1>Sign in</h1><p class="muted">For parents and guardians. Use your Google account; we never see your Google password. Children never get an account or an email.</p>' +
+      '<div id="msg" aria-live="polite"></div>' +
+      '<label class="check"><input type="checkbox" id="adult"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>' +
+      '<button class="btn google block" id="google">' + GOOGLE_G + '<span>Sign in with Google</span></button></div>', 'Sign in');
+    $('#google').onclick = async function () {
+      var btn = this, msg = $('#msg');
+      msg.innerHTML = '';
+      if (!$('#adult').checked) { msg.innerHTML = '<p class="error">Please confirm you are a parent or guardian.</p>'; $('#adult').focus(); return; }
+      btn.disabled = true;
+      try {
+        var s = await LGCloud.signInWithGoogle();
+        if (s) { setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
+      } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
+      btn.disabled = false;
+    };
   }
 
   // ---------- Family ----------
@@ -501,8 +466,8 @@
     var cloud = store.mode === 'cloud', user = cloud ? await LGCloud.currentUser().catch(function () { return null; }) : null;
     paint('<h1>Account</h1><div class="grid two">' +
       '<section class="card"><h2>' + (cloud ? 'Signed in' : store.mode === 'demo' ? 'Demo' : 'This device') + '</h2>' +
-      (cloud ? '<p>' + esc(user && user.email) + '</p><div class="row"><a class="btn ghost" href="#/reset">Change password</a><button class="btn ghost" id="signout">Sign out</button></div>'
-             : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signup">Create an account</a>' : '')) +
+      (cloud ? '<p>' + esc(user && user.email) + '</p><p class="muted small">Signed in with Google. Your password and security settings are managed in your Google account.</p><div class="row"><button class="btn ghost" id="signout">Sign out</button></div>'
+             : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signin">Sign in with Google</a>' : '')) +
       (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
       (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
@@ -529,7 +494,7 @@
   function privacy() {
     paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
       '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no tracking and no third-party analytics.</p>' +
-      '<h2>What we store</h2><ul><li><b>Parent account:</b> your email and a password (stored hashed by our account provider, Supabase).</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
+      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
       '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts or device identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
       '<h2>Without an account</h2><p>If you don’t create an account, everything stays in the browser on your device and nothing is sent anywhere.</p>' +
       '<h2>Who can see it</h2><p>Only you, when signed in. Database rules make every row readable only by the parent who owns it.</p>' +
@@ -539,8 +504,10 @@
   }
 
   // ---------- Start ----------
-  var redirect = LGCloud.consumeAuthRedirect();
-  if (redirect) { setMode('cloud'); if (redirect === 'recovery') location.hash = '#/reset'; else if (!location.hash || location.hash === '#') location.hash = '#/family'; }
+  // Firebase restores a sign-in in the background (and finishes a redirect sign-in); show the family once it does.
+  if (LGCloud.enabled()) LGCloud.ready().then(function (sess) {
+    if (sess && (!store || store.mode !== 'cloud') && sessionStorage.getItem(MODE_KEY) !== 'demo') { setMode('cloud'); var r = location.hash.replace(/^#\/?/, ''); if (!r || r === 'signin' || r === 'welcome') go('#/family'); else render(); }
+  });
   window.addEventListener('hashchange', render);
   render();
 })();

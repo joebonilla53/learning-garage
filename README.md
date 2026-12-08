@@ -21,7 +21,7 @@ Stars are shared across all activities. Progress is saved on the device (browser
 
 ## Parent website
 
-`parents/` is a separate website for parents at `/parents/`: sign in, add each child, pick a theme (cars, fairies, space, animals, dinosaurs, ocean), set session length, focus areas and goals, and see mastery by skill, trends, ranked next steps, offline play ideas and a printable weekly report. It works three ways: with a parent account (Supabase, syncs across devices), on the family tablet without an account (reads the kids' app progress on that device, behind a grown-up check), or as a demo. Setup and design: [docs/PARENT-SITE-PLAN.md](docs/PARENT-SITE-PLAN.md). Backend schema: `supabase/schema.sql`; shared client: `shared/cloud.js`; keys go in `shared/config.js`.
+`parents/` is a separate website for parents at `/parents/`: sign in, add each child, pick a theme (cars, fairies, space, animals, dinosaurs, ocean), set session length, focus areas and goals, and see mastery by skill, trends, ranked next steps, offline play ideas and a printable weekly report. It works three ways: with a parent account (Sign in with Google on Google Firebase, syncs across devices; setup: [docs/FIREBASE-SETUP.md](docs/FIREBASE-SETUP.md)), on the family tablet without an account (reads the kids' app progress on that device, behind a grown-up check), or as a demo. Setup and design: [docs/PARENT-SITE-PLAN.md](docs/PARENT-SITE-PLAN.md). Backend schema: `supabase/schema.sql`; shared client: `shared/cloud.js`; keys go in `shared/config.js`.
 
 ## Run it
 

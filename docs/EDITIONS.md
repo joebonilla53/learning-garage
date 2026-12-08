@@ -1,7 +1,7 @@
 # Editions: one engine, several looks
 
 Learning Garage ships as **editions** that share 100% of the learning engine: skills, games, mastery model,
-progress, Supabase schema, sync and dashboard logic. An edition only changes:
+progress, Firestore data model, sync and dashboard logic. An edition only changes:
 
 - the brand name and tagline,
 - the colors of the grown-up screens (parent website and the kid app's grown-ups dashboard),

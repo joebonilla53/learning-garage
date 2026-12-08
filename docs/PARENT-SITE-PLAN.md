@@ -30,7 +30,7 @@ No long scrolls: every page is split into tabs. Mobile first, 3 taps or fewer to
   - Next steps: ranked recommendations with the reason and a button to make it a focus area
   - Offline play: activity ideas for the weakest skills, printable
   - Settings: name or nickname, avatar, theme, age band, session length, days per week goal, focus areas, goals, quiet hours, delete child
-- **Account**: email, change password, export my data, delete account, privacy
+- **Account**: Google email, sign out, export my data, delete account, privacy
 - **Privacy** page: what we store and what we never store
 - **Weekly report**: print-friendly page per child
 
@@ -39,13 +39,14 @@ Gate 0 score: Nielsen heuristics PASS (status, plain words, undo for deletes, co
 ## 4. Modes
 | Mode | When | Data source |
 |---|---|---|
-| Cloud | `shared/config.js` has the Supabase URL and anon key, parent signed in | Supabase (sync across devices) |
+| Cloud | `shared/config.js` has the Firebase web config, parent signed in with Google | Google Firebase: Auth + Cloud Firestore (sync across devices) |
 | This device | No cloud set up yet, opened on the family tablet | The kid app's progress saved on that device |
 | Demo | "See a demo" button | Sample child, nothing saved anywhere |
 
 ## 5. Shared data model (agreed with the app thread)
-Backend: free Supabase (Auth + Postgres + row-level security), no SDK; client is `shared/cloud.js`. Schema: `supabase/schema.sql`.
-- `children`: id, parent_id, display_name (optional first name or nickname, ≤24 chars), avatar emoji, theme (cars, fairies, space, animals, dinos, ocean), age_band (toddler, prek, k, grade1, grade2), settings jsonb, progress jsonb (full app state, written by the app)
+Backend: Google Firebase (free Spark plan). Firebase Auth with Sign in with Google, Cloud Firestore for data. Client: `shared/cloud.js` (loads the Firebase JS SDK from Google's CDN only when configured). Security rules: `firebase/firestore.rules`. Setup: `docs/FIREBASE-SETUP.md`. (Until 2026-12-07 this was a Supabase design that was never switched on; it is in git history.)
+Firestore layout: `parents/{uid}` { prefs }, `parents/{uid}/children/{childId}`, and under each child `skill_progress/{skillId}` and `daily_activity/{YYYY-MM-DD}`. The fields below are the same as before.
+- `children`: id, display_name (optional first name or nickname, ≤24 chars), avatar emoji, theme (cars, fairies, space, animals, dinos, ocean), age_band (toddler, prek, k, grade1, grade2), settings map, progress map (full app state, written by the app), created_at
 - `settings` keys: session_minutes (5/10/15/20), daily_goal_days (1-7), focus_areas [skill or strand ids], goals [{skill_id, target:'mastered', by}], quiet_hours {start, end} or null, audio_hints bool
 - `skill_progress`: child_id + skill_id, attempts, correct, mastery 0..1 ("mastered, remembered over days"), level
 - `daily_activity`: child_id + day, minutes, stars, sessions, skills {skill_id: {attempts, correct}}
@@ -53,12 +54,12 @@ Backend: free Supabase (Auth + Postgres + row-level security), no SDK; client is
 - Never stored: birthdate, photos, voice, location, child email, free text typed by a child. Limit 8 children per account.
 
 ## 6. Requirements
-Tests: `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and on every PR.
+Tests: `tests/cloud.mjs` (Firebase client), `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and on every PR. Firebase is faked by `tests/fake-firebase.mjs`.
 | REQ | Requirement | Owner | Test | Status |
 |---|---|---|---|---|
-| PS-01 | Shared backend schema with row-level security; a parent can only reach their own rows | Claude | schema review; RLS policies in schema.sql | Built |
+| PS-01 | Shared backend with security rules; a parent can only reach their own documents | Claude | cloud.mjs "rules:" checks; firebase/firestore.rules | Built |
 | PS-02 | Zero-dependency cloud client: sign up/in/out, reset password, children CRUD, progress push with offline queue | Claude | parents.mjs "cloud:" checks | Built |
-| PS-03 | Parent sign in, create account, forgot/reset password, friendly errors | Claude | parents-site "auth" checks | Built |
+| PS-03 | Parent Sign in with Google (creates the account on first use), parent/guardian confirmation, friendly errors | Claude | parents-site "auth" checks | Built |
 | PS-04 | Multiple child profiles: add, edit, delete (with confirm) | Claude | parents-site "children" | Built |
 | PS-05 | Theme per child from six themes, not tied to gender; avatar emoji | Claude | parents-site "theme" | Built |
 | PS-06 | Learning settings: session length, days per week, focus areas, goals with dates, quiet hours | Claude | parents-site "settings saved" | Built |
@@ -71,7 +72,7 @@ Tests: `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and o
 | PS-13 | Privacy: privacy page, export my data, delete account, minimal child data | Claude | parents-site "privacy" | Built |
 | PS-14 | UI gate: axe 0 serious/critical, 44px targets, 16px text, no page over ~3 screens at 390px | Claude | parents-site "ui gate" | Built |
 | PS-15 | Custom domain learn.leadthewaylogistics.info | Joe | DNS + Pages setting (docs/CUSTOM-DOMAIN.md) | Waiting on Joe |
-| PS-16 | Supabase project created and keys added | Joe | guide steps | Waiting on Joe |
+| PS-16 | Firebase project created, Google sign-in on, domains authorized, rules published, config in shared/config.js | Joe | docs/FIREBASE-SETUP.md | Waiting on Joe |
 
 ## 7. UI gate results (Gate 1, automated in tests/parents-site.mjs)
 | Check | Result |
@@ -87,5 +88,6 @@ Tests: `tests/parents.mjs` (+ `tests/parents-site.mjs`), run by `npm test` and o
 
 ## 8. Advisory (non-blocking, owner Claude)
 - On a shared tablet the kids' app and parent site share one sign-in (same site). The parent site's This-device mode has a grown-up check; cloud mode relies on the child not knowing /parents/. A parent PIN is the next step if needed.
-- Supabase free projects pause after about a week with no activity; any use of the app keeps it awake, and a paused project resumes from the dashboard.
+- Native Android/iPad apps can't use Google sign-in yet (needs a native Firebase Auth plugin); they link to the parent website. Next step if Joe wants sync from the store apps.
+- Google Analytics is not added: children's app and the privacy page promise no tracking (COPPA). Decide deliberately, parent site only.
 - Dark mode not built yet.

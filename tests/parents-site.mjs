@@ -1,9 +1,9 @@
-// Parent website checks (parents/). Called from tests/parents.mjs with a shared browser, server and fake Supabase.
+// Parent website checks (parents/). Called from tests/parents.mjs with a shared browser, server and fake Firebase.
 // Covers the REQ ids PS-03..PS-14 in docs/PARENT-SITE-PLAN.md and the UI QA/QC gate (axe, touch targets, text size, page length).
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-export default async function ({ browser, base, check, fakeSupabase, configured, SUPA, root }) {
+export default async function ({ browser, base, check, root, useFakeFirebase, fakeDb, docsUnder }) {
   const axeSrc = await readFile(join(root, 'node_modules/axe-core/axe.min.js'), 'utf8');
   const url = base + 'parents/index.html';
   const shot = (page, name, fullPage = true) => page.screenshot({ path: join(root, 'test-results', 'parents-' + name + '.png'), fullPage });
@@ -14,10 +14,9 @@ export default async function ({ browser, base, check, fakeSupabase, configured,
     page.errors = [];
     page.on('pageerror', e => page.errors.push(e.message));
     page.on('console', m => { if (m.type() === 'error') page.errors.push(m.text()); });
-    if (opts.cloud) {
-      await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: configured }));
-      await page.route(SUPA + '/**', opts.cloud.handler);
-    }
+    // Every page gets the fake Firebase SDK, so no check ever reaches the real project in shared/config.js.
+    await useFakeFirebase(page, { base, config: !!opts.cloud });
+    if (opts.blank) await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.LG_CONFIG = { firebase: {} };' }));
     return { ctx, page };
   }
   const text = (page, sel) => page.textContent(sel).then(t => (t || '').replace(/\s+/g, ' ').trim());
@@ -45,9 +44,9 @@ export default async function ({ browser, base, check, fakeSupabase, configured,
     return { axe, ...m };
   }
 
-  // ---------- Welcome with no cloud set up ----------
+  // ---------- Welcome with no cloud set up (config.js served blank, whatever the repo's copy holds) ----------
   {
-    const { ctx, page } = await newPage({ width: 390, height: 844 });
+    const { ctx, page } = await newPage({ width: 390, height: 844 }, { blank: true });
     await page.goto(url);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
@@ -196,48 +195,46 @@ export default async function ({ browser, base, check, fakeSupabase, configured,
     await ctx.close();
   }
 
-  // ---------- Cloud mode against the fake Supabase ----------
+  // ---------- Cloud mode against the fake Firebase (Sign in with Google) ----------
   {
-    const fake = fakeSupabase();
-    const { ctx, page } = await newPage({ width: 390, height: 844 }, { cloud: fake });
+    const { ctx, page } = await newPage({ width: 390, height: 844 }, { cloud: true });
     await page.goto(url);
     await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
     await page.reload();
-    check('site: with cloud set up, welcome offers sign in and create account (PS-03)', await page.isVisible('a[href="#/signin"]') && await page.isVisible('a[href="#/signup"]'));
+    check('site: with cloud set up, welcome offers Sign in with Google (PS-03)', await page.isVisible('a[href="#/signin"]') && (await text(page, '.card.stack')).includes('Sign in with Google'));
     await page.goto(url + '#/signup'); await settle(page);
-    await page.fill('#email', 'new@example.com'); await page.fill('#password', 'longenough1');
-    await page.click('#submit');
+    check('site: old create-account and reset links land on Google sign-in (PS-03)', (await page.evaluate(() => location.hash)) === '#/signin' && await page.isVisible('#google'));
+    await page.click('#google'); await settle(page);
     const needsAdult = (await text(page, '#msg')).includes('parent or guardian');
-    await page.check('input[name=adult]'); await page.click('#submit'); await settle(page);
-    check('site: sign-up needs a parent/guardian confirmation and then asks to confirm email (PS-03)', needsAdult && (await text(page, '#msg')).includes('Check your email') && fake.db.users.some(u => u.email === 'new@example.com'));
-    await uiGate(page, 'signup-390'); await shot(page, 'signup-390');
-    await page.goto(url + '#/signin'); await settle(page);
-    await page.fill('#email', 'parent@example.com'); await page.fill('#password', 'wrong');
-    await page.click('#submit'); await settle(page);
-    check('site: wrong password shows a clear error (PS-03)', (await text(page, '#msg')).includes('do not match'));
-    await page.fill('#password', 'correct-horse'); await page.click('#submit');
-    await page.waitForSelector('.empty');
-    check('site: signed-in parent with no children is invited to add one', (await text(page, 'main')).includes('Add your first child'));
-    await page.goto(url + '#/forgot'); await settle(page);
-    await page.fill('#email', 'parent@example.com'); await page.click('#submit'); await settle(page);
-    check('site: forgot password sends a reset link (PS-03)', (await text(page, '#msg')).includes('reset link'));
-    await page.goto(url + '#/add'); await page.waitForSelector('#settingsForm');
+    await uiGate(page, 'signin-390'); await shot(page, 'signin-390');
+    await page.evaluate(() => { window.__fakeGoogleCancel = true; });
+    await page.check('#adult'); await page.click('#google'); await settle(page);
+    check('site: Google sign-in needs a parent/guardian confirmation; a closed pop-up shows a clear message (PS-03)', needsAdult && (await text(page, '#msg')).includes('cancelled'));
+    await page.evaluate(() => { window.__fakeGoogleCancel = false; });
+    await page.click('#google');
+    await page.waitForSelector('#settingsForm');
+    check('site: a new parent goes straight to adding their first child', (await page.evaluate(() => location.hash)) === '#/add');
     await page.fill('#dname', 'Jo'); await page.click('[data-theme="animals"]'); await page.click('[data-sub="goals"]'); await page.click('[data-fa="letters.sounds"]');
     await page.click('#save'); await page.waitForSelector('.kpis');
-    const row = fake.db.children[0];
-    check('site: child saved to the cloud with theme and focus area, nothing extra (PS-04, PS-05)',
-      row && row.display_name === 'Jo' && row.theme === 'animals' && row.settings.focus_areas[0] === 'letters.sounds' && !('birthdate' in row));
+    let db = await fakeDb(page);
+    const rows = docsUnder(db, 'parents/u1/children'), row = rows[0];
+    check('site: child saved to Firestore with theme and focus area, nothing extra (PS-04, PS-05)',
+      rows.length === 1 && row.display_name === 'Jo' && row.theme === 'animals' && row.settings.focus_areas[0] === 'letters.sounds' && !('birthdate' in row));
+    const childId = row.path.split('/').pop();
     await page.evaluate(id => LGCloud.pushProgress(id, { skills: { 'letters.sounds': { attempts: 20, correct: 9, mastery: 0.2, level: 1 } },
-      day: { date: LGP.today(), minutes: 9, stars: 5, sessions: 1, skills: { 'letters.sounds': { attempts: 20, correct: 9 } } } }), row.id);
+      day: { date: LGP.today(), minutes: 9, stars: 5, sessions: 1, skills: { 'letters.sounds': { attempts: 20, correct: 9 } } } }), childId);
     await page.reload(); await page.waitForSelector('.kpis');
     const ov = await text(page, 'main');
     check('site: dashboard shows synced progress and flags a struggling skill (PS-07, PS-09)', ov.includes('Extra help with Letter sounds') && (await text(page, '.kpis')).includes('9'));
+    await page.goto(url + '#/family'); await page.waitForSelector('.kid');
+    check('site: a returning parent is signed in after a reload', (await text(page, 'main')).includes('Jo'));
     await page.goto(url + '#/account'); await settle(page);
-    check('site: account shows the signed-in email', (await text(page, 'main')).includes('parent@example.com'));
+    check('site: account shows the Google email and no password settings', (await text(page, 'main')).includes('parent@example.com') && (await text(page, 'main')).includes('Signed in with Google') && !(await page.$('a[href="#/reset"]')));
     await page.click('#delAcct'); await page.click('.modal [data-ok]');
     await page.waitForSelector('.hero');
-    check('site: delete account removes everything and signs out (PS-13)', fake.db.children.length === 0 && await page.evaluate(() => LGCloud.session() === null));
-    check('site: no script errors (cloud)', page.errors.filter(e => !/401|Failed to load resource/.test(e)).length === 0, page.errors.join(' | '));
+    db = await fakeDb(page);
+    check('site: delete account removes everything and signs out (PS-13)', !Object.keys(db.docs).length && await page.evaluate(() => LGCloud.session() === null));
+    check('site: no script errors (cloud)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
 

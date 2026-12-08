@@ -1,5 +1,5 @@
 // Copies the kid app's web files into www/ for the Android and iOS apps (Capacitor webDir).
-// Only the kid app goes in: parents/, docs/, supabase/, tests/ and tooling stay out.
+// Only the kid app goes in: parents/, docs/, firebase/, tests/ and tooling stay out.
 // Run: npm run build:web   (then: npx cap sync)
 import { cp, rm, mkdir, readdir, stat } from 'node:fs/promises';
 import { join, dirname, extname } from 'node:path';
