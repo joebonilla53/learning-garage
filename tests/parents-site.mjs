@@ -279,10 +279,31 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     check('site: a returning parent is signed in after a reload', (await text(page, 'main')).includes('Jo'));
     await page.goto(url + '#/account'); await settle(page);
     check('site: account shows the Google email and no password settings', (await text(page, 'main')).includes('parent@example.com') && (await text(page, 'main')).includes('Signed in with Google') && !(await page.$('a[href="#/reset"]')));
+    await page.waitForSelector('#famEmail');
+    await page.fill('#famEmail', 'Mom@Example.com'); await page.click('#famInvite');
+    await page.waitForFunction(() => document.querySelector('#famcard').textContent.includes('mom@example.com'));
+    check('site: Account → Family sharing invites a second parent by Google email (FAM-01)', (await text(page, '#famcard')).includes('invited, joins when they sign in'));
+    await page.waitForFunction(() => !document.querySelector('#toast').classList.contains('show')); await page.waitForTimeout(600); // let the toast fade first
+    await uiGate(page, 'account-390'); await shot(page, 'account-390');
+    // The other parent signs in with that Google account and sees the same child.
+    await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u2', email: 'mom@example.com', displayName: 'Mom' }; });
+    await page.click('#signout'); await page.waitForSelector('.hero');
+    await page.goto(url + '#/signin'); await settle(page);
+    await page.check('#adult'); await page.click('#google');
+    await page.waitForSelector('.kid');
+    check('site: the invited parent signs in with Google and sees the same child (FAM-02)', (await text(page, 'main')).includes('Jo'));
+    await page.goto(url + '#/account'); await page.waitForSelector('#famLeave');
+    check('site: the second parent sees who shares the family and can stop sharing (FAM-03)', (await text(page, '#famcard')).includes('parent@example.com'));
+    await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u1', email: 'parent@example.com', displayName: 'Pat' }; });
+    await page.click('#signout'); await page.waitForSelector('.hero');
+    await page.goto(url + '#/signin'); await settle(page);
+    await page.check('#adult'); await page.click('#google');
+    await page.waitForSelector('.kid');
+    await page.goto(url + '#/account'); await page.waitForSelector('#famcard [data-remove]');
     await page.click('#delAcct'); await page.click('.modal [data-ok]');
     await page.waitForSelector('.hero');
     db = await fakeDb(page);
-    check('site: delete account removes everything and signs out (PS-13)', !Object.keys(db.docs).length && await page.evaluate(() => LGCloud.session() === null));
+    check('site: delete account removes everything and signs out (PS-13)', !Object.keys(db.docs).some(p => p.startsWith('parents/u1')) && await page.evaluate(() => LGCloud.session() === null));
     check('site: no script errors (cloud)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
