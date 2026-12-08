@@ -25,6 +25,8 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
   // UI gate measurements for the current screen.
   const gatePages = [];
   async function uiGate(page, name) {
+    // A toast is a 2.6 s message over the page; measure the screen itself once it has gone.
+    await page.waitForSelector('.toast.show', { state: 'detached', timeout: 4000 }).catch(() => {});
     await page.addScriptTag({ content: axeSrc });
     const axe = await page.evaluate(async () => {
       const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
@@ -157,11 +159,44 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
       await page.click('.kid:last-of-type');
       await page.waitForSelector('.kpis');
       await page.click('.tabs a[href$="/settings"]'); await settle(page);
-      await page.click('[data-sub="learning"]');
-      await page.click('#delChild');
+      const zoneVisible = await page.isVisible('.danger-zone [data-delete]') && await page.isVisible('.danger-zone [data-reset]');
+      check('site: child settings always show Reset and Delete, not hidden under a sub-tab (MGMT-03)', zoneVisible);
+      await page.click('.danger-zone [data-delete]');
       await page.click('.modal [data-ok]');
-      await page.waitForSelector('.kid');
-      check('site: add and delete child profiles, delete asks first (PS-04)', three && (await page.$$('.kid')).length === 2);
+      await page.waitForSelector('.mkid');
+      check('site: add and delete child profiles, delete asks first (PS-04)', three && (await page.$$('.mkid')).length === 2);
+
+      // Manage children (MGMT-01..05): reachable from the menu and the family page, shows every child, flags same-name
+      // duplicates, resets and deletes only after a confirm.
+      await page.goto(url + '#/family'); await page.waitForSelector('.kid');
+      const famLink = await page.isVisible('main a[href="#/children"]');
+      await page.click('#menuBtn'); await page.click('#topnav a[data-nav="children"]'); await page.waitForSelector('.mkid');
+      check('site: Manage children is in the main menu and on the family page (MGMT-01)', famLink && (await page.getAttribute('#topnav a[data-nav="children"]', 'aria-current')) === 'page');
+      const mk = await text(page, 'main');
+      check('site: Manage children lists each child with edit, reset and delete (MGMT-02)', (await page.$$('.mkid')).length === 2 && mk.includes('Alex') && mk.includes('Sam')
+        && (await page.$$('.mkid a[href$="/settings"]')).length === 2 && (await page.$$('.mkid [data-reset]')).length === 2 && (await page.$$('.mkid [data-delete]')).length === 2);
+      await page.click('.mkid:first-child [data-reset]');
+      const resetAsk = await page.isVisible('.modal [data-ok]');
+      await page.click('.modal [data-x]'); await settle(page);
+      const before = await text(page, '.mkid:first-child');
+      await page.click('.mkid:first-child [data-reset]'); await page.click('.modal [data-ok]'); await settle(page); await page.waitForSelector('.mkid');
+      const after = await text(page, '.mkid:first-child');
+      check('site: reset asks first, cancel keeps progress, confirm clears it and keeps the profile (MGMT-04)', resetAsk && !before.includes(' 0 skills started')
+        && after.includes('0 skills started') && after.includes('Alex') && (await page.$$('.mkid')).length === 2, before + ' / ' + after);
+      // Duplicate: add a second "Sam" and both pages say so.
+      await page.goto(url + '#/add'); await page.waitForSelector('#settingsForm');
+      await page.fill('#dname', 'sam'); await page.click('#save'); await page.waitForSelector('.kpis');
+      await page.goto(url + '#/family'); await page.waitForSelector('.kid');
+      const famDup = (await text(page, 'main')).includes('Two profiles have the same name');
+      await page.goto(url + '#/children'); await page.waitForSelector('.mkid');
+      const dups = (await page.$$('.mkid.dup')).length;
+      await uiGate(page, 'manage-390'); await shot(page, 'manage-390');
+      await page.click('.mkid.dup:last-child [data-delete]'); await page.click('.modal [data-ok]'); await settle(page); await page.waitForSelector('.mkid');
+      check('site: same-name profiles are flagged and the extra one can be deleted (MGMT-05)', famDup && dups === 2 && (await page.$$('.mkid')).length === 2 && !(await page.$('.mkid.dup')));
+      await page.click('.crumbs a[href="#/family"]'); await page.waitForSelector('.kid');
+      await page.click('.kid:first-child'); await page.waitForSelector('.kpis');
+      await page.click('.tabs a[href$="/trends"]'); await settle(page);
+      check('site: child pages show a breadcrumb back to Family (NAV-03)', (await text(page, '.crumbs')).startsWith('Family') && await page.isVisible('.crumbs a[href="#/family"]'));
       await page.goto(url + '#/account'); await settle(page);
       check('site: account page has data download (PS-13)', await page.$('#export'));
       await page.goto(url + '#/privacy'); await settle(page);

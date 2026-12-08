@@ -134,6 +134,16 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   await page.evaluate(id => LGCloud.deleteChild(id), c2.id);
   check('cloud: deleting a child removes its progress too', !Object.keys((await fakeDb(page)).docs).some(p => p.includes(c2.id)));
 
+  // Reset (MGMT-04): progress rows go, the profile and its settings stay, and the reset time is recorded in settings.
+  const c3 = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Three', settings: { session_minutes: 15 } }));
+  await page.evaluate(id => LGCloud.pushProgress(id, { skills: { 'numbers.count': { attempts: 5, correct: 4, mastery: 0.5, level: 2 } }, day: { date: '2026-12-07', minutes: 3, stars: 1, sessions: 1, skills: {} }, progress: { id: 'x', stars: 9 } }), c3.id);
+  await page.evaluate(id => LGCloud.resetChildProgress(id), c3.id);
+  const r3 = await page.evaluate(id => LGCloud.getChild(id), c3.id);
+  const left3 = Object.keys((await fakeDb(page)).docs).filter(p => p.includes(c3.id));
+  check('cloud: reset clears progress but keeps the child and settings (MGMT-04)', left3.length === 1 && r3.display_name === 'Three' && r3.settings.session_minutes === 15
+    && r3.settings.progress_reset_at > 0 && r3.progress.resetAt === r3.settings.progress_reset_at && !r3.progress.stars, JSON.stringify(left3));
+  await page.evaluate(id => LGCloud.deleteChild(id), c3.id);
+
   await page.evaluate(() => LGCloud.deleteMyAccount());
   db = await fakeDb(page);
   check('cloud: delete account removes every document and the Google sign-in', !Object.keys(db.docs).length && !db.users.u1 && await page.evaluate(() => LGCloud.session() === null));

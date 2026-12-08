@@ -290,3 +290,36 @@ body[data-theme="street"] .celebrate .big { font-size: 7rem; }
 .part.locked .pp { color: #ffd54f; }
 .part.wrong { animation: shake .4s; border-color: #ff5252; }
 @media (min-width: 700px) and (min-height: 1000px) { .part { font-size: 4.2rem; } .part .pn, .part .pp { font-size: 1.1rem; } .shop-car { font-size: 10rem; } }
+
+/* Kids' menu (NAV-04): a bottom bar with big icon buttons, the way Khan Academy Kids and Duolingo keep the main places one tap away.
+   Hidden during a game and in the grown-ups area. Every button is at least 64px tall for small fingers. */
+.kidnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(10, 16, 32, .92); backdrop-filter: blur(6px); box-shadow: 0 -2px 10px rgba(0,0,0,.25); }
+.kidnav[hidden] { display: none; }
+.kidnav button { flex: 1; max-width: 140px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: none; border: none; border-radius: 16px; color: #fff; cursor: pointer; font: inherit; padding: 4px 2px; }
+.kidnav button[hidden] { display: none; }
+.kidnav .ico { font-size: 1.8rem; line-height: 1; }
+.kidnav .lbl { font-size: .85rem; font-weight: 700; opacity: .9; white-space: nowrap; }
+.kidnav button[aria-current="page"] { background: rgba(255,255,255,.18); box-shadow: inset 0 -3px 0 var(--accent, #ffd23f); }
+.kidnav button:active { transform: scale(.96); }
+.kidnav .grown .lbl { opacity: .7; }
+body.with-nav .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.parent-link.dark { color: #fff; }
+.home-btn.exit { width: auto; padding: 0 16px; font-size: 1.1rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.home-btn.exit span[aria-hidden] { font-size: 1.6rem; }
+
+/* Grown-ups > Children (MGMT-06) */
+.dhead .dmanage { margin-left: auto; }
+.kidcard .sh { display: flex; align-items: center; gap: 12px; }
+.kidcard .av { font-size: 2.2rem; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; background: #f4f6fa; border-radius: 50%; flex: none; }
+.kidcard .grow { flex: 1; min-width: 0; }
+.kidcard h3 { margin: 0 0 2px; }
+.kidcard .row { margin-top: 10px; }
+.kidcard.dup { outline: 2px solid #f0c75a; }
+.kidcard input.rename { flex: 1; min-width: 160px; min-height: 44px; font-size: 1rem; padding: 8px 10px; border: 1px solid #c9d2e0; border-radius: 10px; }
+.confirm2 { margin-top: 10px; background: #fff4f3; border: 1px solid #f2b8b1; border-radius: 12px; padding: 10px 12px; }
+.confirm2 p { margin: 0 0 8px; }
+.pbtn.danger-solid { background: #b3261e; color: #fff; }
+.warn2 { background: #fff6e0; border: 1px solid #f0d58a; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

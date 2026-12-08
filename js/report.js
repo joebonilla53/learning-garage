@@ -120,7 +120,7 @@
   function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
 
   // ---------- Tabs ----------
-  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
+  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['children', 'Children'], ['settings', 'Settings']];
 
   function overview(p, app) {
     const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
@@ -234,11 +234,7 @@
     h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Sound effects<div class="seg"><button data-sound="1" class="' + (p.settings.sound !== false ? 'on' : '') + '">On</button><button data-sound="0" class="' + (p.settings.sound === false ? 'on' : '') + '">Off</button></div></div></div>';
-    h += '<div class="card2"><h3>Children on this tablet</h3><div class="kids">' + Object.values(store.profiles).map(k => {
-      const t = M.THEMES[k.theme] || M.THEMES.cars;
-      return '<div class="kidrow"><span>' + art(t.mascot) + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
-        (k.id === p.id ? '' : '<button class="pbtn ghost" data-switch="' + k.id + '">Switch</button><button class="pbtn ghost danger" data-remove="' + k.id + '">Remove</button>') + '</div>';
-    }).join('') + '</div><div class="row"><input id="newKid" maxlength="20" placeholder="Add a child: first name"><button class="pbtn" data-act="add">Add</button></div></div>';
+    h += '<div class="card2"><h3>Children on this tablet</h3><p class="small">' + Object.keys(store.profiles).length + ' on this tablet. Add, rename, reset or remove a child in the Children tab.</p><button class="pbtn ghost" data-tab="children">Manage children</button></div>';
     const E = window.LGEdition;
     if (E) {
       h += '<div class="card2"><h3>Edition</h3><p class="small">The look of the grown-ups screens and a few words on the home screen, for the whole family. Games and progress are the same in every edition.</p>' + E.pickerHtml();
@@ -246,8 +242,57 @@
       h += '</div>';
     }
     h += '<div class="card2"><h3>Parent account</h3><div id="cloudBox">' + cloudBox(p, C) + '</div></div>';
-    h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button><button class="pbtn ghost danger" data-act="reset">Reset this child\'s progress</button></div></div>';
+    h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button></div></div>';
     return h;
+  }
+
+  // Children on this tablet: every profile with play-as, rename, reset and remove, each destructive step confirmed
+  // in place (MGMT-06). Same pattern as ABCmouse's Parent Section and Khan Academy Kids' parent area.
+  let confirmKid = null; // { id, act } while a confirm panel is open
+  const same = (a, b) => (a.name || '').trim().toLowerCase() === (b.name || '').trim().toLowerCase();
+  function childrenTab(p, app) {
+    const kids = Object.values(app.store.profiles), only = kids.length < 2;
+    const dupIds = kids.filter(k => k.name && kids.some(o => o !== k && same(o, k))).map(k => k.id);
+    let h = '<p class="muted">Every child who plays on this tablet. Tap <b>Play as</b> to hand the tablet to that child.</p>';
+    if (dupIds.length) h += '<div class="card2 warn2" role="status"><b>Two profiles have the same name.</b> If one was made by mistake, keep the one with more stars and remove the other.</div>';
+    h += kids.map(k => {
+      const t = M.THEMES[k.theme] || M.THEMES.cars, last = lastPlayed(k), started = Object.values(k.skills || {}).filter(s => Object.keys(s.items || {}).length).length;
+      const facts = [esc(t.label) + ' theme', k.stars + ' ⭐', started + ' skill' + (started === 1 ? '' : 's') + ' started', last ? 'last played ' + esc(last) : 'not played yet', k.created ? 'added ' + esc(k.created) : '', k.cloudId ? 'synced to the parent account' : ''].filter(Boolean);
+      let row = '<div class="card2 kidcard' + (dupIds.includes(k.id) ? ' dup' : '') + '" data-kid="' + k.id + '"><div class="sh"><span class="av">' + art(t.mascot) + '</span><div class="grow"><h3>' + esc(k.name || 'Player') +
+        (k.id === p.id ? ' <span class="badge b-ok">Playing now</span>' : '') + (dupIds.includes(k.id) ? ' <span class="badge b-mid">Same name</span>' : '') + '</h3><div class="muted small">' + facts.join(' · ') + '</div></div></div>';
+      const c = confirmKid && confirmKid.id === k.id ? confirmKid.act : null;
+      if (c === 'rename') {
+        row += '<div class="row"><label class="sr" for="rn-' + k.id + '">New name</label><input id="rn-' + k.id + '" class="rename" maxlength="20" value="' + esc(k.name) + '"><button class="pbtn" data-kact="rename-ok" data-id="' + k.id + '">Save name</button><button class="pbtn ghost" data-kact="cancel">Cancel</button></div>';
+      } else if (c === 'reset' || c === 'remove') {
+        const n = esc(k.name || 'this child');
+        row += '<div class="confirm2" role="alertdialog" aria-label="Confirm"><p><b>' + (c === 'reset' ? 'Reset ' + n + '\'s progress?' : 'Remove ' + n + ' from this tablet?') + '</b> ' +
+          (c === 'reset' ? 'Skills, stars, prizes and history start over. The name and theme stay.' : 'Their stars and progress on this tablet are erased.') +
+          (k.cloudId ? (c === 'reset' ? ' Their copy on your parent account is reset too.' : ' Their copy on your parent account stays; delete it on the parent website under Manage children.') : '') + ' This can\'t be undone.</p>' +
+          '<button class="pbtn danger-solid" data-kact="' + c + '-ok" data-id="' + k.id + '">' + (c === 'reset' ? 'Yes, reset' : 'Yes, remove') + '</button><button class="pbtn ghost" data-kact="cancel">Cancel</button><p class="small" id="kMsg"></p></div>';
+      } else {
+        row += '<div class="row">' + (k.id === p.id ? '' : '<button class="pbtn" data-kact="play" data-id="' + k.id + '">Play as ' + esc(k.name || 'Player') + '</button>') +
+          '<button class="pbtn ghost" data-kact="rename" data-id="' + k.id + '">Rename</button><button class="pbtn ghost" data-kact="reset" data-id="' + k.id + '">Reset progress</button>' +
+          (only ? '' : '<button class="pbtn ghost danger" data-kact="remove" data-id="' + k.id + '">Remove</button>') + '</div>';
+      }
+      return row + '</div>';
+    }).join('');
+    h += '<div class="card2"><h3>Add a child</h3><div class="row"><label class="sr" for="newKid">First name</label><input id="newKid" maxlength="20" placeholder="First name or nickname"><button class="pbtn" data-act="add">Add</button></div>' +
+      (only ? '<p class="muted small">You can remove a child once there are two or more. To start one child over, use Reset progress.</p>' : '') + '</div>';
+    h += '<div class="card2"><p class="small">Children on your parent account (all devices) are managed on the <a href="' + PARENT_URL + '#/children">parent website</a> under Manage children.</p></div>';
+    return h;
+  }
+  function wireChildren(el, app, again) {
+    el.querySelectorAll('[data-kact]').forEach(b => {
+      b.onclick = async () => {
+        const id = b.dataset.id, act = b.dataset.kact;
+        if (act === 'cancel') { confirmKid = null; return again(); }
+        if (act === 'play') { confirmKid = null; app.switchProfile(id); app.applyTheme(); return app.goHome(); }
+        if (act === 'rename' || act === 'reset' || act === 'remove') { confirmKid = { id, act }; again(); const f = el.querySelector('.rename, .confirm2 .pbtn'); if (f) f.focus(); return; }
+        if (act === 'rename-ok') { const v = el.querySelector('#rn-' + id).value.trim().slice(0, 20); if (v) app.renameProfile(id, v); confirmKid = null; return again(); }
+        if (act === 'reset-ok') { b.disabled = true; try { await app.resetProfile(id); } catch (e) { /* local reset still done */ } confirmKid = null; return again(); }
+        if (act === 'remove-ok') { app.removeProfile(id); confirmKid = null; app.applyTheme(); return again(); }
+      };
+    });
   }
   // Apple logo for the Sign in with Apple button (Apple's style: black button, white logo).
   const APPLE_LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
@@ -274,12 +319,14 @@
   function render(el, p, opts = {}) {
     const tab = opts.tab || 'overview', app = opts.app;
     const t = M.THEMES[p.theme] || M.THEMES.cars;
-    let h = '<div class="dash"><div class="dhead"><span class="av">' + art(t.mascot) + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div></div>';
-    h += '<nav class="tabs">' + TABS.filter(x => app || x[0] !== 'settings').map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
+    let h = '<div class="dash"><div class="dhead"><span class="av">' + art(t.mascot) + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div>' +
+      (app ? '<button class="pbtn ghost dmanage" data-tab="children">' + (Object.keys(app.store.profiles).length > 1 ? 'Switch or manage children' : 'Manage children') + '</button>' : '') + '</div>';
+    h += '<nav class="tabs">' + TABS.filter(x => app || (x[0] !== 'settings' && x[0] !== 'children')).map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
     if (tab === 'overview') h += overview(p, app);
     else if (tab === 'trends') h += trends(p);
     else if (tab === 'checklist') h += checklist(p);
     else if (tab === 'settings') h += settings(p, app);
+    else if (tab === 'children') h += childrenTab(p, app);
     else h += strandTab(p, tab);
     h += '</div></div>';
     el.innerHTML = h;
@@ -288,6 +335,7 @@
     if (!app) return;
     wire(el, app, again);
     if (tab === 'settings') loadCloudKids(el, app, again);
+    if (tab === 'children') wireChildren(el, app, again);
   }
 
   function wire(el, app, again) {
@@ -300,10 +348,7 @@
     on('button[data-edition]', b => { window.LGEdition.set(b.dataset.edition); app.applyTheme(); again(); });
     on('[data-verse]', b => { window.LGEdition.setVerse(b.dataset.verse === '1'); again(); });
     on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
-    on('[data-switch]', b => { app.switchProfile(b.dataset.switch); app.applyTheme(); again(); });
-    on('[data-remove]', b => { if (b.dataset.armed) { app.removeProfile(b.dataset.remove); again(); } else { b.dataset.armed = 1; b.textContent = 'Tap again to remove'; } });
-    on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again(); });
-    on('[data-act="reset"]', b => { if (b.dataset.armed) { app.resetProfile(); again('overview'); } else { b.dataset.armed = 1; b.textContent = 'Tap again to erase this child\'s progress'; } });
+    on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again('children'); });
     on('[data-act="export"]', () => {
       const blob = new Blob([JSON.stringify(app.state, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'learning-garage-progress-' + M.dayKey() + '.json'; a.click();
