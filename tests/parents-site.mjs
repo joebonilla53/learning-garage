@@ -279,6 +279,20 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     check('site: dashboard shows synced progress and flags a struggling skill (PS-07, PS-09)', ov.includes('Extra help with Letter sounds') && (await text(page, '.kpis')).includes('9'));
     await page.goto(url + '#/family'); await page.waitForSelector('.kid');
     check('site: a returning parent is signed in after a reload', (await text(page, 'main')).includes('Jo'));
+    await page.goto(url + '#/children'); await page.waitForSelector('.mkid, .card.empty, .error', { timeout: 5000 }).catch(() => {});
+    check('site: Manage children loads for a signed-in parent (MGMT-01, cloud)', (await page.$$('.mkid')).length === 1 && (await text(page, '.mkid')).includes('Jo'), await text(page, 'main'));
+    // Live bug 2026-12-08: Firestore rules from before family sharing deny invites/, which left every page on "Loading…".
+    await page.addInitScript(() => { window.__fakeOldRules = sessionStorage.getItem('oldRules') === '1'; });
+    await page.evaluate(() => sessionStorage.setItem('oldRules', '1'));
+    await page.reload(); await page.waitForSelector('.mkid, .card.empty, .error', { timeout: 5000 }).catch(() => {});
+    const oldRulesOk = (await page.$$('.mkid')).length === 1;
+    await page.goto(url + '#/family'); await page.waitForSelector('.kid', { timeout: 5000 }).catch(() => {});
+    check('site: with the older Firestore rules, Family and Manage children still load the parent\'s own children', oldRulesOk && (await page.$$('.kid')).length === 1, await text(page, 'main'));
+    // A failure is shown, never an endless "Loading…".
+    await page.evaluate(() => { window.__fakeFbOffline = true; });
+    await page.goto(url + '#/children'); await page.waitForSelector('.card.empty, .error, .mkid', { timeout: 6000 }).catch(() => {});
+    check('site: if loading fails the page says what went wrong instead of "Loading…" forever', !(await page.$('#loading')), await text(page, 'main'));
+    await page.evaluate(() => { window.__fakeFbOffline = false; sessionStorage.removeItem('oldRules'); window.__fakeOldRules = false; });
     await page.goto(url + '#/account'); await settle(page);
     check('site: account shows the Google email and no password settings', (await text(page, 'main')).includes('parent@example.com') && (await text(page, 'main')).includes('Signed in with Google') && !(await page.$('a[href="#/reset"]')));
     await page.waitForSelector('#famEmail');
@@ -294,6 +308,8 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.check('#adult'); await page.click('#google');
     await page.waitForSelector('.kid');
     check('site: the invited parent signs in with Google and sees the same child (FAM-02)', (await text(page, 'main')).includes('Jo'));
+    await page.goto(url + '#/children'); await page.waitForSelector('.mkid, .card.empty, .error', { timeout: 5000 }).catch(() => {});
+    check('site: Manage children loads for the invited parent too (MGMT-01, FAM-02)', (await page.$$('.mkid')).length === 1, await text(page, 'main'));
     await page.goto(url + '#/account'); await page.waitForSelector('#famLeave');
     check('site: the second parent sees who shares the family and can stop sharing (FAM-03)', (await text(page, '#famcard')).includes('parent@example.com'));
     await page.evaluate(() => { window.__fakeGoogleUser = { uid: 'u1', email: 'parent@example.com', displayName: 'Pat' }; });

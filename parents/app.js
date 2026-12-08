@@ -110,17 +110,17 @@
     if (!store && !open[r]) r = '';
     if (store && (r === '' || r === 'welcome' || (r === 'signin' && store.mode === 'cloud'))) r = 'family';
     try {
-      if (r === '' || r === 'welcome') return welcome();
-      if (r === 'signin') return signIn();
-      if (r === 'signup' || r === 'forgot' || r === 'reset') return go('#/signin'); // old email links
-      if (r === 'privacy') return privacy();
-      if (r === 'family') return family();
-      if (r === 'add') return childSettings(null);
-      if (r === 'children') return manageChildren();
-      if (r === 'child') return child(parts[1], parts[2] || 'overview');
-      if (r === 'report') return report(parts[1]);
-      if (r === 'account') return account();
-      return family();
+      if (r === '' || r === 'welcome') return await welcome();
+      if (r === 'signin') return await signIn();
+      if (r === 'signup' || r === 'forgot' || r === 'reset') return await go('#/signin'); // old email links
+      if (r === 'privacy') return await privacy();
+      if (r === 'family') return await family();
+      if (r === 'add') return await childSettings(null);
+      if (r === 'children') return await manageChildren();
+      if (r === 'child') return await child(parts[1], parts[2] || 'overview');
+      if (r === 'report') return await report(parts[1]);
+      if (r === 'account') return await account();
+      return await family();
     } catch (e) { showError(e); }
   }
   function showError(e) {
@@ -128,6 +128,21 @@
     main.innerHTML = '<div class="card empty"><div class="big" aria-hidden="true">⚠️</div><h1>Something went wrong</h1><p>' + esc(e && e.message || e) + '</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
   }
   function paint(html, title) { main.innerHTML = html; setTitle(title); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  // A page never sits on "Loading…" forever: after 15 seconds it says so and offers to try again.
+  var LOADING = '<p class="muted" id="loading">Loading…</p>';
+  function watchLoading() {
+    setTimeout(function () {
+      var l = $('#loading'); if (!l) return;
+      l.outerHTML = '<div class="card empty"><h1>This is taking too long</h1><p>Check the internet connection, then try again.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
+    }, 15000);
+  }
+  // One child's progress failing to load must not blank the whole page: show the profile with no progress instead.
+  function safeView(k) {
+    return store.loadView(k.id).catch(function (e) {
+      if (e && (e.code === 'signed_out' || e.status === 401)) throw e;
+      return { child: LGP.withDefaults(k), skills: {}, days: [], failed: true };
+    });
+  }
 
   // ---------- Welcome & auth ----------
   function welcome() {
@@ -181,9 +196,9 @@
 
   // ---------- Family ----------
   async function family() {
-    paint('<p class="muted">Loading…</p>', 'Family');
+    paint(LOADING, 'Family'); watchLoading();
     var kids = await store.listChildren();
-    var views = await Promise.all(kids.map(function (k) { return store.loadView(k.id); }));
+    var views = await Promise.all(kids.map(function (k) { return safeView(k); }));
     var cards = views.filter(Boolean).map(function (v) {
       var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme);
       return '<a class="card kid" style="--theme:' + t.color + '" href="#/child/' + encodeURIComponent(c.id) + '/overview">' +
@@ -204,7 +219,7 @@
   async function child(id, tab) {
     id = decodeURIComponent(id || '');
     if (tab === 'settings') return childSettings(id);
-    paint('<p class="muted">Loading…</p>', 'Child');
+    paint(LOADING, 'Child'); watchLoading();
     var v = await store.loadView(id);
     if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
     var body = tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
@@ -514,9 +529,9 @@
     });
   }
   async function manageChildren() {
-    paint('<p class="muted">Loading…</p>', 'Manage children');
+    paint(LOADING, 'Manage children'); watchLoading();
     var kids = await store.listChildren();
-    var views = (await Promise.all(kids.map(function (k) { return store.loadView(k.id); }))).filter(Boolean);
+    var views = (await Promise.all(kids.map(function (k) { return safeView(k); }))).filter(Boolean);
     var active = LGCloud.activeChild();
     var all = views.map(function (v) { return v.child; });
     var rows = views.map(function (v) {

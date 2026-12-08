@@ -6,6 +6,7 @@
 //   window.__fakeGoogleUser = { uid, email, displayName }  the account the Google chooser returns (default parent@example.com)
 //   window.__fakeGoogleCancel = true                       the parent closes the Google pop-up
 //   window.__fakeFbOffline = true                          writes and reads fail as Firestore does with no connection
+//   window.__fakeOldRules = true                           invites/ is denied, as with rules published before family sharing
 
 export const FAKE_SDK = String.raw`
 const KEY = '__fakeFb';
@@ -26,6 +27,7 @@ function check(path, q) {
   if (!me) deny();
   const email = String((s.users[me] || {}).email || '').toLowerCase();
   const parts = path.split('/');
+  if (window.__fakeOldRules && parts[0] === 'invites') deny(); // rules published before family sharing
   if (parts[0] === 'invites' && parts.length === 2) {
     const cur = s.docs[path];
     if (!q) { if (parts[1] === email || (cur && cur.family === me)) return; deny(); }
