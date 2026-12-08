@@ -204,3 +204,20 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 .grid.two { align-items: start; }
 .kid .row { flex-wrap: nowrap; }
 .foot { align-items: center; }
+
+/* Breadcrumb (NAV-03) and Manage children (MGMT) */
+.crumbs ol { list-style: none; display: flex; flex-wrap: wrap; gap: .25rem; margin: 0 0 .75rem; padding: 0; font-size: .95rem; }
+.crumbs li { display: flex; align-items: center; }
+.crumbs li + li::before { content: "›"; color: var(--muted, #5b6577); margin: 0 .35rem; }
+.crumbs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 .25rem; font-weight: 600; }
+.crumbs [aria-current] { color: inherit; font-weight: 600; }
+.warnbox { background: #fff6e0; border: 1px solid #f0d58a; margin-bottom: 1rem; }
+.mkids { list-style: none; padding: 0; margin: 0; display: grid; gap: 1rem; }
+.mkid h2 { margin: 0 0 .25rem; font-size: 1.2rem; }
+.mkid.dup { border: 2px solid #f0d58a; }
+.mkid .grow { flex: 1; min-width: 180px; }
+.mkid .mbtns { margin-top: .75rem; }
+.danger-zone .action { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; padding: .75rem 0; border-top: 1px solid var(--line); }
+.danger-zone .action:first-child { border-top: none; }
+.danger-zone .action > div { flex: 1; min-width: 200px; }
+.danger-zone .action p { margin: .25rem 0 0; }

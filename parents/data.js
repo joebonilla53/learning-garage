@@ -245,7 +245,8 @@
           else d[c.id].child = c;
           return c;
         },
-        deleteChild: async function (id) { delete demoData()[id]; }
+        deleteChild: async function (id) { delete demoData()[id]; },
+        resetChild: async function (id) { var d = demoData()[id]; if (d) { d.skills = {}; d.days = []; } }
       };
     }
     if (mode === 'device') {
@@ -275,7 +276,8 @@
         if (active && active.id === saved.id) LGCloud.setActiveChild(saved); // keep this tablet's copy of theme/settings current
         return saved;
       },
-      deleteChild: async function (id) { await LGCloud.deleteChild(id); var a = LGCloud.activeChild(); if (a && a.id === id) LGCloud.setActiveChild(null); }
+      deleteChild: async function (id) { await LGCloud.deleteChild(id); var a = LGCloud.activeChild(); if (a && a.id === id) LGCloud.setActiveChild(null); },
+      resetChild: async function (id) { await LGCloud.resetChildProgress(id); }
     };
   }
 

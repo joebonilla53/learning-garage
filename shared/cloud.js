@@ -164,6 +164,23 @@
       await guard(b.commit());
     }
   }
+  // Erases a child's progress but keeps the profile (name, theme, settings). The reset time goes in settings, which
+  // only grown-ups write, so a tablet that still holds the old progress sees it on its next sync and starts fresh too.
+  async function resetChildProgress(id) {
+    var c = await ctx(), refs = [];
+    for (var name of ['skill_progress', 'daily_activity']) (await guard(c.F.getDocs(sub(c, id, name)))).docs.forEach(function (d) { refs.push(d.ref); });
+    for (var i = 0; i < refs.length; i += 400) {
+      var b = c.F.writeBatch(c.db);
+      refs.slice(i, i + 400).forEach(function (r) { b.delete(r); });
+      await guard(b.commit());
+    }
+    var cur = await getChild(id), at = Date.now();
+    var settings = Object.assign({}, (cur && cur.settings) || {}, { progress_reset_at: at });
+    await guard(c.F.updateDoc(kidDoc(c, id), { progress: { resetAt: at }, settings: settings }));
+    var q = (read(QUEUE_KEY) || []).filter(function (x) { return x.childId !== id; }); write(QUEUE_KEY, q); // drop old progress still waiting to go out
+    var all = read(SUMMARY_KEY) || {}; if (all[id]) { delete all[id]; write(SUMMARY_KEY, all); }
+    return at;
+  }
   async function getSkillProgress(childId) {
     var c = await ctx();
     return (await guard(c.F.getDocs(sub(c, childId, 'skill_progress')))).docs.map(function (d) { return d.data(); });
@@ -270,7 +287,7 @@
     provider: 'firebase', sdkVersion: SDK_VERSION,
     enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange,
     signInWithGoogle: signInWithGoogle, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
-    listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild,
+    listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
