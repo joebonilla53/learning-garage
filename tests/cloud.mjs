@@ -144,6 +144,56 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   await ctx.close();
 }
 
+// ---------- 5. Inside the iPhone/Android app (Capacitor, simulated): sign in with the phone's Google account ----------
+// NAT-01 (docs/STORE-RELEASE.md): no pop-up in the app; the SocialLogin plugin's ID token goes to Firebase instead.
+for (const plat of ['android', 'ios']) {
+  const ctx = await browser.newContext();
+  const page = await ctx.newPage();
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  await useFakeFirebase(page, {});
+  await page.goto(base + 'index.html');
+  await page.setContent('<html><body></body></html>');
+  await page.evaluate(() => localStorage.clear());
+  const setup = async iosId => {
+    await page.evaluate(([p, iosId]) => {
+      window.__native = [];
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => p,
+        nativePromise: (plugin, method, opts) => { window.__native.push({ plugin, method, opts });
+          if (plugin === 'SocialLogin' && method === 'login') return window.__nativeCancel ? Promise.reject(new Error('The user canceled the sign-in flow.')) : Promise.resolve({ provider: 'google', result: { idToken: 'fake-id-token-1' } });
+          return Promise.resolve({}); } };
+      window.LG_CONFIG = { firebase: { apiKey: 'k', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:1:web:x' }, googleWebClientId: 'web-123.apps.googleusercontent.com', googleIosClientId: iosId };
+    }, [plat, iosId]);
+    await page.addScriptTag({ content: cloudSrc });
+  };
+  await setup('');
+  if (plat === 'ios') {
+    const code = await page.evaluate(() => LGCloud.signInWithGoogle().then(() => 'ok', e => e.code));
+    check('NAT-01 iOS app without an iOS client ID says to use the parent website (no broken Google button)', code === 'native_not_configured');
+    await page.setContent('<html><body></body></html>');
+    await setup('ios-456.apps.googleusercontent.com');
+  }
+  const s = await page.evaluate(() => LGCloud.signInWithGoogle());
+  const calls = await page.evaluate(() => window.__native);
+  const init = calls.find(c => c.method === 'initialize');
+  const db = await fakeDb(page);
+  const rightClient = plat === 'ios' ? init && init.opts.google.iOSClientId === 'ios-456.apps.googleusercontent.com' && init.opts.google.iOSServerClientId === 'web-123.apps.googleusercontent.com'
+    : init && init.opts.google.webClientId === 'web-123.apps.googleusercontent.com';
+  check(`NAT-01 ${plat} app signs in with the phone's Google account and Firebase credential`, s && s.user.email === 'parent@example.com' && rightClient
+    && db.calls.some(c => c.op === 'initializeAuth') && db.calls.some(c => c.op === 'signInWithCredential') && !db.calls.some(c => c.op === 'signInWithPopup'));
+  await page.evaluate(() => LGCloud.signOut());
+  check(`NAT-01 ${plat} sign out also signs out of Google in the app`, (await page.evaluate(() => window.__native)).some(c => c.method === 'logout') && await page.evaluate(() => LGCloud.session() === null));
+  await page.evaluate(() => { window.__nativeCancel = true; });
+  const cancel = await page.evaluate(() => LGCloud.signInWithGoogle().then(() => 'ok', e => e.code));
+  check(`NAT-01 ${plat} cancelled sign-in gives a friendly message`, cancel === 'auth/user-cancelled');
+  check(`NAT-01 ${plat} no script errors`, errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+{
+  const cfg = await readFile(join(root, 'shared/config.js'), 'utf8');
+  const w = {}; new Function('window', cfg)(w);
+  check('NAT-01 config has the Firebase web OAuth client for the Android app', /^\d+-\w+\.apps\.googleusercontent\.com$/.test(w.LG_CONFIG.googleWebClientId || ''));
+}
+
 await browser.close();
 server.close();
 const failed = results.filter(r => !r.ok);

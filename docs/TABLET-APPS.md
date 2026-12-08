@@ -1,5 +1,7 @@
 # Tablet apps: Android, Fire and iPad
 
+> Phones (iPhone, Android phones) and the Google Play / App Store steps are in [STORE-RELEASE.md](STORE-RELEASE.md). J-T4 and J-T5 below are superseded by its P and A steps.
+
 Lane: learning-garage · tablet packaging · owner: Joe (decisions), Claude (build) · v1.0, 2026-12-06
 
 One codebase, three ways onto a tablet:

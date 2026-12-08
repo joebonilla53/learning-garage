@@ -53,12 +53,15 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 }
 
 // TAB-02: kid screens fit common tablets in portrait without long scrolling; answer buttons stay big
-const tablets = { 'iPad 9.7in': [768, 1024], 'iPad 10th gen': [820, 1180], 'Fire HD 10': [800, 1280], 'Galaxy Tab A': [800, 1280] };
+// PHN-01 (docs/STORE-RELEASE.md): the same screens fit phones, since the apps ship to iPhone and Android phones too.
+const tablets = { 'iPad 9.7in': [768, 1024], 'iPad 10th gen': [820, 1180], 'Fire HD 10': [800, 1280], 'Galaxy Tab A': [800, 1280],
+  'PHN-01 iPhone SE': [375, 667], 'PHN-01 iPhone 15': [393, 852], 'PHN-01 Pixel 8': [412, 915], 'PHN-01 small Android': [360, 640] };
 for (const [name, [width, height]] of Object.entries(tablets)) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   await page.goto(base + 'index.html');
   const tooTall = [];
-  for (const label of ['Letters', 'Sounds', 'Words', 'Numbers']) {
+  // Numbers lists ten games, so on a phone it is a menu that scrolls; the other screens must fit.
+  for (const label of width < 500 ? ['Letters', 'Sounds', 'Words'] : ['Letters', 'Sounds', 'Words', 'Numbers']) {
     await page.click(`#home button:has-text("${label}")`);
     await page.waitForTimeout(300);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -103,6 +106,28 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
   const after = await page.$eval('.screen.active', e => e.id);
   check('TAB-03 Android back button goes home instead of closing the app', before !== 'home' && after === 'home', `${before} -> ${after}`);
   check('TAB-03 no errors in app mode', errors.length === 0, errors.slice(0, 2).join(' | '));
+  await page.close();
+}
+
+// NAT-01 (docs/STORE-RELEASE.md): Grown-ups → Settings offers Google sign-in in the Android app (its OAuth client is in
+// shared/config.js), and the iPhone app says "use the parent website" until its iOS client ID is added.
+for (const plat of ['android', 'ios']) {
+  const page = await browser.newPage({ viewport: { width: 412, height: 915 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://www.gstatic.com/**', r => r.abort());
+  await page.addInitScript(p => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => p,
+      nativePromise: () => Promise.resolve({}), addListener: () => ({ remove() {} }) };
+  }, plat);
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => LGApp.openParent('settings'));
+  await page.waitForTimeout(300);
+  const ios = await page.evaluate(() => (window.LG_CONFIG || {}).googleIosClientId);
+  const btn = await page.locator('[data-act="signin"]').count();
+  const want = plat === 'android' || !!ios;
+  check(`NAT-01 ${plat} app ${want ? 'shows Sign in with Google' : 'points to the parent website'} in Grown-ups`, want ? btn === 1 : btn === 0 && await page.locator('text=parent website').count() > 0);
+  check(`NAT-01 ${plat} no errors in Grown-ups`, errors.length === 0, errors.slice(0, 2).join(' | '));
   await page.close();
 }
 

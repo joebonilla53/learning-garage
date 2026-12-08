@@ -33,7 +33,19 @@ function userObj(u) { return u ? { uid: u.uid, email: u.email, displayName: u.di
 function notify() { const u = userObj(load().users[load().uid]); g.listeners.forEach(fn => fn(u)); }
 const authObj = { get currentUser() { const s = load(); return userObj(s.users[s.uid]); } };
 export function getAuth() { return authObj; }
-export class GoogleAuthProvider { constructor() { this.providerId = 'google.com'; this.params = {}; } setCustomParameters(p) { this.params = p; return this; } }
+// Native apps: initializeAuth with IndexedDB persistence, then signInWithCredential(GoogleAuthProvider.credential(idToken)).
+export const indexedDBLocalPersistence = { type: 'LOCAL', name: 'indexedDB' };
+export function initializeAuth(app, deps) { authObj.persistence = deps && deps.persistence; load(); const s = load(); s.calls.push({ op: 'initializeAuth', path: '' }); save(s); return authObj; }
+export class GoogleAuthProvider { constructor() { this.providerId = 'google.com'; this.params = {}; } setCustomParameters(p) { this.params = p; return this; }
+  static credential(idToken) { if (!idToken) throw err('auth/argument-error'); return { providerId: 'google.com', idToken }; } }
+export async function signInWithCredential(auth, cred) {
+  if (!cred || cred.providerId !== 'google.com' || !/^fake-id-token/.test(cred.idToken)) throw err('auth/invalid-credential');
+  const u = window.__fakeGoogleUser || { uid: 'u1', email: 'parent@example.com', displayName: 'Pat Parent' };
+  const s = load(); s.users[u.uid] = u; s.uid = u.uid; s.calls.push({ op: 'signInWithCredential', path: '', uid: u.uid }); save(s);
+  notify();
+  return { user: userObj(u), providerId: 'google.com' };
+}
+export async function reauthenticateWithCredential(user) { return { user }; }
 export async function signInWithPopup(auth, provider) {
   if (window.__fakeGoogleCancel) throw err('auth/popup-closed-by-user', 'Firebase: Error (auth/popup-closed-by-user).');
   if (!(provider instanceof GoogleAuthProvider)) throw err('auth/argument-error');

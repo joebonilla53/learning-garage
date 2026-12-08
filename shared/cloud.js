@@ -54,9 +54,11 @@
       sdk = Promise.all([import(b + 'firebase-app.js'), import(b + 'firebase-auth.js'), import(b + 'firebase-firestore.js')]).then(async function (m) {
         var A = m[0], Au = m[1], F = m[2];
         var app = A.initializeApp(fb());
-        var auth = Au.getAuth(app);
+        // Inside the iPhone/Android app there are no pop-ups or redirects: keep the sign-in in IndexedDB and sign in
+        // with the phone's own Google account chooser instead (nativeGoogleCredential below).
+        var auth = isNative() ? Au.initializeAuth(app, { persistence: [Au.indexedDBLocalPersistence] }) : Au.getAuth(app);
         var db = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
-        try { await Au.getRedirectResult(auth); } catch (e) { /* a failed redirect sign-in just leaves the parent signed out */ }
+        if (!isNative()) { try { await Au.getRedirectResult(auth); } catch (e) { /* a failed redirect sign-in just leaves the parent signed out */ } }
         await new Promise(function (resolve) {
           var first = true;
           Au.onAuthStateChanged(auth, function (u) { mirror(u); if (first) { first = false; resolve(); } });
@@ -81,9 +83,49 @@
   }
   function session() { return enabled() ? read(SESSION_KEY) : null; }
   function provider(s) { var p = new s.Au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; }
+  // ---------- Native apps (Capacitor, iPhone/iPad/Android) ----------
+  // The web pop-up can't run inside the app, so the app asks the phone for a Google ID token
+  // (@capgo/capacitor-social-login: Credential Manager on Android, Google Sign-In on iOS) and hands it to Firebase.
+  function cap() { return window.Capacitor; }
+  function isNative() { var C = cap(); return !!(C && C.isNativePlatform && C.isNativePlatform()); }
+  function platform() { return isNative() ? cap().getPlatform() : 'web'; }
+  var nativeInit = null;
+  function nativeGoogleReady() {
+    var c = cfg(), opts = { mode: 'online' };
+    if (!c.googleWebClientId) return Promise.reject(CloudError('Google sign-in is not switched on in the app yet. You can sign in on the parent website for now.', 0, 'native_not_configured'));
+    if (platform() === 'ios') {
+      if (!c.googleIosClientId) return Promise.reject(CloudError('Google sign-in is not switched on in the iPhone app yet. You can sign in on the parent website for now.', 0, 'native_not_configured'));
+      opts.iOSClientId = c.googleIosClientId; opts.iOSServerClientId = c.googleWebClientId;
+    } else {
+      opts.webClientId = c.googleWebClientId;
+      opts.skipAuthOnlyAuthorizationAfterSignIn = true;   // only the ID token is needed; avoids a known hang on stock BridgeActivity
+    }
+    if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', { google: opts }).catch(function (e) { nativeInit = null; throw e; });
+    return nativeInit;
+  }
+  async function nativeGoogleCredential(s) {
+    await nativeGoogleReady();
+    var r;
+    try { r = await cap().nativePromise('SocialLogin', 'login', { provider: 'google', options: {} }); }
+    catch (e) {
+      var msg = String(e && (e.message || e.code) || e);
+      if (/cancel/i.test(msg)) throw CloudError('Sign-in was cancelled. Tap the button to try again.', 0, 'auth/user-cancelled');
+      throw CloudError('Google sign-in did not finish (' + msg + ').', 0, 'native_failed');
+    }
+    var token = r && r.result && r.result.idToken;
+    if (!token) throw CloudError('Google sign-in did not return an account. Please try again.', 0, 'native_failed');
+    return s.Au.GoogleAuthProvider.credential(token);
+  }
+
   // Opens Google's account chooser. Falls back to a full-page redirect where pop-ups are blocked (some tablet browsers).
   async function signInWithGoogle() {
     var s = await load();
+    if (isNative()) {
+      try {
+        var res = await s.Au.signInWithCredential(s.auth, await nativeGoogleCredential(s));
+        mirror(res.user); flush(); return session();
+      } catch (e) { throw wrap(e); }
+    }
     try {
       var r = await s.Au.signInWithPopup(s.auth, provider(s));
       mirror(r.user);
@@ -99,6 +141,7 @@
   }
   async function signOut() {
     try { if (sdk) { var s = await load(); await s.Au.signOut(s.auth); } } catch (e) { /* signing out locally is what matters */ }
+    if (isNative() && nativeInit) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'google' }); } catch (e) { /* the phone keeps its own Google account either way */ } }
     write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); emit();
   }
   async function currentUser() { var s = session(); return s ? s.user : null; }
@@ -182,7 +225,8 @@
     await guard(c.F.deleteDoc(parentDoc(c)));
     try { await c.s.Au.deleteUser(c.user); } catch (e) {
       if (e && e.code === 'auth/requires-recent-login') {
-        await guard(c.s.Au.reauthenticateWithPopup(c.user, provider(c.s)));
+        if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(c.user, await nativeGoogleCredential(c.s)));
+        else await guard(c.s.Au.reauthenticateWithPopup(c.user, provider(c.s)));
         await guard(c.s.Au.deleteUser(c.s.auth.currentUser));
       } else throw wrap(e);
     }

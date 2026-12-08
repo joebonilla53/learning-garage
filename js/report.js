@@ -253,14 +253,17 @@
     if (!C || !C.enabled || !C.enabled()) return '<p class="small">Parent accounts are not switched on yet. When they are, you can sign in here to see progress on the parent website from any phone or computer and keep it safe if the tablet is lost.</p><a class="pbtn ghost" href="' + PARENT_URL + '">Open the parent website</a>';
     const s = C.session();
     if (!s) {
-      const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-      if (native) return '<p class="small">Parent sign-in works in the web version of Learning Garage for now. Open <a href="' + PARENT_URL + '">the parent website</a> to see progress.</p>';
+      const Cap = window.Capacitor, native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
+      const cfg = window.LG_CONFIG || {};
+      // In the phone/tablet apps, Google sign-in needs the app's OAuth client IDs (docs/STORE-RELEASE.md P2, A4).
+      const nativeReady = native && cfg.googleWebClientId && (Cap.getPlatform() !== 'ios' || cfg.googleIosClientId);
+      if (native && !nativeReady) return '<p class="small">Parent sign-in works in the web version of Learning Garage for now. Open <a href="' + PARENT_URL + '">the parent website</a> to see progress.</p>';
       return '<p class="small">Sign in with your Google account to back up progress and see it on the parent website. New here? Signing in creates your free parent account.</p><button class="pbtn" data-act="signin">Sign in with Google</button><p id="cMsg" class="small"></p>';
     }
     let h = '<p class="small">Signed in' + (s.user && s.user.email ? ' as <b>' + esc(s.user.email) + '</b>' : '') + '. ' + (p.cloudId ? 'This child is linked and syncs automatically.' : 'Link this child to a child on your account:') + '</p>';
     if (!p.cloudId) h += '<div id="cKids" class="kids"><p class="muted small">Loading…</p></div><button class="pbtn ghost" data-act="cnew">Add this child to my account</button>';
     else h += '<button class="pbtn ghost" data-act="csync">Sync now</button> <button class="pbtn ghost" data-act="cunlink">Unlink</button>';
-    return h + ' <button class="pbtn ghost" data-act="signout">Sign out</button><p id="cMsg" class="small"></p>';
+    return h + ' <button class="pbtn ghost" data-act="signout">Sign out</button> <button class="pbtn ghost danger" data-act="cdelete">Delete my account</button><p id="cMsg" class="small"></p>';
   }
 
   function render(el, p, opts = {}) {
@@ -305,6 +308,11 @@
     const run = async (fn, okText) => { try { msg('Working…'); await fn(); msg(okText || ''); again(); } catch (e) { msg(e.message || 'Something went wrong.'); } };
     on('[data-act="signin"]', () => run(() => C.signInWithGoogle()));
     on('[data-act="signout"]', () => run(() => C.signOut()));
+    // App Store rule 5.1.1(v): an app that lets parents create an account must let them delete it in the app too.
+    on('[data-act="cdelete"]', b => {
+      if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to delete your account, every child on it and all synced progress'; return; }
+      run(async () => { await C.deleteMyAccount(); delete app.state.cloudId; app.save(); }, 'Your account was deleted.');
+    });
     on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
     on('[data-act="cnew"]', () => run(async () => {

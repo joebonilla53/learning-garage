@@ -16,5 +16,11 @@ window.LG_CONFIG = {
     storageBucket: 'core-period-476615-t1.firebasestorage.app',
     messagingSenderId: '436564787411',
     appId: '1:436564787411:web:01979801cb5793bdcf1426'
-  }
+  },
+  // Sign in with Google inside the iPhone/iPad/Android apps (docs/STORE-RELEASE.md, step "Google sign-in in the apps").
+  // Web client: Firebase's own "Web client (auto created by Google Service)" OAuth client. Public, like the values above.
+  googleWebClientId: '436564787411-jsskljiarulvp58mfjptjmp958aft1g1.apps.googleusercontent.com',
+  // iOS client: created when you add an iOS app in Firebase (or an "iOS" OAuth client in Google Cloud). Blank = the
+  // iPhone app shows "sign in on the parent website for now" instead of a Google button that can't work.
+  googleIosClientId: ''
 };
