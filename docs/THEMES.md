@@ -11,17 +11,25 @@ website's list in `parents/data.js`, wash names in `js/fun.js`.
 |---|---|---|
 | cars | Race cars | default |
 | street | Street racers | real-style sports cars + Tune Shop |
-| fairies, space, animals, dinos, ocean | | original set |
+| fairies | Princess castle | crowns, ponies, flowers (id kept; was a fairy/unicorn theme) |
+| space, animals, dinos, ocean | | original set |
 | farm | Farm friends | top toddler topic (animal sounds) |
 | builders | Construction crew | diggers, cranes, tools |
 | bakery | Sweet bakery | cupcakes, cookies, baking |
 | sports | Sports stars | balls, medals, big game |
 | heroes | Super helpers | everyday helpers + hero power (original, no franchise characters) |
-| pirates | Pirate treasure | maps, parrots, treasure |
+| pirates | Treasure island | maps, parrots, treasure (explorers, no skull flags) |
 | bugs | Bug garden | ladybugs, bees, flowers |
 
 All art is emoji the device already has (Emoji 11 or older, so old Fire tablets draw them) plus our own SVG. No
 characters or names from existing shows, films or brands.
+
+## Family values rule (Joe, 2026-12-09)
+
+No magic or anything against the family's Christian values anywhere in the kids' app: no fairies, unicorns, dragons,
+mermaids, aliens or UFOs, wizards, witches, spells, ghosts, monsters, skulls, luck charms or "magic" wording.
+`tests/themes.mjs` scans every theme, story and kid-facing word list for these. Prizes renamed for this rule carry
+over through `RENAMED` in `js/model.js`.
 
 ## Bible-story themes (Lamplight edition, or opt-in)
 

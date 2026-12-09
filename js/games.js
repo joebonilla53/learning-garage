@@ -17,11 +17,11 @@
     bus:'🚌', banana:'🍌', sun:'☀️', mop:'🧹', monkey:'🐵', milk:'🥛', map:'🗺️', duck:'🦆', drum:'🥁', dinosaur:'🦕', door:'🚪',
     pig:'🐷', pizza:'🍕', penguin:'🐧', tiger:'🐯', turtle:'🐢', tomato:'🍅', tent:'⛺', fire:'🔥', foot:'🦶', rabbit:'🐰',
     robot:'🤖', rocket:'🚀', horse:'🐴', heart:'❤️', lion:'🦁', lemon:'🍋', leaf:'🍃', lips:'👄', nut:'🥜', nine:'9️⃣', net:'🥅',
-    gift:'🎁', ghost:'👻', guitar:'🎸', gorilla:'🦍', kite:'🪁', watermelon:'🍉', whale:'🐳', web:'🕸️', wolf:'🐺', juice:'🧃',
+    gift:'🎁', grapes:'🍇', guitar:'🎸', gorilla:'🦍', kite:'🪁', watermelon:'🍉', whale:'🐳', web:'🕸️', wolf:'🐺', juice:'🧃',
     jeans:'👖', van:'🚐', violin:'🎻', volcano:'🌋', zebra:'🦓', zero:'0️⃣', apple:'🍎', cookie:'🍪', elephant:'🐘', butterfly:'🦋',
     octopus:'🐙', umbrella:'☂️', kangaroo:'🦘', helicopter:'🚁', motorcycle:'🏍️', caterpillar:'🐛', avocado:'🥑', cupcake:'🧁',
     rainbow:'🌈', sunflower:'🌻', popcorn:'🍿', football:'🏈', snowman:'⛄', firetruck:'🚒', ladybug:'🐞', pancake:'🥞',
-    hotdog:'🌭', mailbox:'📫', pencil:'✏️', pumpkin:'🎃', cactus:'🌵', carrot:'🥕', can:'🥫', pan:'🍳', bag:'👜', cap:'🧢',
+    hotdog:'🌭', mailbox:'📫', pencil:'✏️', basket:'🧺', cactus:'🌵', carrot:'🥕', can:'🥫', pan:'🍳', bag:'👜', cap:'🧢',
     six:'6️⃣', lip:'👄', pin:'📌', bin:'🗑️', pot:'🍲', hot:'🔥', leg:'🦵', bug:'🐛', cup:'🥤', tub:'🛁', egg:'🥚', insect:'🐜',
     queen:'👑', octo:'🐙', yoyo:'🪀', yarn:'🧶', xylophone:'🎼', ox:'🐂', igloo:'🧊', jam:'🍯', goat2:'🐐'
   };
@@ -40,7 +40,7 @@
   const STARTS = { b:['bus','bear','banana','bee','boat'], s:['sun','socks','snake','star','spoon'], m:['moon','mouse','monkey','milk','map'],
     d:['dog','duck','drum','dinosaur','door'], p:['pig','pizza','pear','pen','penguin'], t:['tiger','turtle','tomato','tent','ten'],
     f:['fish','fox','frog','fire','foot'], r:['rabbit','rain','ring','robot','rocket'], h:['hat','horse','house','hen','heart'],
-    l:['lion','lemon','leaf','lock','lips'], n:['nose','nut','nine','net'], g:['goat','gift','ghost','guitar','gorilla'],
+    l:['lion','lemon','leaf','lock','lips'], n:['nose','nut','nine','net'], g:['goat','gift','grapes','guitar','gorilla'],
     k:['cat','car','cake','key','kite'], w:['watermelon','whale','web','wolf'], j:['juice','jeans'], v:['van','violin','volcano'], z:['zebra','zero'] };
   const SYL = { car:['car'], dog:['dog'], sun:['sun'], fish:['fish'], bus:['bus'], cake:['cake'], rocket:['rock','et'], pizza:['pizz','a'],
     tiger:['ti','ger'], monkey:['mon','key'], apple:['ap','ple'], robot:['ro','bot'], banana:['ba','na','na'], dinosaur:['di','no','saur'],
@@ -50,7 +50,7 @@
   const BLEND = { cupcake:['cup','cake'], rainbow:['rain','bow'], sunflower:['sun','flower'], popcorn:['pop','corn'], football:['foot','ball'],
     snowman:['snow','man'], butterfly:['butter','fly'], firetruck:['fire','truck'], ladybug:['lady','bug'], pancake:['pan','cake'],
     hotdog:['hot','dog'], mailbox:['mail','box'], rocket:['rock','it'], robot:['row','bot'], pencil:['pen','sill'], monkey:['monk','key'],
-    penguin:['pen','gwin'], pumpkin:['pump','kin'], cactus:['cack','tus'], carrot:['care','it'] };
+    penguin:['pen','gwin'], basket:['bas','ket'], cactus:['cack','tus'], carrot:['care','it'] };
 
   const opt = (key, html, cls) => ({ key: String(key), html, cls });
   const theme = p => M.THEMES[p.theme] || M.THEMES.cars;

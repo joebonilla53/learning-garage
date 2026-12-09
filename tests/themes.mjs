@@ -64,6 +64,18 @@ const art = await page.evaluate(() => JSON.stringify([Object.values(LGModel.THEM
 const found = TOO_NEW.filter(e => art.includes(e));
 check('THM-01 no very new emoji in themes or stories', !found.length, found.join(' '));
 
+// Family values rule: no magic or similar in anything a child sees (themes, stories, games, praise, wash names).
+const BANNED = /\b(magic\w*|wizards?|witch(es)?|fairy|fairies|unicorns?|dragons?|merperson|mermaids?|aliens?|ghosts?|monsters?|zombies?|vampires?|genies?|potions?|wands?|lucky|skulls?)\b|🦄|🧚|🐉|🧜|👽|👾|🛸|👻|🔮|🧙|🧞|🧛|🧟|🎃|💀|☠/i;
+const kidText = await page.evaluate(() => JSON.stringify([Object.values(LGModel.THEMES).map(t => [t.label, t.place, t.mascot, t.mover, t.finish, t.drive, t.things, t.cheers, t.collect]),
+  LGStories.STORIES, LGFun.LINES, Object.keys(LGModel.THEMES).map(id => LGFun.washFor(id)), window.LG_SKILLS]));
+const gamesSrc = await readFile(join(root, 'js/games.js'), 'utf8');
+const hit = (kidText.match(BANNED) || gamesSrc.match(BANNED) || [])[0];
+check('THM-05 no magic or similar content anywhere a child looks', !hit, hit || '');
+const migrated = await page.evaluate(() => LGModel.fixGarage(['fairies:🦄', 'fairies:🐴', 'space:👽', 'cars:🚗']));
+check('THM-05 prizes from removed pictures carry over', JSON.stringify(migrated) === JSON.stringify(['fairies:🐴', 'space:📡', 'cars:🚗']), migrated.join(' '));
+const pdataV = await readFile(join(root, 'parents/data.js'), 'utf8');
+check('THM-05 parent website theme list and pictures are clean too', !BANNED.test(pdataV.slice(pdataV.indexOf('var THEMES'), pdataV.indexOf('var AGE_BANDS')).replace(/id: '\w+'/g, '')));
+
 // The parent website lists the same themes, with the Bible ones marked.
 const pdata = await readFile(join(root, 'parents/data.js'), 'utf8');
 const missingP = ids.filter(id => !pdata.includes("id: '" + id + "'"));
