@@ -110,3 +110,11 @@ Joe gate for editions:
 - [x] **J-E1 Merge PR #6** (Joe, 2026-12-07: "merge").
 - [ ] **J-E2 Tablet look (5 min):** open the app with `?edition=faith`, check home and Grown-ups, then switch back to Classic in Grown-ups → Settings.
 - [ ] **J-E3 Brand names:** "Lamplight" and the tagline are still proposals (one-line change in `shared/editions.js`).
+
+## 11. Game modules: Feelings, Wonder, Music, Puzzle pieces, Nitro, Pit Crew jobs (2026-12-09)
+Ask (Joe, 2026-12-09): research industry best practice and what is popular, then build more modules that feel like a game and still teach. Research, design and REQs MOD-01..09: `docs/GAME-MODULES.md`. Tests: `tests/modules.mjs` (17 checks, part of `npm test`).
+
+Joe gate for game modules:
+- [ ] **J-M1 Merge the game-modules PR** (Claude asks on a decision card; the live site and the Android APK update on merge).
+- [ ] **J-M2 Play test with Luisito (10 min):** one Today's Drive, one Echo beats game, one Sink or float. Note what he skips or asks for again.
+- [ ] **J-M3 Reward pace:** bonus stars add up to about 11 a day. Keep, or lower so real prizes don't come faster?

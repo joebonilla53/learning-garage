@@ -17,6 +17,9 @@
     if (skillId === 'numbers.next') { const k = item[0], v = +item.slice(1); return k === 'n' ? (v - 1) + '→' + v : k === 'b' ? (v + 1) + '→' + v : (v - 10) + '→' + v; }
     if (skillId === 'numbers.compare') return item.slice(1).replace('-', ' vs ');
     if (skillId === 'numbers.make10') return item + '+?=10';
+    if (skillId === 'music.beat') return item.replace(/x/g, '●').replace(/-/g, ' ');
+    if (skillId === 'wonder.weather' && item.startsWith('w-')) return item.slice(2) + ' → gear';
+    if (skillId === 'shapes.puzzle') return item.replace('@', ' turned ').replace(/ turned 0$/, '') + (item.includes('@') && !item.endsWith('@0') ? '°' : '');
     return item;
   }
 
@@ -25,6 +28,9 @@
     sounds: 'Rhyme in the car ("cat, hat, ...?"). Clap the parts of family names. "I spy something that starts with /m/."',
     words: 'Point to sight words in bedtime books. Read short words together by sounding them out, then blending them fast.',
     numbers: 'Count toy cars, stairs and snacks, touching each one. Ask "How many now?" after adding or taking one away.',
+    feelings: 'Name feelings out loud during the day ("You look frustrated. Want to take three big breaths?"). Read a picture book and ask how a character feels and why.',
+    wonder: 'Test sink or float in the bath or sink with spoons, fruit and toys: guess first, then try. Roll toy cars down a board propped on books, then make it steeper. Check the weather each morning and pick clothes together.',
+    music: 'Clap or drum a short beat on the table and take turns copying it. March to music, then switch to tiptoes when it gets quiet. Sing high like a bird and low like a bear.',
     shapes: 'Go on a shape hunt: wheels are circles, windows are rectangles, a stop sign is an octagon. Make patterns with blocks or toy cars (red, blue, red, blue...).'
   };
   const CHECKLIST = [
@@ -44,8 +50,18 @@
     ['Adds and takes away within 10 (fluent within 5)', 'K.OA.1, 2, 5', ['numbers.add', 'numbers.sub']],
     ['Finds the number that makes 10', 'K.OA.4', ['numbers.make10']],
     ['Names flat and solid shapes', 'K.G.2, K.G.3', ['shapes.shapes']],
-    ['Continues a repeating pattern', 'Early algebra', ['shapes.patterns']]
+    ['Continues a repeating pattern', 'Early algebra', ['shapes.patterns']],
+    ['Fits shapes into spaces and turns them to fit', 'K.G.4, K.G.6', ['shapes.puzzle']],
+    ['Names feelings and recognizes them in others', 'ELOF social-emotional; CASEL', ['feelings.faces', 'feelings.stories']],
+    ['Chooses kind and calm ways to handle problems', 'ELOF self-regulation, relationships', ['feelings.kind']],
+    ['Tells living from non-living things', 'NGSS K-LS1-1', ['wonder.living']],
+    ['Predicts and tests (sink or float)', 'Science practices', ['wonder.float']],
+    ['Describes the weather and how to get ready for it', 'NGSS K-ESS2-1, K-ESS3-2', ['wonder.weather']],
+    ['Knows pushes and pulls change how things move', 'NGSS K-PS2-1, K-PS2-2', ['wonder.motion']],
+    ['Keeps and copies a steady beat', 'NCAS music, K', ['music.beat']],
+    ['Hears high/low, up/down, fast/slow, loud/soft', 'NCAS MU:Re7.2.K', ['music.sounds']]
   ];
+  const WHOLE_CHILD = ['shapes.puzzle', 'feelings.faces', 'feelings.kind', 'wonder.living', 'wonder.float', 'wonder.weather', 'wonder.motion', 'music.beat', 'music.sounds'];
   const OFF_SCREEN = ['Writing letters and their own name (handwriting, L.K.1a)', 'Listening to stories and retelling them (RL.K.2)',
     'Comparing lengths and weights with real objects (K.MD.1, K.MD.2)', 'Sorting objects into groups and counting each group (K.MD.3)'];
 
@@ -120,7 +136,7 @@
   function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
 
   // ---------- Tabs ----------
-  const TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['children', 'Children'], ['settings', 'Settings']];
+  const TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['feelings', 'Feelings'], ['wonder', 'Wonder'], ['music', 'Music'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['children', 'Children'], ['settings', 'Settings']];
 
   function overview(p, app) {
     const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
@@ -138,6 +154,8 @@
     h += '<div class="tile"><div class="k">Items mastered</div><div class="v">' + mastered + '<small> of ' + totalItems + '</small></div>' + delta(mastered, masteredWeekAgo) + '</div>';
     h += '</div>';
     const last = lastPlayed(p);
+    const wk = w.days.reduce((a, d) => { const x = p.days[d] || {}; return [a[0] + (x.missions || 0), Math.max(a[1], x.best || 0)]; }, [0, 0]);
+    h += '<p class="muted">Pit Crew missions this week: ' + wk[0] + ' · Longest run of first-try right answers: ' + wk[1] + ' (a sign of focus and persistence)</p>';
     h += '<p class="muted">Last played: ' + (last ? esc(last) : 'not yet') + ' · Streak: ' + streak(p) + ' day' + (streak(p) === 1 ? '' : 's') + ' · Stars: ' + p.stars + '</p>';
     h += '<div class="card2"><h3>Mastery by area</h3>';
     LG_STRANDS.forEach(s => {
@@ -153,12 +171,12 @@
     const sight = p.skills['words.sight'];
     if (sight) h += '<p>Sight words: week ' + sight.level + ' of ' + LG_SKILL['words.sight'].levels.length + (sight.done ? ' (all passed 🏆)' : '') + '. Last Word Race: ' + (p.races.length ? esc(p.races[p.races.length - 1].date) + ', ' + p.races[p.races.length - 1].c + ' of ' + p.races[p.races.length - 1].n + (p.races[p.races.length - 1].pass ? ' (passed)' : ' (not yet)') : 'not taken yet') + '.</p>';
     h += '</div>';
-    if (app) h += '<div class="card2"><h3>Check on learning</h3><p>A check-up is 16 mixed questions at your child\'s current levels, with no hints, so it shows what they can do on their own. Hand the tablet over and tap start.</p><button class="pbtn" data-act="checkup">Start a check-up</button></div>';
+    if (app) h += '<div class="card2"><h3>Check on learning</h3><p>A check-up is 16 mixed questions at your child\'s current levels (plus 2 each for Feelings, Wonder and Music once they have been played), with no hints, so it shows what they can do on their own. Hand the tablet over and tap start.</p><button class="pbtn" data-act="checkup">Start a check-up</button></div>';
     return h;
   }
 
   function strandTab(p, tabId) {
-    const strandId = tabId === 'shapes' ? 'numbers' : tabId;
+    const strandId = tabId === 'shapes' ? 'numbers' : tabId; // the Shapes tab holds the shapes.* skills of the numbers strand
     const strand = LG_STRANDS.find(s => s.id === strandId);
     const inTab = s => s.strand === strandId && (strandId !== 'numbers' || (tabId === 'shapes') === s.id.startsWith('shapes.'));
     let h = '<p class="muted">' + esc(tabId === 'shapes' ? OFFLINE.shapes : OFFLINE[strandId]) + '</p>';
@@ -219,11 +237,15 @@
 
   function checklist(p) {
     let h = '<p class="muted">What most children learn by the end of kindergarten (Common Core State Standards), and where your child is today.</p><div class="card2"><table class="tbl check">';
-    CHECKLIST.forEach(([label, std, ids]) => {
+    const row = ([label, std, ids]) => {
       const m = ids.reduce((a, id) => a + M.skillMastery(p, id), 0) / ids.length, [txt, cls] = level(m);
-      h += '<tr><td>' + esc(label) + '<div class="muted small">' + esc(std) + '</div></td><td class="r"><span class="badge b-' + cls + '">' + txt + '</span><div class="muted small">' + Math.round(m * 100) + '%</div></td></tr>';
-    });
+      return '<tr><td>' + esc(label) + '<div class="muted small">' + esc(std) + '</div></td><td class="r"><span class="badge b-' + cls + '">' + txt + '</span><div class="muted small">' + Math.round(m * 100) + '%</div></td></tr>';
+    };
+    // Reading and math come first; the whole-child areas (spatial, feelings, science, music) fold below.
+    const core = CHECKLIST.filter(c => !WHOLE_CHILD.includes(c[2][0])), whole = CHECKLIST.filter(c => WHOLE_CHILD.includes(c[2][0]));
+    h += core.map(row).join('');
     h += '</table><p class="legend2">Secure: 85%+ mastered · Developing: 50%+ · Beginning: started.</p></div>';
+    h += '<details class="card2"><summary><b>Whole child: puzzles, feelings, science and music</b> (' + whole.length + ')</summary><table class="tbl check">' + whole.map(row).join('') + '</table></details>';
     h += '<div class="card2"><h3>Also important, best practiced off-screen</h3><ul>' + OFF_SCREEN.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul></div>';
     return h;
   }
