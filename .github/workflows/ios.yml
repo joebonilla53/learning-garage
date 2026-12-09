@@ -22,7 +22,7 @@ jobs:
         with:
           xcode-version: latest-stable
       - run: npm install
-      - run: npm run build:web && npx cap sync ios
+      - run: npm run build:web && npx cap sync ios && node scripts/native-config.mjs
       - name: Build for the iPad simulator
         run: |
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug \

@@ -50,13 +50,42 @@ function check(path, q) {
 export function initializeApp(config) { if (!config || !config.apiKey) throw err('app/invalid-api-key'); return { name: '[DEFAULT]', options: config }; }
 
 // ---------- auth ----------
-function userObj(u) { return u ? { uid: u.uid, email: u.email, displayName: u.displayName } : null; }
+function userObj(u) { return u ? { uid: u.uid, email: u.email, displayName: u.displayName, providerData: [{ providerId: u.provider || 'google.com' }] } : null; }
 function notify() { const u = userObj(load().users[load().uid]); g.listeners.forEach(fn => fn(u)); }
 const authObj = { get currentUser() { const s = load(); return userObj(s.users[s.uid]); } };
 export function getAuth() { return authObj; }
-export class GoogleAuthProvider { constructor() { this.providerId = 'google.com'; this.params = {}; } setCustomParameters(p) { this.params = p; return this; } }
+// Native apps: initializeAuth with IndexedDB persistence, then signInWithCredential(GoogleAuthProvider.credential(idToken)).
+export const indexedDBLocalPersistence = { type: 'LOCAL', name: 'indexedDB' };
+export function initializeAuth(app, deps) { authObj.persistence = deps && deps.persistence; load(); const s = load(); s.calls.push({ op: 'initializeAuth', path: '' }); save(s); return authObj; }
+export class GoogleAuthProvider { constructor() { this.providerId = 'google.com'; this.params = {}; } setCustomParameters(p) { this.params = p; return this; }
+  static credential(idToken) { if (!idToken) throw err('auth/argument-error'); return { providerId: 'google.com', idToken }; } }
+// Sign in with Apple: OAuthProvider('apple.com'); native credentials carry the ID token and the raw nonce.
+export class OAuthProvider { constructor(id) { this.providerId = id; this.scopes = []; } addScope(x) { this.scopes.push(x); return this; }
+  credential(o) { return { providerId: this.providerId, idToken: o && o.idToken, rawNonce: o && o.rawNonce }; } }
+export async function revokeAccessToken(auth, code) { const s = load(); s.calls.push({ op: 'revokeAccessToken', path: '', code }); save(s); }
+export async function signInWithCredential(auth, cred) {
+  if (cred && cred.providerId === 'apple.com') {
+    // A real Apple token's nonce claim is sha256(rawNonce); the test bridge puts the hashed nonce it was given in the token.
+    const hashed = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(cred.rawNonce || '')))).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (!cred.rawNonce || cred.idToken !== 'fake-apple-token:' + hashed) throw err('auth/invalid-credential', 'nonce mismatch');
+    const u = { uid: 'apple1', email: 'abc@privaterelay.appleid.com', displayName: '', provider: 'apple.com' };
+    const s = load(); s.users[u.uid] = u; s.uid = u.uid; s.calls.push({ op: 'signInWithCredential:apple', path: '', uid: u.uid }); save(s);
+    notify(); return { user: userObj(u), providerId: 'apple.com' };
+  }
+  if (!cred || cred.providerId !== 'google.com' || !/^fake-id-token/.test(cred.idToken)) throw err('auth/invalid-credential');
+  const u = window.__fakeGoogleUser || { uid: 'u1', email: 'parent@example.com', displayName: 'Pat Parent' };
+  const s = load(); s.users[u.uid] = u; s.uid = u.uid; s.calls.push({ op: 'signInWithCredential', path: '', uid: u.uid }); save(s);
+  notify();
+  return { user: userObj(u), providerId: 'google.com' };
+}
+export async function reauthenticateWithCredential(user) { return { user }; }
 export async function signInWithPopup(auth, provider) {
   if (window.__fakeGoogleCancel) throw err('auth/popup-closed-by-user', 'Firebase: Error (auth/popup-closed-by-user).');
+  if (provider instanceof OAuthProvider && provider.providerId === 'apple.com') {
+    const u = { uid: 'apple1', email: 'abc@privaterelay.appleid.com', displayName: '', provider: 'apple.com' };
+    const s = load(); s.users[u.uid] = u; s.uid = u.uid; s.calls.push({ op: 'signInWithPopup:apple', path: '', uid: u.uid, scopes: provider.scopes }); save(s);
+    notify(); return { user: userObj(u), providerId: 'apple.com' };
+  }
   if (!(provider instanceof GoogleAuthProvider)) throw err('auth/argument-error');
   const u = window.__fakeGoogleUser || { uid: 'u1', email: 'parent@example.com', displayName: 'Pat Parent' };
   const s = load(); s.users[u.uid] = u; s.uid = u.uid; s.calls.push({ op: 'signInWithPopup', path: '', uid: u.uid }); save(s);

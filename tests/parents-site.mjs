@@ -247,6 +247,22 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
   }
 
   // ---------- Cloud mode against the fake Firebase (Sign in with Google) ----------
+  // APL-01: Sign in with Apple shows next to Google only once config.appleSignIn is on (docs/STORE-RELEASE.md A5).
+  {
+    const { ctx, page } = await newPage({ width: 390, height: 844 }, { cloud: true });
+    await page.goto(url + '#/signin'); await settle(page);
+    const offHidden = !(await page.$('#apple'));
+    await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript',
+      body: "window.LG_CONFIG = { firebase: { apiKey: 'test-api-key', authDomain: 'x.firebaseapp.com', projectId: 'x', storageBucket: '', messagingSenderId: '1', appId: '1:1:web:test' }, appleSignIn: true };" }));
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    await page.goto(url + '#/signin'); await page.reload(); await settle(page);
+    const shown = await page.isVisible('#apple');
+    await page.check('#adult'); await page.click('#apple'); await settle(page);
+    const db = await fakeDb(page);
+    check('site: Sign in with Apple appears only when switched on, and signs in with the Apple pop-up (APL-01)', offHidden && shown && db.calls.some(c => c.op === 'signInWithPopup:apple'));
+    check('site: no errors on the Apple sign-in path', page.errors.length === 0, page.errors.slice(0, 2).join(' | '));
+    await ctx.close();
+  }
   {
     const { ctx, page } = await newPage({ width: 390, height: 844 }, { cloud: true });
     await page.goto(url);
