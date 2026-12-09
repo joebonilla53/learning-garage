@@ -34,7 +34,14 @@ async function newPage({ native = false, viewport = { width: 1024, height: 900 }
   page.on('pageerror', e => page.errors.push(e.message));
   await useFakeFirebase(page, { base, config: false });
   await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: BLANK }));
-  await page.addInitScript(() => { window.__tracked = []; window.LGMetrics = { track: e => window.__tracked.push(e) }; });
+  // Records every LGMetrics.track call: wraps shared/metrics.js when the page loads it (it is off on localhost, so it
+  // would count nothing itself), or stands in for it on pages without it.
+  await page.addInitScript(() => {
+    window.__tracked = [];
+    const spy = m => Object.assign({}, m, { track: (e, n) => { window.__tracked.push(e); if (m && m.track) m.track(e, n); } });
+    let cur = spy(null);
+    Object.defineProperty(window, 'LGMetrics', { configurable: true, get: () => cur, set: v => { cur = spy(v); } });
+  });
   await page.addInitScript(native => {
     if (native) { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; navigator.canShare = () => true; }
     else { try { delete Navigator.prototype.share; delete Navigator.prototype.canShare; } catch (e) {} }

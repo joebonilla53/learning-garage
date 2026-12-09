@@ -192,7 +192,7 @@
       btn.disabled = true;
       try {
         var s = await (btn.id === 'apple' ? LGCloud.signInWithApple() : LGCloud.signInWithGoogle());
-        if (s) { setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
+        if (s) { if (window.LGMetrics) LGMetrics.track('signin:' + (btn.id === 'apple' ? 'apple' : 'google')); setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
       } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
       btn.disabled = false;
     };
@@ -681,8 +681,8 @@
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
       (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
       (cloud ? '<section class="card" id="famcard" style="margin-top:1rem"><h2>Family sharing</h2><p class="muted small">Loading…</p></section>' : '') +
-      '<div style="margin-top:1rem">' + editionCard(false) + '</div>', 'Account');
-    wireEdition();
+      '<div style="margin-top:1rem">' + editionCard(false) + '</div>' + statsCard(), 'Account');
+    wireEdition(); wireStats();
     if (cloud) familyCard();
     var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
@@ -705,6 +705,19 @@
         await LGCloud.deleteMyAccount(); setMode(null); toast('Your account was deleted'); go('#/');
       });
     };
+  }
+  // Anonymous usage counts (shared/metrics.js): on by default, a parent can turn them off for this device.
+  function statsCard() {
+    if (!window.LGMetrics) return '';
+    var why = LGMetrics.why(), sys = why === 'browser_privacy_signal' || why === 'not_configured' || why === 'config_off' || why === 'localhost';
+    return '<section class="card" id="statscard" style="margin-top:1rem"><h2>Anonymous usage stats</h2>' +
+      '<p class="muted small">Counts like minutes played, which games and screens are used, and whether people come back. No names, no answers, no ads, nothing shared with other companies. It helps us fix and improve the app. <a href="#/privacy">Details</a></p>' +
+      (sys ? '<p class="small">Off on this device' + (why === 'browser_privacy_signal' ? ' (your browser asks sites not to track).' : '.') + '</p>'
+           : '<label class="check"><input type="checkbox" id="statsOn"' + (LGMetrics.optedOut() ? '' : ' checked') + '> Send anonymous usage stats from this device (kids’ app, parent site and study)</label>') + '</section>';
+  }
+  function wireStats() {
+    var b = $('#statsOn');
+    if (b) b.onchange = function () { LGMetrics.optOut(!b.checked); toast(b.checked ? 'Usage stats on for this device' : 'Usage stats off for this device'); };
   }
   // Lets a second parent (for example the other parent) see and manage the same children with their own Google account.
   async function familyCard() {
@@ -747,10 +760,11 @@
   }
   function privacy() {
     paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
-      '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no tracking and no third-party analytics.</p>' +
+      '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no ad tracking and no third-party analytics.</p>' +
       '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
-      '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts or device identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
-      '<h2>Without an account</h2><p>If you don’t create an account, everything stays in the browser on your device and nothing is sent anywhere.</p>' +
+      '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts, device identifiers or advertising identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
+      '<h2>Anonymous usage stats</h2><p>To fix problems and see what helps children learn, the app counts how it is used: minutes of use, which screens, games and courses are opened, how many questions are answered right on the first try, the kind of device (phone, tablet or computer), and whether a visitor came from a shared link. Each copy of the app is counted by a random number it makes for itself, so we can tell how many people return; it is not tied to a name, an account, a child or the device. These counts go only to our own database, are seen only by the developer, and are never sold or used for ads. Turn them off for a device under Account → Anonymous usage stats. Browsers that send “Global Privacy Control” or “Do Not Track” are never counted.</p>' +
+      '<h2>Without an account</h2><p>If you don’t create an account, your child’s progress stays in the browser on your device; only the anonymous usage counts above are sent.</p>' +
       '<h2>Who can see it</h2><p>Only you, when signed in, and any other parent or guardian you invite under Account → Family sharing. Database rules make your family’s data readable only by those Google accounts. You can remove someone at any time.</p>' +
       '<h2>Your choices</h2><ul><li>Download all your data from Account → Download my data.</li><li>Delete a child from the child’s Settings, or delete your whole account from Account. Deletion removes all progress.</li></ul>' +
       '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why only parents have accounts.</p>' +

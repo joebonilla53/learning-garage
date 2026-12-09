@@ -385,6 +385,14 @@
     var q = sinceDay ? c.F.query(col, c.F.where('day', '>=', sinceDay), c.F.orderBy('day')) : c.F.query(col, c.F.orderBy('day'));
     return (await guard(c.F.getDocs(q))).docs.map(function (d) { return d.data(); });
   }
+  // Developer dashboard (/dev/): anonymous usage beats from shared/metrics.js since a day ('YYYY-MM-DD'). Only the
+  // developer's Google account may read them (firebase/firestore.rules); anyone else gets a 403.
+  async function getUsage(sinceDay, max) {
+    var s = await load();
+    if (!s.auth.currentUser) throw CloudError('Please sign in', 401, 'signed_out');
+    var q = s.F.query(s.F.collection(s.db, 'usage'), s.F.where('day', '>=', sinceDay), s.F.orderBy('day'), s.F.limit(max || 50000));
+    return (await guard(s.F.getDocs(q))).docs.map(function (d) { return d.data(); });
+  }
   // Deletes every child and all progress, the parent's document, then the sign-in itself.
   // A parent who joined someone else's family only leaves it: the family's children stay for the other parent.
   // Google may ask the parent to pick their account again first (Firebase needs a recent sign-in to delete one).
@@ -551,7 +559,7 @@
     getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
-    getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
+    getUsage: getUsage, getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
     submitTicket: submitTicket, listTickets: listTickets, updateTicket: updateTicket,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
