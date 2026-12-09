@@ -366,6 +366,84 @@ for (const where of ['ios', 'android', 'web']) {
   await ctx.close();
 }
 
+// ---------- 8. Parent console: theme and rewards set on the website reach the child's app on another device (PC-01..07) ----------
+{
+  const ctx = await browser.newContext();
+  const kid = await ctx.newPage();
+  const errors = []; kid.on('pageerror', e => errors.push('kid: ' + e.message));
+  await useFakeFirebase(kid, { base });
+  await kid.goto(base + 'index.html');
+  const DAY = 86400000;
+  const kidId = await kid.evaluate(async (DAY) => {
+    await LGCloud.signInWithGoogle();
+    const p = LGModel.freshProfile('Luisito', 'cars');
+    p.stars = 342; p.garage = ['cars:🚗', 'cars:🚕'];
+    p.earned = [{ at: 100, prize: 'Hot Wheels car', t: Date.now() - 9 * DAY, given: Date.now() - 8 * DAY }, { at: 200, prize: 'Sticker pack', t: Date.now() - 5 * DAY, given: 0 }, { at: 300, prize: 'Ice cream trip', t: Date.now() - DAY, given: 0 }];
+    const k = await LGCloud.saveChild({ display_name: 'Luisito', theme: 'cars', progress: p });
+    return k.id;
+  }, DAY);
+  await kid.evaluate(async () => { await LGApp.autoLink(); });
+  await kid.waitForFunction(() => window.state && window.state.cloudId, null, { timeout: 8000 }).catch(() => {});
+
+  // The parent website, signed in to the same account (another tab stands in for the parent's phone).
+  const web = await ctx.newPage();
+  web.on('pageerror', e => errors.push('web: ' + e.message));
+  await useFakeFirebase(web, { base });
+  await web.goto(base + 'parents/index.html#/family');
+  await web.waitForSelector('.card.kid', { timeout: 8000 }).catch(() => {});
+  const card = await web.textContent('.card.kid').catch(() => '');
+  check('PC-01 family page shows each child’s stars and prizes waiting to be handed over', /342/.test(card) && /2 prizes to hand over/.test(card), card.replace(/\s+/g, ' ').slice(0, 200));
+  await web.goto(base + 'parents/index.html#/child/' + kidId + '/overview');
+  await web.waitForSelector('.childhead', { timeout: 8000 });
+  check('PC-02 a child’s page has a Change theme button and Rewards and Theme tabs', await web.isVisible('a[href$="/theme"]:has-text("Change theme")') && await web.isVisible('.tabs a[href$="/rewards"]') && await web.isVisible('.tabs a[href$="/theme"]'));
+  await web.click('a:has-text("Change theme")');
+  await web.waitForSelector('[data-quicktheme]', { timeout: 8000 });
+  const ids = await web.$$eval('[data-quicktheme]', bs => bs.map(b => b.dataset.quicktheme));
+  const appThemes = await kid.evaluate(() => Object.keys(LGModel.THEMES).filter(k => !LGModel.THEMES[k].bible));
+  check('PC-02 the theme picker lists every everyday theme the kids’ app has', appThemes.every(t => ids.includes(t)), 'missing ' + appThemes.filter(t => !ids.includes(t)).join(','));
+  check('PC-02 no theme name in the parent console mentions magic', !(await web.textContent('.themes')).toLowerCase().includes('magic'));
+  await web.click('[data-quicktheme="bakery"]');
+  await web.waitForFunction(() => document.querySelector('[data-quicktheme="bakery"][aria-checked="true"]'), null, { timeout: 8000 }).catch(() => {});
+  let db = await fakeDb(web);
+  const docKey = Object.keys(db.docs).find(k => k.endsWith('/children/' + kidId));
+  const doc = db.docs[docKey];
+  check('PC-03 one tap on a theme saves it to the account with the time a grown-up changed it', doc.theme === 'bakery' && doc.settings.theme_at > 0);
+  check('PC-03 the website never writes the child’s progress back', doc.progress && doc.progress.stars === 342);
+  // The child's tablet: no shortcut through this browser's copy, only what the account holds.
+  const theme1 = await kid.evaluate(async () => { localStorage.removeItem('lgActiveChild'); LGApp.goHome(true); await LGApp.pullCloud(); return state.theme; });
+  check('PC-04 the child’s app on another device switches to the theme the grown-up picked', theme1 === 'bakery', theme1);
+
+  // Rewards tab: stars, prizes, mark handed over, change the prizes.
+  await web.goto(base + 'parents/index.html#/child/' + kidId + '/rewards');
+  await web.waitForSelector('.prizes', { timeout: 8000 });
+  const rw = (await web.textContent('main')).replace(/\s+/g, ' ');
+  check('PC-05 Rewards tab shows stars, next prize, prizes earned and the driver badge', /342/.test(rw) && /Ice cream trip/.test(rw) && /Trip to the toy store|58 stars to go/.test(rw) && /Bronze driver|Silver driver|Gold driver/.test(rw) && /Tune Shop cash/.test(rw), rw.slice(0, 300));
+  await web.click('[data-given="300"]');
+  await web.waitForFunction(() => !document.querySelector('[data-given="300"]'), null, { timeout: 8000 }).catch(() => {});
+  await web.click('summary:has-text("Change the prizes")');
+  await web.fill('#pzEvery', 'Trip to the park');
+  await web.click('#savePlan');
+  await web.waitForTimeout(400);
+  db = await fakeDb(web);
+  const s2 = db.docs[docKey].settings;
+  check('PC-05 handing over a prize and a new prize plan are saved on the account', s2.rewards_given && s2.rewards_given['300'] > 0 && s2.rewards_plan.every === 'Trip to the park' && s2.rewards_plan_at > 0);
+  const after = await kid.evaluate(async () => { localStorage.removeItem('lgActiveChild'); await LGApp.pullCloud(); return { given300: (state.earned.find(e => e.at === 300) || {}).given || 0, given200: (state.earned.find(e => e.at === 200) || {}).given || 0, next: LGModel.rewardFor(state, 400), theme: state.theme }; });
+  check('PC-06 the child’s app marks the prize as given and uses the new prizes', after.given300 > 0 && after.given200 === 0 && after.next === 'Trip to the park' && after.theme === 'bakery', JSON.stringify(after));
+  // A theme the child picks on the tablet shows on the website, and a later pull doesn't undo it.
+  const tab = await kid.evaluate(async () => { LGApp.updateProfile({ theme: 'space' }); await new Promise(r => setTimeout(r, 400)); await LGApp.pullCloud(); return { theme: state.theme, doc: (await LGCloud.getChild(state.cloudId)).theme }; });
+  check('PC-07 a theme picked on the tablet reaches the account and stays', tab.theme === 'space' && tab.doc === 'space', JSON.stringify(tab));
+  const guards = await kid.evaluate(() => {
+    const p = LGModel.freshProfile('X', 'cars'); p.earned = [{ at: 100, prize: 'a', t: 2000, given: 0 }];
+    const old = LGModel.applyAccountChoices(p, { theme: 'cars', settings: { rewards_given: { '100': 1000 } } }); // marked before a reset, earned again after
+    const a = LGModel.freshProfile('X', 'cars'), b = JSON.parse(JSON.stringify(a)); a.themeAt = 5; b.themeAt = 9; b.rewardsPlanAt = 3;
+    const m = LGModel.merge(a, b);
+    return { old, given: p.earned[0].given, themeAt: m.themeAt, planAt: m.rewardsPlanAt };
+  });
+  check('PC-07 a "handed over" mark from before a reset never ticks off a new prize; merges keep the newest grown-up change', guards.old === false && guards.given === 0 && guards.themeAt === 9 && guards.planAt === 3, JSON.stringify(guards));
+  check('PC no script errors', errors.length === 0, errors.join(' | '));
+  await ctx.close();
+}
+
 await browser.close();
 server.close();
 const failed = results.filter(r => !r.ok);

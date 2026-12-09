@@ -32,3 +32,12 @@ Settings are written only by grown-ups, so a tablet still holding old progress s
 sync and starts that child over once. No Firestore rule change is needed.
 
 A child deleted on the website keeps playing on a tablet that had it linked; the tablet just stops syncing it.
+
+## Parent console: theme and rewards (REQ PC-01..07, Dec 2026)
+
+- **Theme tab** on each child (also the **Change theme** button in the child header): one tap saves `theme` plus `settings.theme_at` on the child's account doc. Lists every everyday theme; Bible-story themes when the edition has them or a grown-up opted in.
+- **Rewards tab**: stars, next prize and stars to go, prizes earned (mark **handed over**), coming up, driver badge, theme prizes collected, Tune Shop cash. Worked out from `child.progress` with `js/model.js` (now loaded by the parent site), so the numbers match the kids' app. Family cards show stars and prizes waiting.
+- **Change the prizes** saves `settings.rewards_plan` + `settings.rewards_plan_at`; **handed over** saves `settings.rewards_given['<at>'] = time`. No Firestore rules change (settings is free-form).
+- Kids' app: `LGModel.applyAccountChoices(profile, child)` applies grown-up choices newer than the copy has seen (`themeAt`, `rewardsPlanAt`); a handed-over mark only counts for a prize earned before it (safe across resets). Runs on link, on start, when the app comes back to the front and every 2 minutes on the home or players screen, never mid-game. A theme the child picks on the tablet is written to the account doc too.
+- The parent site never writes `progress` back (the kids' app owns it).
+- Checks: PC-01..07 in tests/cloud.mjs; rewards and theme tabs are in the parents-site UI gate.

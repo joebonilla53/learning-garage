@@ -222,10 +222,11 @@
     var kids = await store.listChildren();
     var views = await Promise.all(kids.map(function (k) { return safeView(k); }));
     var cards = views.filter(Boolean).map(function (v) {
-      var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme);
+      var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme), rw = LGP.rewardsSummary(c);
       return '<a class="card kid" style="--theme:' + t.color + '" href="#/child/' + encodeURIComponent(c.id) + '/overview">' +
         '<div class="row"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><div class="name">' + esc(nameOf(c)) + '</div><div class="muted small">' + esc(t.emoji + ' ' + t.label) + ' · ' + esc((LGP.AGE_BANDS.filter(function (b) { return b.id === c.age_band; })[0] || {}).label || '') + '</div></div></div>' +
         '<div class="minis"><div class="mini"><b>' + w.minutes + '</b><span>min this week</span></div><div class="mini"><b>' + w.daysPlayed + '/7</b><span>days played</span></div><div class="mini"><b>' + w.mastered + '</b><span>skills mastered</span></div></div>' +
+        (rw ? '<div class="small kidrewards">⭐ <b>' + rw.stars.toLocaleString() + '</b> stars · ' + (rw.waiting.length ? '🎁 <b>' + rw.waiting.length + ' prize' + (rw.waiting.length === 1 ? '' : 's') + ' to hand over</b>' : 'next prize in ' + rw.upcoming[0].left + ' stars') + '</div>' : '') +
         (rec ? '<div class="small"><b>Next step:</b> ' + esc(rec.title) + '</div>' : '') + '</a>';
     }).join('');
     var canAdd = store.mode !== 'device';
@@ -241,14 +242,14 @@
   }
 
   // ---------- Child ----------
-  var TABS = [['overview', 'Overview'], ['skills', 'Skills'], ['trends', 'Trends'], ['next', 'Next steps'], ['offline', 'Offline play'], ['settings', 'Settings']];
+  var TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['theme', 'Theme'], ['skills', 'Skills'], ['trends', 'Trends'], ['next', 'Next steps'], ['offline', 'Offline play'], ['settings', 'Settings']];
   async function child(id, tab) {
     id = decodeURIComponent(id || '');
     if (tab === 'settings') return childSettings(id);
     paint(LOADING, 'Child'); watchLoading();
     var v = await store.loadView(id);
     if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
-    var body = tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
+    var body = tab === 'rewards' ? rewardsTab(v) : tab === 'theme' ? themeTab(v) : tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
     paint(childHeader(v.child, tab) + body, nameOf(v.child) + ' · ' + (TABS.filter(function (t) { return t[0] === tab; })[0] || TABS[0])[1]);
     wireChild(v, tab);
   }
@@ -256,7 +257,7 @@
     var t = theme(c.theme);
     return crumbs([['#/family', 'Family'], tab === 'overview' ? [null, nameOf(c)] : ['#/child/' + encodeURIComponent(c.id || '') + '/overview', nameOf(c)]].concat(tab === 'overview' ? [] : [[null, (TABS.filter(function (t) { return t[0] === tab; })[0] || ['', 'Weekly report'])[1]]])) +
       '<div class="childhead"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(t.emoji + ' ' + t.label + ' theme · ' + c.settings.session_minutes + '-minute sessions') + '</div></div>' +
-      (c.id ? '<a class="btn ghost noprint" style="margin-left:auto" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a>' : '') + '</div>' +
+      (c.id ? '<div class="row noprint" style="margin-left:auto"><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/theme">Change theme</a><a class="btn ghost" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a></div>' : '') + '</div>' +
       (c.id ? '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + TABS.map(function (x) { return '<a href="#/child/' + encodeURIComponent(c.id) + '/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>' : '');
   }
   function kpi(label, value, sub, meter) {
@@ -267,6 +268,52 @@
     var d = now - before; if (!d) return ' · same as last week';
     return ' · <span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>';
   }
+  // ---------- Theme (one tap, saves straight away) ----------
+  function themeTab(v) {
+    var c = v.child, withBible = E.bibleStories();
+    return '<section class="card"><h2>Pick ' + esc(possessive(c)) + ' theme</h2><p class="muted small">Tap a theme and it is saved. It changes the pictures, colours, characters and prizes in the kids’ app. ' + esc(nameOf(c)) + '’s app switches the next time it opens or goes back to its home screen (within about 2 minutes), never in the middle of a game. Stars, prizes and progress stay the same.</p>' +
+      '<div class="themes" role="radiogroup" aria-label="Theme">' +
+      LGP.themeChoices(c.theme, withBible).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-quicktheme="' + t.id + '" aria-checked="' + (t.id === c.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + esc(t.label) + '</button>'; }).join('') + '</div>' +
+      (withBible ? '' : '<p class="muted small" style="margin-top:.75rem">Looking for the Bible-story themes (Noah’s Ark, David and his sheep, Creation, Jonah)? Turn them on in <a href="#/account">Account</a>, or choose the Lamplight edition.</p>') + '</section>' +
+      (store.mode === 'cloud' && !(c.progress && c.progress.id) ? '<p class="muted small" style="margin-top:.75rem">' + esc(nameOf(c)) + '’s app hasn’t connected to this account yet. Open the kids’ app and sign in under Grown-ups so the theme reaches it.</p>' : '');
+  }
+
+  // ---------- Rewards (stars, prizes, badges, shop cash) ----------
+  function fmtWhen(t) { return t ? new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : ''; }
+  function rewardsTab(v) {
+    var c = v.child, r = LGP.rewardsSummary(c);
+    if (!r) return '<div class="card empty"><div class="big" aria-hidden="true">⭐</div><h2>No rewards yet</h2><p>' + esc(possessive(c)) + ' stars and prizes show up here once their app is signed in to this account and they have played.</p></div>';
+    var week = LGP.lastNDays(v.days, 7).reduce(function (a, d) { return a + (d.stars | 0); }, 0);
+    var next = r.upcoming[0], into = (r.stars % r.step) / r.step;
+    var h = '<div class="kpis">' +
+      kpi('Stars earned', r.stars.toLocaleString(), week + ' this week · 1 star for each right answer') +
+      kpi('Next prize', esc(next.prize), next.left + ' stars to go (at ' + next.at + ' ⭐)', into) +
+      kpi('Prizes earned', r.earned.length, r.waiting.length ? '<b>' + r.waiting.length + ' to hand over</b>' : 'all handed over') +
+      kpi('Driver badge', r.badge ? r.badge[1] + ' ' + esc(r.badge[0]) : '—', r.badge ? 'next: ' + next.badge[1] + ' ' + esc(next.badge[0]) + ' at ' + next.at + ' ⭐' : 'first badge at ' + r.step + ' stars') + '</div>';
+    // Prizes earned
+    h += '<section class="card" style="margin-top:1rem"><h2>Real-world prizes</h2><p class="muted small">Every ' + r.step + ' stars ' + esc(nameOf(c)) + ' gets a celebration in the app and is told to come and show you. Mark each prize when you hand it over; the app shows it as given on every device.</p>';
+    h += r.earned.length ? '<ul class="prizes">' + r.earned.slice().reverse().map(function (e) {
+      return '<li><span class="pz-at">' + e.at + ' ⭐</span><span class="pz-name"><b>' + esc(e.prize) + '</b><span class="muted small">earned ' + fmtWhen(e.t) + (e.badge ? ' · ' + e.badge[1] + ' ' + esc(e.badge[0]) : '') + '</span></span>' +
+        (e.given ? '<span class="badge mastered">✓ Handed over ' + fmtWhen(e.given) + '</span>' : (store.mode === 'demo' ? '<span class="badge practising">Waiting</span>' : '<button type="button" class="btn" data-given="' + e.at + '">Mark handed over</button>')) + '</li>';
+    }).join('') + '</ul>' : '<p class="muted small">No prizes yet. The first one comes at ' + r.step + ' stars.</p>';
+    h += '<h3 style="margin-top:1rem">Coming up</h3><ul class="prizes">' + r.upcoming.map(function (u) { return '<li><span class="pz-at">' + u.at + ' ⭐</span><span class="pz-name"><b>' + esc(u.prize) + '</b><span class="muted small">' + u.left + ' stars to go</span></span></li>'; }).join('') + '</ul></section>';
+    // Prize plan
+    var plan = r.plan, tiers = plan.tiers || {};
+    h += '<section class="card" style="margin-top:1rem"><details' + (r.planPending ? ' open' : '') + '><summary><b>Change the prizes</b></summary><form id="planForm" novalidate>' +
+      '<p class="muted small">Pick what you will give. Prizes already earned stay as they were.' + (r.planPending ? ' <b>Saved. It reaches ' + esc(possessive(c)) + ' app the next time it opens.</b>' : '') + '</p>' +
+      '<div class="field"><label for="pzEvery">Prize for every ' + r.step + ' stars</label><input id="pzEvery" type="text" maxlength="40" value="' + esc(plan.every) + '"></div>' +
+      '<p class="muted small">Bigger prizes for special milestones (leave blank to use the every-' + r.step + ' prize):</p><div class="grid two">' +
+      r.tierSteps.map(function (at) { return '<div class="field"><label for="pz' + at + '">At ' + at + ' stars</label><input id="pz' + at + '" data-tier="' + at + '" type="text" maxlength="40" value="' + esc(tiers[at] || '') + '"></div>'; }).join('') + '</div>' +
+      (store.mode === 'demo' ? '<p class="muted small">Saving is off in the demo.</p>' : '<div class="row"><button class="btn primary" id="savePlan">Save prizes</button><button type="button" class="btn ghost" id="planDefault">Use the suggested prizes</button></div>') + '</form></details></section>';
+    // In-app rewards
+    var mine = r.garage.filter(function (g) { return g.theme === c.theme; }), others = r.garage.length - mine.length;
+    h += '<section class="card" style="margin-top:1rem"><h2>In the app</h2><ul class="plain">' +
+      '<li><b>Theme prizes:</b> a new ' + esc(theme(c.theme).label.toLowerCase()) + ' prize every ' + r.themePrizeEvery + ' stars (next in ' + r.nextThemePrize + '). ' +
+        (mine.length ? 'Collected: <span class="emojis">' + mine.map(function (g) { return esc(g.emoji); }).join(' ') + '</span>' : 'None in this theme yet.') + (others ? ' <span class="muted small">(+' + others + ' from other themes)</span>' : '') + '</li>' +
+      '<li><b>Tune Shop cash</b> (Street racers theme): <b>$' + r.cash.toLocaleString('en-US') + '</b> to spend' + (r.spent ? ', $' + r.spent.toLocaleString('en-US') + ' spent on ' + r.parts + ' car part' + (r.parts === 1 ? '' : 's') : '') + '. Cash comes only from stars; nothing is bought with real money.</li></ul></section>';
+    return h;
+  }
+
   function overviewTab(v) {
     var w = LGP.weekStats(v), recs = LGP.recommendations(v), c = v.child;
     var focus = (c.settings.focus_areas || []).map(function (id) { return '<span class="badge focus">🎯 ' + esc(LGP.skillById(id).label) + '</span>'; }).join(' ');
@@ -413,6 +460,47 @@
       b.onclick = function () { $$('[data-range]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#trendBody').innerHTML = trendBody(v, +b.dataset.range); };
     });
     var p = $('#printIdeas'); if (p) p.onclick = function () { window.print(); };
+    if (tab === 'theme') $$('[data-quicktheme]').forEach(function (b) {
+      b.onclick = async function () {
+        var id = b.dataset.quicktheme;
+        if (id === v.child.theme) return toast(theme(id).label + ' is already on');
+        var c = JSON.parse(JSON.stringify(v.child));
+        c.theme = id; c.settings.theme_at = Date.now();
+        $$('[data-quicktheme]').forEach(function (x) { x.disabled = true; });
+        try {
+          v.child = await store.saveChild(c);
+          toast('Theme changed to ' + theme(id).label);
+          render();
+        } catch (err) { $$('[data-quicktheme]').forEach(function (x) { x.disabled = false; }); toast(err.message); }
+      };
+    });
+    if (tab === 'rewards') {
+      var saveSettings = async function (fn, msg) {
+        var c = JSON.parse(JSON.stringify(v.child));
+        fn(c.settings);
+        try { await store.saveChild(c); toast(msg); render(); } catch (err) { toast(err.message); }
+      };
+      $$('[data-given]').forEach(function (b) {
+        b.onclick = function () {
+          b.disabled = true;
+          saveSettings(function (s) { s.rewards_given = Object.assign({}, s.rewards_given); s.rewards_given[b.dataset.given] = Date.now(); }, 'Marked as handed over');
+        };
+      });
+      var pf = $('#planForm');
+      if (pf) pf.onsubmit = function (e) {
+        e.preventDefault();
+        if (store.mode === 'demo') return;
+        var tiers = {};
+        $$('[data-tier]').forEach(function (i) { var x = i.value.trim().slice(0, 40); if (x) tiers[i.dataset.tier] = x; });
+        var every = $('#pzEvery').value.trim().slice(0, 40);
+        saveSettings(function (s) { s.rewards_plan = { every: every || LGP.rewardsSummary(v.child).defaults.every, tiers: tiers }; s.rewards_plan_at = Date.now(); }, 'Prizes saved');
+      };
+      var pd = $('#planDefault');
+      if (pd) pd.onclick = function () {
+        var d = LGP.rewardsSummary(v.child).defaults;
+        saveSettings(function (s) { s.rewards_plan = { every: d.every, tiers: Object.assign({}, d.tiers) }; s.rewards_plan_at = Date.now(); }, 'Suggested prizes back on');
+      };
+    }
   }
 
   // ---------- Child settings (also "Add a child") ----------
@@ -481,6 +569,7 @@
       editing.age_band = $('#band').value;
       editing.settings.audio_hints = $('#hints').checked;
       editing.settings.quiet_hours = $('#quiet').checked ? { start: $('#qs').value || '19:30', end: $('#qe').value || '07:00' } : null;
+      if (id && editing.theme !== c.theme) editing.settings.theme_at = Date.now(); // tells the kids' app a grown-up changed it
       var btn = $('#save'); btn.disabled = true;
       try {
         var saved = await store.saveChild(editing);
