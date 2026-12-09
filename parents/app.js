@@ -24,11 +24,13 @@
     return '<section class="card" id="edcard"><h2>' + (first ? 'Choose your edition' : 'Edition') + '</h2><p class="muted small">' +
       (first ? 'Pick the look your family prefers. You can change it any time in Account. ' : '') +
       'Every edition has the same lessons, progress and reports; only the colors and a few words change.</p>' + E.pickerHtml() +
-      (!first && E.current().verse ? '<label class="check"><input type="checkbox" id="verseOn"' + (E.verseOn() ? ' checked' : '') + '> Show a daily verse on the family page</label>' : '') + '</section>';
+      (!first && E.current().verse ? '<label class="check"><input type="checkbox" id="verseOn"' + (E.verseOn() ? ' checked' : '') + '> Show a daily verse on the family page</label>' : '') +
+      (!first && !E.current().bibleStories ? '<label class="check"><input type="checkbox" id="bibleOn"' + (E.bibleOptIn() ? ' checked' : '') + '> Offer the Bible-story themes and Story time in the kids’ app (Noah’s Ark, David and his sheep, Creation, Jonah)</label>' : '') + '</section>';
   }
   function wireEdition() {
     $$('button[data-edition]').forEach(function (b) { b.onclick = function () { E.set(b.dataset.edition); toast(E.current().label + ' edition'); render(); }; });
     var v = $('#verseOn'); if (v) v.onchange = function () { E.setVerse(v.checked); };
+    var bo = $('#bibleOn'); if (bo) bo.onchange = function () { E.setBibleStories(bo.checked); toast(bo.checked ? 'Bible-story themes on' : 'Bible-story themes off'); };
   }
 
   // ---------- Mode ----------
@@ -155,7 +157,7 @@
       '<ul class="features">' +
       '<li><span aria-hidden="true">📊</span><span><b>Mastery by skill</b>, measured by what your child remembers over days, not minutes on a screen.</span></li>' +
       '<li><span aria-hidden="true">🧭</span><span><b>Clear next steps</b> with the reason for each one.</span></li>' +
-      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs, ocean, or street racers with a Tune Shop.</span></li>' +
+      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, street racers with a Tune Shop, fairies, space, animals, dinosaurs, ocean, farm, construction, bakery, sports, super helpers, pirates or bugs.</span></li>' +
       '<li><span aria-hidden="true">⏱️</span><span><b>Your rules</b>: session length, days per week, focus areas and goals.</span></li>' +
       '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
       '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>') +
@@ -430,7 +432,7 @@
       '<div class="field"><label id="avl">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="avl">' + LGP.AVATARS.map(function (a) { return '<button type="button" class="av" role="radio" data-av="' + a + '" aria-checked="' + (a === editing.avatar) + '" aria-label="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="band">Age group</label><select id="band">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</select></div></section>' +
       '<section class="card" data-group="profile"><h2>Theme</h2><p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
-      LGP.THEMES.map(function (t) { return '<button type="button" class="theme" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
+      LGP.themeChoices(editing.theme, E.bibleStories()).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
       '<section class="card" data-group="learning"><h2>Sessions</h2>' +
       '<div class="field"><label>Session length</label>' + seg('session_minutes', [5, 10, 15, 20], s.session_minutes, function (x) { return x + ' min'; }) + '<p class="hint" style="margin-top:.4rem">The app ends each session with a finish line after this long. 10 minutes suits most 5-year-olds.</p></div>' +
       '<div class="field"><label>Days per week goal</label>' + seg('daily_goal_days', [3, 4, 5, 6, 7], s.daily_goal_days) + '</div>' +

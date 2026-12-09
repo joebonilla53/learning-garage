@@ -1,6 +1,7 @@
 // Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
 (function () {
-  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun;
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories;
+  const bibleOn = () => !!(window.LGEdition && LGEdition.bibleStories && LGEdition.bibleStories());
   const { shuffle, pick, esc } = G;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -39,6 +40,9 @@
     $('#lap .lapcar').innerHTML = art(t.mover);
     const w = F.washFor(state.theme); $('#washLabel').textContent = w[1]; $('#washBtn .ico').textContent = w[0];
     $('#shopBtn').hidden = !t.tuneShop; $('#prizeBtn').hidden = !!t.tuneShop;
+    // Story time shows for Bible-story themes, and for any child when the family has Bible stories on.
+    const stories = !!S && (bibleOn() || !!t.bible);
+    $('#storyBtn').hidden = !stories; $('#home .row3').classList.toggle('four', stories);
     $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
@@ -619,6 +623,90 @@
     $('#buddy').onclick = e => { pokeBuddy(e.currentTarget); replay(); };
   })();
 
+  // ---------- Story time (docs/THEMES.md): tap-along Bible stories. Free play: no stars, no score, no timer. ----------
+  let story = null;
+  function openStories() {
+    if (quietNow()) { goHome(true); A.speak("It's quiet time. See you later!"); return; }
+    $('#storyList').innerHTML = S.list(state.theme).map(s => '<button class="scard" data-story="' + s.id + '"><span class="scover">' + s.cover + '</span><b>' + esc(s.title) + '</b></button>').join('');
+    show('stories');
+    A.speak('Story time! Pick a story.');
+  }
+  const swatch = x => x && x[0] === '#' ? '<i class="swatch" style="background:' + x + '"></i>' : esc(x);
+  function openStory(id) {
+    const s = S.get(id); if (!s) return;
+    story = { s, page: 0 };
+    renderPage();
+  }
+  function renderPage() {
+    const { s, page } = story, pg = s.pages[page], act = pg.act;
+    story.left = act.kind === 'tap' ? act.items.length : 1; story.n = 0; story.done = false;
+    $('#storyDots').innerHTML = s.pages.map((_, i) => '<i class="' + (i < page ? 'past' : i === page ? 'now' : '') + '"></i>').join('');
+    $('#storyHero').innerHTML = pg.hero;
+    $('#storyText').textContent = pg.text;
+    $('#storyPrompt').textContent = act.prompt;
+    $('#storyDone').textContent = '';
+    $('#storyNext').hidden = true;
+    $('#storyNext').innerHTML = page === s.pages.length - 1 ? '<span class="ico">🎉</span> The end' : '<span class="ico">▶</span> Next';
+    $('#storyItems').className = 'sitems ' + act.kind;
+    $('#storyItems').innerHTML = act.kind === 'tap'
+      ? act.items.map((it, i) => '<button class="sitem" data-si="' + i + '" aria-label="' + esc(it[1]) + '">' + swatch(it[0]) + '</button>').join('')
+      : act.options.map((o, i) => '<button class="sitem" data-so="' + i + '" aria-label="' + esc(o[1]) + '">' + swatch(o[0]) + '</button>').join('');
+    show('story');
+    A.speakParts([pg.text, act.prompt], 500);
+  }
+  function storyTap(i) {
+    const act = story.s.pages[story.page].act, b = $('#storyItems [data-si="' + i + '"]'), it = act.items[i];
+    if (!b || b.classList.contains('tapped')) return;
+    b.classList.add('tapped');
+    if (it[2]) b.innerHTML = swatch(it[2]);
+    story.n++; story.left--;
+    if (act.notes) A.tone(act.notes[i], 0, 0.6, 'triangle', 0.2); else A.sfx.pop();
+    A.speak(S.tapLine(act, story.n));
+    if (story.left === 0) pageDone(act.done);
+  }
+  function storyPick(i) {
+    const act = story.s.pages[story.page].act, b = $('#storyItems [data-so="' + i + '"]');
+    if (!b || story.done || b.classList.contains('out')) return;
+    if (i === act.answer) {
+      b.classList.add('right'); if (act.hide) b.innerHTML = act.hide;
+      A.sfx.right(); pageDone(act.done);
+    } else {
+      b.classList.add('out'); if (act.hide) b.innerHTML = '🍃';
+      A.sfx.tap(); A.speak(act.hide ? 'Not here. Look behind another one!' : 'Good try! Listen again: ' + act.prompt);
+    }
+  }
+  function pageDone(line) {
+    story.done = true;
+    $('#storyDone').textContent = '✨ ' + line;
+    $('#storyNext').hidden = false;
+    A.sfx.sparkle(); pokeBuddy($('#storyHero'));
+    setTimeout(() => A.speak(line), 700);
+  }
+  function storyNext() {
+    if (!story || !story.done) return;
+    if (story.page < story.s.pages.length - 1) { story.page++; renderPage(); return; }
+    const s = story.s;
+    $('#storyDots').innerHTML = s.pages.map(() => '<i class="past"></i>').join('');
+    $('#storyHero').innerHTML = s.cover;
+    $('#storyText').textContent = 'The end! You helped tell "' + s.title + '".';
+    $('#storyPrompt').textContent = 'Grown-ups: read the whole story together in ' + s.find + '.';
+    $('#storyItems').className = 'sitems end';
+    $('#storyItems').innerHTML = '<button class="btn green" data-again="' + s.id + '"><span class="ico">🔁</span> Again!</button><button class="btn" data-go="stories"><span class="ico">📚</span> More stories</button>';
+    $('#storyDone').textContent = ''; $('#storyNext').hidden = true;
+    A.sfx.fanfare(); A.speak('The end! Great listening, ' + kid() + '!');
+  }
+  (function wireStories() {
+    $('#storyList').addEventListener('click', e => { const b = e.target.closest('[data-story]'); if (b) openStory(b.dataset.story); });
+    $('#storyItems').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !story) return;
+      if (b.dataset.si != null) storyTap(+b.dataset.si);
+      else if (b.dataset.so != null) storyPick(+b.dataset.so);
+      else if (b.dataset.again) openStory(b.dataset.again);
+    });
+    $('#storyNext').onclick = storyNext;
+    $('#storyHear').onclick = () => { if (!story) return; const pg = story.s.pages[story.page]; A.speakParts([pg.text, pg.act.prompt], 500); };
+  })();
+
   // ---------- Celebrations ----------
   function confetti(anchor) {
     const r = anchor.getBoundingClientRect(), t = theme();
@@ -959,7 +1047,7 @@
 
   // ---------- Wire up ----------
   const API = {
-    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el),
+    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
     renameProfile(id, name) {
@@ -1004,6 +1092,7 @@
     else if (go === 'garage') openGarage();
     else if (go === 'shop') openShop();
     else if (go === 'wash') openWash();
+    else if (go === 'stories') openStories();
     else if (go === 'gate') openGate();
     else if (go.startsWith('gate:')) openGate(go.slice(5));
     else if (go === 'profiles') openProfiles();
@@ -1021,6 +1110,6 @@
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),
     '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
-    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#race': startRace, '#grownups': () => openGate('children') };
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();
