@@ -68,6 +68,31 @@
   }
   window.addEventListener('online', function () { S.list().forEach(function (c) { if (states[c.id] && signedIn()) push(c.id); }); });
 
+
+  // ---------- Icons: plain line icons (original, drawn here), so the adult area never uses the kids' emoji look ----------
+  var IC = {
+    secplus: '<path d="M12 3l8 3v6c0 4.6-3.4 8.3-8 9-4.6-.7-8-4.4-8-9V6z"/><path d="M9 12l2 2 4-4"/>',
+    aplus: '<rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M8 20h8M12 16v4"/>',
+    netplus: '<circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/><path d="M12 7v5M12 12l-5.5 5.5M12 12l5.5 5.5"/>',
+    ged: '<path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c3 2.2 9 2.2 12 0v-5M22 9v6"/>',
+    civics: '<path d="M3 21h18M4 10h16M12 3l8 5H4z"/><path d="M6 10v8M10 10v8M14 10v8M18 10v8M4 18h16"/>',
+    cdl: '<path d="M2 6h12v10H2zM14 10h4l3 3v3h-7"/><circle cx="6" cy="18" r="2"/><circle cx="17" cy="18" r="2"/>',
+    finance: '<path d="M3 20h18"/><path d="M5 16l5-5 4 3 6-7"/><path d="M15 7h5v5"/>',
+    digital: '<rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/>',
+    english: '<path d="M4 5h16v10H10l-5 4v-4H4z"/><path d="M8 9h8M8 12h5"/>',
+    course: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5"/>',
+    drill: '<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+    learn: '<path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2zM4 19V5"/><path d="M8 7h7M8 10h5"/>',
+    practice: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    cards: '<rect x="3" y="7" width="14" height="12" rx="1.5"/><path d="M7 7V5h14v12h-4"/>',
+    review: '<path d="M3 12a9 9 0 109-9 9 9 0 00-6.4 2.6L3 8"/><path d="M3 3v5h5"/>',
+    exam: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
+    plan: '<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+    essay: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+    ref: '<path d="M18 4H6l6 8-6 8h12"/>'
+  };
+  function icon(id, cls) { return '<svg class="' + (cls || 'i') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (IC[id] || IC.course) + '</svg>'; }
+
   // ---------- Bits ----------
   var BAND = { ready: ['Likely ready', 'good'], close: ['Getting close', 'warn'], build: ['Keep building', 'bad'] };
   function chip(b) { return '<span class="chip ' + BAND[b][1] + '">' + BAND[b][0] + '</span>'; }
@@ -82,11 +107,38 @@
     return null;
   }
 
+  // ---------- Side menu: every course, grouped, with readiness. A fixed column on wide screens, a drawer on phones. ----------
+  function side(cur) {
+    var el = $('#side'); if (!el) return;
+    var groups = [];
+    S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
+    var site = '<nav class="mnav" aria-label="Site"><ul>' + $$('.topnav a').map(function (a) { return '<li><a href="' + esc(a.href) + '"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + esc(a.textContent) + '</a></li>'; }).join('') + '</ul></nav>';
+    el.innerHTML = site + '<nav aria-label="Courses">' + groups.map(function (g) {
+      return '<p class="sidegroup">' + esc(g.name) + '</p><ul>' + g.list.map(function (c) {
+        var s = state(c.id), r = s.t ? S.readiness(c, s) : null;
+        return '<li><a href="#/c/' + c.id + '"' + (c.id === cur ? ' aria-current="page"' : '') + '>' + icon(c.id) + '<span class="sname">' + esc(c.short || c.title) + '</span>' + (r ? '<span class="sscore" title="Readiness estimate">' + r.score + '</span>' : '') + '</a></li>';
+      }).join('') + '</ul>';
+    }).join('') + '</nav>';
+  }
+  function menu(open) {
+    var b = $('#menuBtn'); if (!b) return;
+    document.body.classList.toggle('menu-open', !!open);
+    b.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  (function () {
+    var b = $('#menuBtn'); if (!b) return;
+    b.onclick = function () { menu(!document.body.classList.contains('menu-open')); };
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && document.body.classList.contains('menu-open')) { menu(false); b.focus(); } });
+    var sc = $('#scrim'); if (sc) sc.onclick = function () { menu(false); };
+  })();
+
   // ---------- Router ----------
   var session = null; // the questions being answered right now (study or exam)
   function render() {
     var p = (location.hash.replace(/^#\/?/, '') || '').split('/');
     $$('.topnav a').forEach(function (a) { if (a.dataset.nav === (p[0] || 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    side(p[0] === 'c' ? p[1] : '');
+    menu(false);
     if (p[0] === 'about') return about();
     if (p[0] !== 'c') return home();
     var c = S.get(p[1]);
@@ -112,15 +164,15 @@
   function home() {
     var card = function (c) {
       var s = state(c.id), r = S.readiness(c, s), started = !!s.t;
-      return '<a class="course" href="#/c/' + c.id + '"><div class="ico" aria-hidden="true">' + c.icon + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
-        (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small"><strong>Start here →</strong></p>') + '</div></a>';
+      return '<a class="course" href="#/c/' + c.id + '"><div class="ico">' + icon(c.id) + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
+        (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small start">Not started <span aria-hidden="true">·</span> <strong>Open course</strong></p>') + '</div></a>';
     };
     var groups = [];
     S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
     var acct = !Cloud || !Cloud.enabled() ? '<p class="muted small">Progress is saved on this device.</p>'
       : signedIn() ? '<p class="small">Signed in as <strong>' + esc((Cloud.session().user || {}).email || 'you') + '</strong>. Your study is backed up to your Google account and only you can see it.</p>'
       : '<p class="small">Progress is saved on this device. <button class="btn small" id="signin">Sign in with Google</button> to back it up and study on any device.</p>';
-    paint('<section class="hero"><h1>Study for the test that moves your life forward</h1><p>Short lessons, practice questions that explain every answer, spaced review so it sticks, timed practice exams, and a readiness score that tells you when to book the real thing.</p>' + acct + '</section>' +
+    paint('<header class="pagehead"><h1>My courses</h1><p class="muted">Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.</p></header><section class="acct">' + acct + '</section>' +
       groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), 'My courses');
     var b = $('#signin');
     if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
@@ -140,20 +192,20 @@
     var doms = c.domains.map(function (d) { var m = S.domainMastery(c, s, d.id); return '<li><a href="#/c/' + c.id + '/learn#d' + d.id + '">' + (c.numbered ? d.id + '.0 ' : '') + esc(d.name) + '</a><span class="muted small">' + d.weight + '% of exam · ' + pct(m) + ' mastered</span>' + bar(m, d.name + ' ' + pct(m) + ' mastered') + '</li>'; }).join('');
     var exams = s.exams.slice(-5).reverse().map(function (e) { var i = s.exams.indexOf(e); var f = c.forms.filter(function (x) { return x.id === e.form; })[0]; return '<li><a href="#/c/' + c.id + '/exam/result/' + i + '">' + esc(f ? f.name : e.form) + '</a><span>' + e.right + '/' + e.n + ' · ' + e.score + ' ' + (e.score >= (e.pass || c.scale.pass) ? '<span class="chip good">pass</span>' : '<span class="chip bad">below pass</span>') + '</span></li>'; }).join('');
     var tiles = [
-      ['drill', '⚡', 'Daily drill', '10 mixed questions: reviews due' + (dueN ? ' (' + dueN + ')' : '') + ' plus your weak spots'],
-      ['learn', '📖', 'Learn', 'Short lesson for every objective, then a quick check'],
-      ['practice', '🎯', 'Practice by topic', 'Pick a domain or objective'],
-      ['cards', '🗂️', 'Flashcards', (dueCards ? dueCards + ' ready' : 'All caught up')],
-      ['review', '🔁', 'Review mistakes', missed ? missed + ' to fix' : 'Nothing to fix yet'],
-      ['exam', '⏱️', 'Practice exam', 'Timed, weighted like the real test'],
-      ['plan', '📅', 'Study plan', 'Test date and daily goal']
+      ['drill', 'Daily drill', '10 mixed questions: reviews due' + (dueN ? ' (' + dueN + ')' : '') + ' plus your weak spots'],
+      ['learn', 'Learn', 'Short lesson for every objective, then a quick check'],
+      ['practice', 'Practice by topic', 'Pick a domain or objective'],
+      ['cards', 'Flashcards', (dueCards ? dueCards + ' ready' : 'All caught up')],
+      ['review', 'Review mistakes', missed ? missed + ' to fix' : 'Nothing to fix yet'],
+      ['exam', 'Practice exam', 'Timed, weighted like the real test'],
+      ['plan', 'Study plan', 'Test date and daily goal']
     ];
-    if (c.essays) tiles.push(['essay', '✍️', 'Essay practice', '45-minute extended response']);
-    if (c.reference) tiles.push(['ref', '📐', 'Formula sheet', 'Math formulas you can use on test day']);
-    paint('<a class="back" href="#/">← My courses</a><div class="row spread"><h1>' + c.icon + ' ' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h1></div>' +
+    if (c.essays) tiles.push(['essay', 'Essay practice', '45-minute extended response']);
+    if (c.reference) tiles.push(['ref', 'Formula sheet', 'Math formulas you can use on test day']);
+    paint('<a class="back" href="#/">← My courses</a><div class="row spread"><h1 class="ctitle">' + icon(c.id, 'i lg') + '<span>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></span></h1></div>' +
       '<section class="card">' + readyHtml + '</section>' +
       '<section class="card"><h2>Today</h2>' + todayHtml + '<div class="row"><button class="btn primary big" id="drill">Start daily drill</button></div></section>' +
-      '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#/c/' + c.id + '/' + t[0] + '" data-tile="' + t[0] + '"><span class="ico" aria-hidden="true">' + t[1] + '</span><strong>' + t[2] + '</strong><span class="small muted">' + esc(t[3]) + '</span></a>'; }).join('') + '</div>' +
+      '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#/c/' + c.id + '/' + t[0] + '" data-tile="' + t[0] + '"><span class="ico">' + icon(t[0]) + '</span><strong>' + t[1] + '</strong><span class="small muted">' + esc(t[2]) + '</span></a>'; }).join('') + '</div>' +
       '<section class="card"><h2>Weak spots</h2><ul class="list">' + weak + '</ul></section>' +
       '<section class="card"><h2>By domain</h2><ul class="list doms">' + doms + '</ul></section>' +
       (exams ? '<section class="card"><h2>Recent practice exams</h2><ul class="list">' + exams + '</ul></section>' : '') +
@@ -266,7 +318,7 @@
     if (!it.t0) it.t0 = Date.now();
     var head = '<div class="qhead"><span>' + esc(ss.title) + ' · Question ' + (ss.i + 1) + ' of ' + ss.items.length + '</span>' + (ss.exam ? '<span class="timer" id="timer" role="timer" aria-live="off"></span>' : '<span class="muted small">' + esc(objName(c, q.obj)) + '</span>') + '</div>';
     var pbq = q.pbq ? '<span class="chip">Performance-based</span> ' : q.type === 'multi' ? '<span class="chip">Select all that apply</span> ' : '';
-    var speak = c.speak && window.speechSynthesis ? '<button type="button" class="btn small" id="say">🔊 Read aloud</button>' : '';
+    var speak = c.speak && window.speechSynthesis ? '<button type="button" class="btn small" id="say">Read aloud</button>' : '';
     var body = '<section class="card q"><p class="stem">' + pbq + esc(q.q) + '</p>' + speak + qHtml(it, !ss.exam && it.done) + '</section>';
     var foot = '';
     if (ss.exam) {

@@ -157,6 +157,12 @@ const settle = page => page.waitForTimeout(150);
   check('ui: home lists Security+ SY0-801 and GED and says progress stays on this device (AL-09)',
     await page.isVisible('a.course[href="#/c/secplus"]') && await page.isVisible('a.course[href="#/c/ged"]') && (await page.textContent('main')).includes('SY0-801') && (await page.textContent('main')).includes('saved on this device'));
   const homeAxe = await axe(page);
+  const look = await page.evaluate(() => ({ emoji: /\p{Extended_Pictographic}/u.test(document.body.innerText), side: document.querySelectorAll('#side a[href^="#/c/"]').length, icons: document.querySelectorAll('a.course svg').length }));
+  check('ui: adult look: no emoji anywhere on the home screen, line icons on every course, a course menu with every course', !look.emoji && look.icons === look.side && look.side >= 9, JSON.stringify(look));
+  await page.click('#menuBtn');
+  await page.waitForSelector('#side a[href="#/c/ged"]', { state: 'visible', timeout: 3000 }).catch(() => null);
+  check('ui: on a phone the menu button opens the course menu', await page.isVisible('#side a[href="#/c/ged"]') && (await page.getAttribute('#menuBtn', 'aria-expanded')) === 'true');
+  await page.keyboard.press('Escape');
   check('ui: home passes axe (no serious or critical issues)', !homeAxe.length, homeAxe.join(', '));
   await page.click('a.course[href="#/c/secplus"]');
   await page.waitForSelector('#drill');
