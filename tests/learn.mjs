@@ -76,6 +76,16 @@ const settle = page => page.waitForTimeout(150);
   check('content: GED pass mark 145 on 100-200, essay practice and formula sheet included', await page.evaluate(() => { const c = LGStudy.get('ged'); return c.scale.pass === 145 && c.scale.min === 100 && c.scale.max === 200 && c.essays.length >= 2 && c.reference.length >= 4; }));
   check('content: every question is well formed (unique ids, valid answers, no "all of the above")', r.every(x => !x.bad.length && !x.cardObjs), r.flatMap(x => x.bad).slice(0, 5).join('; '));
   check('content: score scale puts the pass percentage exactly on the pass mark', r.every(x => x.scaleOk));
+  check('content: nine courses across IT certifications, official tests, and life skills (AL-15)', r.map(x => x.id).join() === 'secplus,aplus,netplus,ged,civics,cdl,finance,digital,english', r.map(x => x.id).join());
+  check('content: every course has weights totaling 100, a lesson for every topic, and 3+ questions per topic (AL-16)', r.every(x => Math.abs(x.weight - 100) < 0.01 && !x.noLesson.length && !x.thin.length), r.filter(x => x.noLesson.length || x.thin.length || Math.abs(x.weight - 100) > 0.01).map(x => x.id + ':' + x.thin.join('/')).join(' '));
+  const facts = await page.evaluate(() => { const g = id => LGStudy.get(id); return {
+    aplus: g('aplus').parts.map(p => p.scale.pass).join() === '675,700' && g('aplus').forms.every(f => LGStudy.toScale(g('aplus'), f.scale.passPct, f.scale) === f.scale.pass),
+    netplus: g('netplus').code === 'N10-009' && g('netplus').scale.pass === 720 && g('netplus').domains.map(d => d.weight).join() === '23,20,19,14,24',
+    civics: g('civics').speak && g('civics').scale.pass === 12 && g('civics').scale.max === 20 && /20 October 2025/.test(g('civics').about),
+    cdl: g('cdl').parts.length === 3 && g('cdl').parts.every(p => p.scale.pass === 80),
+    skills: ['finance', 'digital', 'english'].every(id => g(id).kind === 'skill' && g(id).scale.word === 'goal') && g('english').speak }; });
+  check('content: A+ V15 Core 1/Core 2 pass marks 675/700, Network+ N10-009 at 720 with its domain weights', facts.aplus && facts.netplus);
+  check('content: civics uses the 2025 test (12 of 20) with read-aloud; CDL has three 80% tests; skills courses use a goal', facts.civics && facts.cdl && facts.skills, JSON.stringify(facts));
   await ctx.close();
 }
 
@@ -209,6 +219,30 @@ const settle = page => page.waitForTimeout(150);
   check('ui: GED essay practice has a 45-minute timer, word count, rubric self-score, and saves (AL-12)', /90 words/.test(wc) && (await page.textContent('main')).includes('self-score 3/6'));
   const gedAxe = await axe(page);
   check('ui: essay page passes axe', !gedAxe.length, gedAxe.join(', '));
+  // New courses: grouped home, per-part readiness, read aloud, part-specific exam pass marks.
+  await page.goto(base + 'learn/index.html#/');
+  check('ui: home groups courses (IT certifications, official tests, life and work skills)', (await page.$$eval('h2.h', h => h.map(x => x.textContent))).join('|') === 'IT certifications|Diplomas and official tests|Life and work skills');
+  await page.goto(base + 'learn/index.html#/c/aplus');
+  await page.waitForSelector('.subjects');
+  check('ui: A+ dashboard shows Core 1 and Core 2 readiness with their own pass marks', await page.$$eval('.subj', s => s.length) === 2 && (await page.textContent('.subjects')).includes('pass 675') && (await page.textContent('.subjects')).includes('pass 700'));
+  await page.goto(base + 'learn/index.html#/c/aplus/exam');
+  await page.click('[data-form="core2"]');
+  await page.waitForSelector('#timer');
+  page.once('dialog', d => d.accept());
+  await page.click('details.card summary'); await page.click('#finish2');
+  await page.waitForSelector('.rev');
+  check('ui: A+ Core 2 practice exam is scored against Core 2\'s pass mark (700)', (await page.textContent('main')).includes('pass (700)'));
+  await page.goto(base + 'learn/index.html#/c/civics/lesson/c2');
+  await page.click('#check');
+  await page.waitForSelector('.q');
+  check('ui: civics questions have a Read aloud button (the real test is spoken) (AL-17)', await page.isVisible('#say'));
+  await page.goto(base + 'learn/index.html#/c/cdl');
+  await page.waitForSelector('.subjects');
+  check('ui: CDL dashboard shows General Knowledge, Air Brakes, and Combination readiness', await page.$$eval('.subj', s => s.length) === 3 && (await page.textContent('.subjects')).includes('pass 80'));
+  await page.goto(base + 'learn/index.html#/c/finance');
+  await page.waitForSelector('#drill');
+  const finAxe = await axe(page);
+  check('ui: finance dashboard shows a mastery goal of 80 and passes axe', (await page.textContent('main')).includes('goal 80') && !finAxe.length, finAxe.join(', '));
   check('ui: no script errors on any screen', !page.errors.length, page.errors.slice(0, 3).join(' | '));
   await ctx.close();
 }

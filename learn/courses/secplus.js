@@ -447,7 +447,7 @@
   ];
 
   S.register({
-    id: 'secplus', kind: 'cert', icon: '🛡️',
+    id: 'secplus', kind: 'cert', icon: '🛡️', group: 'IT certifications', numbered: true,
     title: 'CompTIA Security+', short: 'Security+', code: 'SY0-801',
     tagline: 'Entry-level cybersecurity certification, current version V8 (SY0-801).',
     about: 'Security+ SY0-801 launched on 17 November 2026. The exam has up to 90 questions (multiple choice and performance-based) in 90 minutes, scored from 100 to 900; 750 passes. SY0-701 retires for English on 11 June 2027, so new learners should study SY0-801.',
