@@ -29,6 +29,6 @@ window.LG_CONFIG = {
   // Feedback and bug reports (shared/feedback.js, docs/FEEDBACK-TICKETS.md). feedbackMailerUrl is the Google Apps Script
   // web app that emails each ticket to the developer (scripts/apps-script/feedback-mailer.gs); blank = tickets still go
   // to the ticket desk (desk/), just no email. feedbackEmail is shown only if a report can't be sent any other way.
-  feedbackMailerUrl: '',
+  feedbackMailerUrl: 'https://script.google.com/macros/s/AKfycbyKsVYAVyc1F17eFJkKM1OejionnA3KEKF5XzuKqWt-ntmFn0Jq-4Lh5vX8tfRtcWDMVg/exec',
   feedbackEmail: 'jbonilla@leadthewaylogistics.info'
 };
