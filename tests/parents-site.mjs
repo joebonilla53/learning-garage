@@ -27,8 +27,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
   async function uiGate(page, name) {
     // A toast is a 2.6 s message over the page; measure the screen itself once it has gone.
     await page.waitForSelector('.toast.show', { state: 'detached', timeout: 4000 }).catch(() => {});
-    // ...and once its 0.2 s fade-out has finished: a half-faded toast fails axe's colour-contrast rule.
-    await page.waitForFunction(() => [...document.querySelectorAll('.toast')].every(t => getComputedStyle(t).opacity === '0'), null, { timeout: 2000 }).catch(() => {});
+    await page.waitForTimeout(300); // .toast fades out over 0.2 s; mid-fade it fails contrast
     await page.addScriptTag({ content: axeSrc });
     const axe = await page.evaluate(async () => {
       const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
@@ -98,7 +97,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
       ['Minutes this week', 'Days played', 'Right first time', 'Skills mastered', 'Do this next'].every(s => ov.includes(s)) && await page.$('svg.chart'));
     await uiGate(page, 'overview-' + vp.tag); await shot(page, 'overview-' + vp.tag);
 
-    for (const tab of ['skills', 'trends', 'next', 'offline']) {
+    for (const tab of ['rewards', 'theme', 'skills', 'trends', 'next', 'offline']) {
       await page.click(`.tabs a[href$="/${tab}"]`); await settle(page);
       await uiGate(page, tab + '-' + vp.tag); await shot(page, tab + '-' + vp.tag);
     }

@@ -230,3 +230,13 @@ details summary { cursor: pointer; min-height: 44px; display: flex; align-items:
 #famcard .row input { flex: 1; min-width: 12rem; }
 /* The save bar follows the page on wide screens. On phones it sits at the end of the form, so it never covers a field. */
 @media (min-width: 760px) { .savebar { position: sticky; bottom: 0; } }
+
+/* Rewards tab */
+.prizes { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
+.prizes li { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 12px; padding: .6rem .75rem; }
+.prizes .pz-at { font-weight: 700; min-width: 4.5rem; }
+.prizes .pz-name { flex: 1; min-width: 10rem; display: flex; flex-direction: column; }
+.prizes .btn { margin-left: auto; }
+ul.plain { padding-left: 1.1rem; display: grid; gap: .5rem; }
+.emojis { font-size: 1.2rem; letter-spacing: .1rem; }
+.kidrewards { margin-top: .5rem; }
