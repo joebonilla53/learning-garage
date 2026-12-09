@@ -26,7 +26,7 @@
     <button class="chip" id="profileChip" data-go="profiles"></button>
     <span class="starbox">⭐ <span class="starCount">0</span> · 🏆 <span class="prizeCount">0</span><span class="cashbox" hidden> · <span class="cashCount">$0</span></span></span>
   </div>
-  <div class="mascot">🚙</div>
+  <button class="mascot poke" id="homeMascot" aria-label="Say hi">🚙</button>
   <h1 id="homeTitle">Learning Garage</h1>
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
   <p class="next-reward" id="nextReward"></p>
@@ -47,6 +47,7 @@
     <button class="btn small" id="prizeBtn" data-go="garage"><span class="ico">🏆</span> My prizes</button>
     <button class="btn small shop" id="shopBtn" data-go="shop" hidden><span class="ico">🔧</span> Tune Shop</button>
     <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
+    <button class="btn small wash" id="washBtn" data-go="wash"><span class="ico">🫧</span> <span id="washLabel">Car Wash</span></button>
   </div>
   <div id="rest" class="rest" hidden><div class="mascot">😴</div><p data-ed-text="rest">Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
 </section>
@@ -63,7 +64,7 @@
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button>
     <div class="road hidden-road" id="road"><div></div><span class="mover">🚗</span></div>
     <span class="combo" id="combo" hidden>🔥 x0</span><span class="starbox">⭐ <span class="starCount">0</span></span></div>
-  <div class="qhead"><span id="skillIcon"></span><span id="prompt" class="prompt"></span></div>
+  <div class="qhead"><button class="buddy" id="buddy" aria-label="Your buddy: hear it again"><span class="bart"></span><span class="bubble" aria-hidden="true"></span></button><span id="skillIcon"></span><span id="prompt" class="prompt"></span></div>
   <button class="replay" data-go="replay" aria-label="Hear it again">🔊 Hear it</button>
   <div id="visual" class="visual"></div>
   <div id="feedback" class="feedback"></div>
@@ -75,8 +76,10 @@
 <section id="finish" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="mascot big" id="finishIcon">🏁</div>
+  <div class="lap" id="lap" aria-hidden="true"><span class="flag">🏁</span><span class="lapcar"></span></div>
   <h1 id="finishTitle">Finish line!</h1>
   <div class="score" id="finishScore"></div>
+  <div class="recap" id="recap"><p class="effort" id="recapEffort"></p><div class="chips" id="recapChips"></div></div>
   <button class="btn race" id="finishRace" data-go="race" hidden><span class="ico">🏁</span> Word Race is ready!</button>
   <button class="btn green" data-go="home"><span class="ico">🏠</span> Home</button>
 </section>
@@ -87,6 +90,15 @@
   <h1 id="garageTitle">My Garage</h1>
   <p class="progress" id="garageNext"></p>
   <div class="prizes" id="garageGrid"></div>
+</section>
+
+<!-- CAR WASH: free play, no stars and no score (docs/FUN-UPGRADES.md FUN-05) -->
+<section id="wash" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1 id="washTitle">Car Wash</h1>
+  <p class="progress" id="washNote">Rub the mud off!</p>
+  <div class="washbay" id="washBay"><div class="washcar" id="washCar"></div><div class="spots" id="washSpots"></div><div class="shine"></div></div>
+  <button class="btn green" id="washAgain" hidden><span class="ico">🫧</span> Again!</button>
 </section>
 
 <!-- TUNE SHOP (Street racers theme) -->
@@ -153,6 +165,7 @@
 <script src="js/model.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
+<script src="js/fun.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>

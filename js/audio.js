@@ -90,6 +90,18 @@
       o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 1.15);
       [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5 + i * 0.09, 0.2, 'square', 0.07));
     },
+    // Fun layer sounds (docs/FUN-UPGRADES.md): short and soft, no loud "victory" blasts.
+    honk() { tone(392, 0, 0.12, 'square', 0.06); tone(494, 0, 0.12, 'square', 0.05); tone(392, 0.18, 0.16, 'square', 0.06); tone(494, 0.18, 0.16, 'square', 0.05); },
+    pop() { tone(880 + Math.random() * 400, 0, 0.07, 'sine', 0.09); },
+    squeak() {
+      const c = ac(); if (!c) return;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(1200, c.currentTime); o.frequency.exponentialRampToValueAtTime(2200, c.currentTime + 0.12);
+      g.gain.setValueAtTime(0.06, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.16);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.2);
+    },
+    sparkle() { [1319, 1568, 1760, 2093, 2637].forEach((f, i) => tone(f, i * 0.07, 0.18, 'sine', 0.06)); },
+    tick() { tone(1046, 0, 0.05, 'triangle', 0.07); },
     vroom() {
       const c = ac(); if (!c) return;
       const o = c.createOscillator(), g = c.createGain();
