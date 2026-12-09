@@ -682,6 +682,32 @@
     $$('#profileList .profile').forEach(b => { b.onclick = () => { switchProfile(b.dataset.id); goHome(); }; });
     show('profiles');
     A.speak('Who is playing?');
+    addAccountKids();
+  }
+  // Children saved on the parent account who aren't on this device yet: a child taps their own name and carries on
+  // with their stars, cars and skills, with no grown-up steps.
+  async function addAccountKids() {
+    const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session()) return;
+    let kids; try { kids = await C.listChildren(); } catch (e) { return; }
+    const here = Object.values(store.profiles).map(p => p.cloudId).filter(Boolean);
+    const list = $('#profileList'); if (!list || document.body.dataset.screen !== 'profiles') return;
+    list.querySelectorAll('.saved').forEach(b => b.remove());
+    kids.filter(k => !here.includes(k.id)).forEach(k => {
+      const t = M.THEMES[k.theme] || M.THEMES.cars, b = document.createElement('button');
+      b.className = 'btn profile saved'; b.dataset.cloud = k.id;
+      b.innerHTML = '<span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(k.progress && k.progress.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(k.display_name || 'Player') + ' <small>☁️ saved</small>';
+      b.onclick = async () => { b.disabled = true; try { await playAccountChild(k); } catch (e) { b.disabled = false; } goHome(); };
+      list.appendChild(b);
+    });
+    if (C2) C2.setRide(state.ride);
+  }
+  async function playAccountChild(k) {
+    // Reuse a blank "Player" or same-name copy on this device (its play is merged in); otherwise add one.
+    const same = p => String(p.name || '').trim().toLowerCase() === String(k.display_name || '').trim().toLowerCase();
+    const spare = Object.values(store.profiles).find(p => !p.cloudId && (!p.name || same(p)));
+    if (spare) switchProfile(spare.id); else addProfile(k.display_name || '', M.THEMES[k.theme] ? k.theme : 'cars');
+    await linkCloudChild(k);
+    applyTheme(); refreshStars();
   }
   function switchProfile(id) {
     store.active = id; state = store.profiles[id]; M.saveStore(store);
@@ -750,9 +776,44 @@
     await C.saveChild({ id: child.id, progress: state });
     publishActiveChild(); sync(true);
   }
+  // Signed in to the parent account but playing a copy that isn't linked (new tablet, reinstalled app, cleared
+  // browser, or the app moved to a new web address): find this child on the account by name and bring the saved
+  // progress back, stars, cash, car parts and rewards included, so the child picks up where they left off.
+  // Two profiles with the same name (made by mistake) are the same child: link to the one with the most progress and
+  // merge the other's in too. Nothing on the account is deleted.
+  let autoLinking = null;
+  function autoLink() {
+    if (autoLinking) return autoLinking;
+    autoLinking = (async () => {
+      const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session() || state.cloudId) return false;
+      const kids = await C.listChildren();
+      const taken = Object.values(store.profiles).filter(p => p !== state && p.cloudId).map(p => p.cloudId);
+      const pick = M.pickCloudChild(kids, state, taken);
+      if (!pick) return false;
+      const home = state;
+      [pick.child].concat(pick.also).forEach(k => {
+        const r = k.progress && k.progress.id ? k.progress : null;
+        if (!r) return;
+        // This copy never saw a reset made on the account, so it can't undo one: keep its play and the account's.
+        if (!home.resetAt && r.resetAt) home.resetAt = r.resetAt;
+      });
+      let merged = home;
+      pick.also.forEach(k => {
+        const r = k.progress && k.progress.id ? k.progress : null;
+        if (r && (r.resetAt || 0) === (merged.resetAt || 0)) merged = M.merge(merged, Object.assign({}, r, { id: home.id }));
+      });
+      store.profiles[home.id] = merged; if (state === home) state = merged;
+      await linkCloudChild(pick.child);
+      applyTheme(); refreshStars();
+      if (document.body.dataset.screen === 'home') goHome(true);
+      return true;
+    })().catch(() => false).finally(() => { autoLinking = null; });
+    return autoLinking;
+  }
   async function pullCloud() {
     if (window.LGEdition) LGEdition.pullFromAccount(); // the family's edition follows the parent account
-    const C = cloud(); if (!C || !C.enabled() || !C.session() || !state.cloudId) return;
+    const C = cloud(); if (!C || !C.enabled() || !C.session()) return;
+    if (!state.cloudId) { await autoLink(); return; }
     try {
       const c = await C.getChild(state.cloudId);
       // Deleted on the parent website: keep playing on this tablet, just stop syncing to a profile that is gone.
@@ -803,7 +864,7 @@
   const API = {
     openShop, tapDrum, startPractice,
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
-    addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
+    addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
     renameProfile(id, name) {
       const p = store.profiles[id]; if (!p) return;
       p.name = name; p.metaAt = Date.now(); M.touch(p); M.saveStore(store);
@@ -856,6 +917,8 @@
   applyCloudChild(); applyTheme(); refreshStars();
   goHome(true);
   pullCloud();
+  // Signing in (here, or on the parent website in this browser) restores this child's saved progress right away.
+  if (cloud() && cloud().onChange) { let was = !!(cloud().session && cloud().session()); cloud().onChange(() => { const now = !!cloud().session(); if (now && !was) autoLink(); was = now; }); }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),

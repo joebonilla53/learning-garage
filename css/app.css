@@ -119,6 +119,7 @@ h1 { font-size: 2.3rem; text-align:center; margin: 4px 0 10px; font-weight: 900;
 .prize.zoom { animation: zoom .9s; }
 @keyframes zoom { 0% { transform: none; } 40% { transform: scale(1.3) rotate(-8deg); } 100% { transform: none; } }
 .btn.profile { justify-content: flex-start; padding-left: 30px; }
+.btn.profile.saved small { font-size: .55em; opacity: .75; margin-left: .5em; }
 .gate-q { font-size: 2.4rem; text-align:center; margin: 20px 0; font-weight: 900; }
 .confetti { position: fixed; z-index: 20; pointer-events:none; font-size: 1.8rem; animation: burst 1.1s ease-out forwards; }
 @keyframes burst { to { transform: translate(var(--dx), var(--dy)) rotate(260deg); opacity: 0; } }
