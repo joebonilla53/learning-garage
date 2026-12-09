@@ -1,7 +1,7 @@
 rules_version = '2';
 // Learning Garage security rules for Cloud Firestore.
 // Paste this whole file into Firebase console -> Firestore Database -> Rules, then Publish.
-// Every document lives under parents/{uid}: the family of the parent with that uid. That parent (the owner) and the
+// Family documents live under parents/{uid}: the family of the parent with that uid. That parent (the owner) and the
 // parents they invited by Google email (listed in members once they sign in) can read and change it; nobody else can.
 // Child documents may only hold the fields the app uses, so nothing extra (birthdate, photo, email) can be stored.
 service cloud.firestore {
@@ -63,6 +63,16 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['family', 'created_at']);
       allow update: if signedIn() && resource.data.family == request.auth.uid && request.resource.data.family == request.auth.uid
         && request.resource.data.keys().hasOnly(['family', 'created_at']);
+    }
+
+    // An adult's own study in learn/ (Security+, GED, ...). Only that signed-in person can read or change it;
+    // it is not part of the family, so other parents never see it. One document per course, progress as JSON text.
+    match /learners/{uid}/courses/{courseId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['state', 'updated_at'])
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 600000;
     }
 
     match /parents/{uid} {

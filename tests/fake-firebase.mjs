@@ -35,6 +35,7 @@ function check(path, q) {
     if (q.data && q.data.family === me && (!cur || cur.family === me)) return;
     deny();
   }
+  if (parts[0] === 'learners') { if (window.__fakeOldRules || parts[1] !== me) deny(); return; } // an adult's own study only
   if (parts[0] !== 'parents') deny();
   if (parts.length === 1) { // listing families: only "where invites array-contains my email"
     const w = (q && q.constraints || []).find(c => c.kind === 'where');
