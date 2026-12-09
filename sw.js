@@ -3,7 +3,7 @@
 const VERSION = 'garage-v13';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './css/app.css', './tablet.css', './native-bridge.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
-  './shared/config.js', './shared/cloud.js', './shared/editions.js', './shared/editions.css', './shared/skills.js',
+  './shared/config.js', './shared/cloud.js', './shared/feedback.js', './shared/editions.js', './shared/editions.css', './shared/skills.js',
   './js/cars.js', './js/model.js', './js/audio.js', './js/games.js', './js/fun.js', './js/stories.js', './js/report.js', './js/app.js'];
 self.addEventListener('install', e => {
   // Cache what we can; one missing file must not stop the app from installing.
