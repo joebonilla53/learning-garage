@@ -41,3 +41,22 @@ A child deleted on the website keeps playing on a tablet that had it linked; the
 - Kids' app: `LGModel.applyAccountChoices(profile, child)` applies grown-up choices newer than the copy has seen (`themeAt`, `rewardsPlanAt`); a handed-over mark only counts for a prize earned before it (safe across resets). Runs on link, on start, when the app comes back to the front and every 2 minutes on the home or players screen, never mid-game. A theme the child picks on the tablet is written to the account doc too.
 - The parent site never writes `progress` back (the kids' app owns it).
 - Checks: PC-01..07 in tests/cloud.mjs; rewards and theme tabs are in the parents-site UI gate.
+
+## Parent console upgrades from competitor research (REQ PC-08..10, Dec 2026)
+
+What other early-learning apps give parents, checked 2026-12-09, and what we took:
+
+| App | Parent side | Taken here |
+|---|---|---|
+| Epic | Week-by-week reading log, download as CSV/PDF, progress emails | **Activity tab**: each day's minutes, stars, skills tried/right, prizes; CSV download (PC-10) |
+| ABCmouse | Parent Center: progress per level and unit, edit child, adjust levels, app settings (music, prompts) | **App settings from the website**: voice speed, sound effects (PC-09). Skills, levels and focus areas already existed |
+| HOMER | One dashboard for several children, strengths and growth areas, weekly skill suggestions, goals | Already had: family page, Skills, Next steps, goals |
+| Khan Academy Kids | Parent section in the app; parents ask for a real progress dashboard | We already show more than this |
+| Duolingo ABC | No parent dashboard; criticised for no choice of starting point | Focus areas and goals already let parents steer |
+| READY4K (Stanford) | 3 short, concrete texts a week (fact, activity, extension) | Offline play + Next steps; any future messages keep max 3/week, quiet hours, no streak or guilt alerts |
+
+Something none of them do, for the children: **Send a cheer** (PC-08). A grown-up picks or writes a short cheer (80 letters max) and who it's from; the kids' app shows it full screen and reads it aloud once, on the home screen only, never mid-game or in quiet hours; the website shows "seen ✓". Stored in the child's `settings.cheers` (last 10); the app tracks `cheerSeen`.
+
+Sources: support.getepic.com (reading log, progress emails), support.abcmouse.com (Parent Center, progress tracking), todaytesting.com HOMER review, commonsensemedia.org Duolingo ABC review, Khan Academy help community, ed.stanford.edu READY4K study.
+
+Not built (needs a decision): emailed weekly summaries (needs a Firebase Cloud Function and an email sender), parents giving bonus stars (would blur "stars come from learning").

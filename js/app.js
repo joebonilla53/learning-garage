@@ -72,8 +72,18 @@
     $('#raceBadge').hidden = !(sight && raceReady());
     $('#rest').hidden = !quietNow();
     show('home');
+    if (showCheer()) return;
     if (!silent) A.speak('Hi ' + kid() + '! What do you want to play?');
     sync();
+  }
+  // A cheer a grown-up sent from the parent website: shown and spoken once on the home screen, never mid-game.
+  function showCheer() {
+    const c = M.nextCheer(state, state.cloudSettings);
+    if (!c || quietNow()) return false;
+    state.cheerSeen = c.t; M.touch(state); save(); sync();
+    const from = String(c.from || 'A grown-up').slice(0, 24);
+    later(() => celebrate(c.emoji || '💌', from + ' says:', String(c.text).slice(0, 80), () => { if (document.body.dataset.screen === 'home') showCheer(); }), 300);
+    return true;
   }
   // Pit Crew missions on the home screen: three chips; tap one to hear it, tap a strand mission to go play it.
   function renderMissions() {
@@ -1030,6 +1040,7 @@
           save(); publishActiveChild(); sync(true);
           if (state.theme !== themeBefore && document.body.dataset.screen === 'home') goHome(true);
         }
+        if (document.body.dataset.screen === 'home' && $('#celebrate').hidden && M.nextCheer(state, state.cloudSettings)) showCheer();
       }
     } catch (e) { /* offline is fine */ }
   }

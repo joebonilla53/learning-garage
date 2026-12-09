@@ -255,10 +255,25 @@
       p.settings.rewards = { every: String(plan.every || DEFAULT_REWARDS.every).slice(0, 40), tiers: Object.assign({}, plan.tiers || {}) };
       p.rewardsPlanAt = pAt; changed = true;
     }
+    // App settings a grown-up set on the website: voice speed and sound effects.
+    const aAt = +s.app_prefs_at || 0, ap = s.app_prefs;
+    if (ap && typeof ap === 'object' && aAt > (p.appPrefsAt || 0)) {
+      p.settings = p.settings || {};
+      if ([0.7, 0.85, 1].includes(+ap.rate)) p.settings.rate = +ap.rate;
+      if (typeof ap.sound === 'boolean') p.settings.sound = ap.sound;
+      p.appPrefsAt = aAt; changed = true;
+    }
     const given = s.rewards_given || {};
     (p.earned || []).forEach(e => { const g = +given[e.at] || 0; if (!e.given && g && g >= (e.t || 0)) { e.given = g; changed = true; } });
     if (changed) { p.metaAt = Date.now(); touch(p); }
     return changed;
+  }
+
+  // Cheers a grown-up sent from the website (settings.cheers: [{ t, from, text, emoji }], newest last).
+  // The app shows each one once, oldest first; cheers older than 14 days are skipped.
+  function nextCheer(p, settings, now = Date.now()) {
+    const list = ((settings || {}).cheers || []).filter(c => c && +c.t > (p.cheerSeen || 0) && now - c.t < 14 * 86400000 && c.text);
+    return list.sort((a, b) => a.t - b.t)[0] || null;
   }
 
   function addStars(p, n) {
@@ -421,6 +436,8 @@
     // When a grown-up's choices from the parent website (theme, prize plan) were last applied to each copy.
     if (a.themeAt || b.themeAt) out.themeAt = Math.max(a.themeAt || 0, b.themeAt || 0);
     if (a.rewardsPlanAt || b.rewardsPlanAt) out.rewardsPlanAt = Math.max(a.rewardsPlanAt || 0, b.rewardsPlanAt || 0);
+    if (a.appPrefsAt || b.appPrefsAt) out.appPrefsAt = Math.max(a.appPrefsAt || 0, b.appPrefsAt || 0);
+    if (a.cheerSeen || b.cheerSeen) out.cheerSeen = Math.max(a.cheerSeen || 0, b.cheerSeen || 0);
     out.stars = Math.max(a.stars || 0, b.stars || 0);
     out.garage = fixGarage([...(a.garage || []), ...(b.garage || [])]);
     out.spent = Math.max(a.spent || 0, b.spent || 0);
@@ -499,5 +516,5 @@
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
     loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,
-    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven, applyAccountChoices };
+    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven, applyAccountChoices, nextCheer };
 })();

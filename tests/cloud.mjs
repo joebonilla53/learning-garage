@@ -440,6 +440,37 @@ for (const where of ['ios', 'android', 'web']) {
     return { old, given: p.earned[0].given, themeAt: m.themeAt, planAt: m.rewardsPlanAt };
   });
   check('PC-07 a "handed over" mark from before a reset never ticks off a new prize; merges keep the newest grown-up change', guards.old === false && guards.given === 0 && guards.themeAt === 9 && guards.planAt === 3, JSON.stringify(guards));
+  // Send a cheer: the child sees and hears it once on the home screen (PC-08).
+  await web.goto(base + 'parents/index.html#/child/' + kidId + '/overview');
+  await web.waitForSelector('#cheerCard summary', { timeout: 8000 });
+  await web.click('#cheerCard summary');
+  await web.click('[data-cheer="2"]'); await web.fill('#cheerFrom', 'Dad'); await web.click('[data-cheeremoji="🌟"]');
+  await web.click('#sendCheer');
+  await web.waitForSelector('text=not seen yet', { timeout: 8000 }).catch(() => {});
+  const cheer = await kid.evaluate(async () => { localStorage.removeItem('lgActiveChild'); LGApp.goHome(true); await LGApp.pullCloud(); await new Promise(r => setTimeout(r, 700));
+    const o = document.querySelector('#celebrate'); return { shown: !o.hidden, title: o.querySelector('h2').textContent, text: o.querySelector('p').textContent, seen: state.cheerSeen || 0 }; });
+  check('PC-08 a cheer sent from the website pops up once on the child’s home screen', cheer.shown && cheer.title === 'Dad says:' && /super learner/.test(cheer.text) && cheer.seen > 0, JSON.stringify(cheer));
+  const again = await kid.evaluate(async () => { document.querySelector('#celebrate').click(); LGApp.goHome(true); await new Promise(r => setTimeout(r, 700)); return !document.querySelector('#celebrate').hidden; });
+  check('PC-08 the same cheer is not shown twice', again === false);
+  await kid.evaluate(async () => { await new Promise(r => setTimeout(r, 300)); LGApp.sync(true); await new Promise(r => setTimeout(r, 400)); await LGCloud.flush(); });
+  await web.reload(); await web.waitForSelector('#cheerCard', { timeout: 8000 });
+  check('PC-08 the website shows the cheer was seen', /seen ✓/.test(await web.textContent('#cheerCard')));
+  // App settings from the website (PC-09).
+  await web.goto(base + 'parents/index.html#/child/' + kidId + '/settings');
+  await web.waitForSelector('[data-appref]', { state: 'attached', timeout: 8000 });
+  if (await web.isVisible('[data-sub="learning"]')) await web.click('[data-sub="learning"]');
+  await web.click('[data-appref="rate"][data-v="0.7"]'); await web.click('[data-appref="sound"][data-v="false"]');
+  await web.click('#save'); await web.waitForSelector('.kpis', { timeout: 8000 }).catch(() => {});
+  const prefs = await kid.evaluate(async () => { localStorage.removeItem('lgActiveChild'); await LGApp.pullCloud(); return { rate: state.settings.rate, sound: state.settings.sound }; });
+  check('PC-09 voice speed and sound effects set on the website reach the child’s app', prefs.rate === 0.7 && prefs.sound === false, JSON.stringify(prefs));
+  // Activity log (PC-10).
+  await kid.evaluate(async () => { await LGCloud.pushProgress(state.cloudId, { skills: {}, day: { date: LGModel.dayKey(), minutes: 12, stars: 9, sessions: 2, skills: { 'letters.names': { attempts: 10, correct: 8 } } } }); });
+  await web.goto(base + 'parents/index.html#/child/' + kidId + '/activity');
+  await web.waitForSelector('.daylog', { timeout: 8000 }).catch(() => {});
+  const log = (await web.textContent('main')).replace(/\s+/g, ' ');
+  const dl = await Promise.all([web.waitForEvent('download', { timeout: 5000 }).catch(() => null), web.click('#csv').catch(() => {})]);
+  const csv = dl[0] ? await (await import('node:fs/promises')).readFile(await dl[0].path(), 'utf8') : '';
+  check('PC-10 Activity tab lists each day with minutes, stars and skills, and downloads as CSV', /12 min/.test(log) && /8 of 10 right/.test(log) && /^date,minutes,stars,sessions,skill,tried,right/.test(csv) && /,12,9,2,/.test(csv), log.slice(0, 200) + ' | ' + csv.slice(0, 120));
   check('PC no script errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
