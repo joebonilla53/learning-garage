@@ -59,7 +59,7 @@
   }
   // What the wash is called in each theme: every theme gets a free-play "clean up" corner.
   const WASH = {
-    cars: ['🫧', 'Car Wash', 'car'], street: ['🫧', 'Car Wash', 'car'], fairies: ['🫧', 'Unicorn Spa', 'unicorn'], space: ['🫧', 'Rocket Wash', 'rocket'],
+    cars: ['🫧', 'Car Wash', 'car'], street: ['🫧', 'Car Wash', 'car'], fairies: ['🫧', 'Pony Spa', 'pony'], space: ['🫧', 'Rocket Wash', 'rocket'],
     animals: ['🫧', 'Bath Time', 'lion'], dinos: ['🫧', 'Dino Bath', 'dino'], ocean: ['🫧', 'Bubble Bath', 'fish'],
     farm: ['🫧', 'Muddy Moo Bath', 'cow'], builders: ['🫧', 'Crane Wash', 'crane'], bakery: ['🫧', 'Kitchen Clean-up', 'cupcake'], sports: ['🫧', 'Locker Room Wash', 'ball'],
     heroes: ['🫧', 'Hero Shower', 'hero'], pirates: ['🫧', 'Parrot Splash', 'parrot'], bugs: ['🫧', 'Puddle Splash', 'ladybug'],

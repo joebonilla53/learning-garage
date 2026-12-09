@@ -51,7 +51,7 @@
     { id: 'sounds.blend', domain: 'literacy', strand: 'sounds', label: 'Word mixer', icon: '🧩', std: 'RF.K.2b',
       desc: 'Hears word parts said slowly and blends them into a word.',
       levels: [{ name: 'Two words make one', items: ['cupcake','rainbow','sunflower','popcorn','football','snowman','butterfly','firetruck','ladybug','pancake','hotdog','mailbox'] },
-               { name: 'Word parts', items: ['rocket','robot','pencil','monkey','penguin','pumpkin','cactus','carrot'] }] },
+               { name: 'Word parts', items: ['rocket','robot','pencil','monkey','penguin','basket','cactus','carrot'] }] },
 
     // ---------- Words ----------
     { id: 'words.sight', domain: 'literacy', strand: 'words', label: 'Sight words', icon: '📖', std: 'RF.K.3c',

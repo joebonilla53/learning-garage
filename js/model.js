@@ -8,15 +8,16 @@
     cars:    { label: 'Race cars', place: 'Garage', mascot: '🚙', mover: '🚗', finish: '🏁', bg: ['#1a2a4a', '#0d1b2a'], accent: '#4fc3f7', accent2: '#0288d1', hot: '#ef5350',
                drive: "Today's Drive", things: [['🚗','cars'],['🚙','trucks'],['🚌','buses'],['🚒','fire trucks'],['🏎️','race cars']],
                cheers: ['Vroom! Great job!', 'Zoom! You got it!', 'Beep beep! Yes!', 'Full speed! Nice!'],
-               collect: [['🚗','red car'],['🚕','taxi'],['🚙','jeep'],['🚌','bus'],['🚓','police car'],['🚑','ambulance'],['🚒','fire truck'],['🚐','van'],['🚚','delivery truck'],['🚛','big rig'],['🚜','tractor'],['🏎️','race car'],['🏍️','motorcycle'],['🛵','scooter'],['🚲','bike'],['🚂','steam train'],['🚁','helicopter'],['✈️','airplane'],['🚀','rocket'],['🛸','flying saucer']] },
-    fairies: { label: 'Fairy castle', place: 'Castle', mascot: '🦄', mover: '🦄', finish: '🏰', bg: ['#4a1f5c', '#2a1036'], accent: '#f48fb1', accent2: '#c2185b', hot: '#ab47bc',
-               drive: "Today's Adventure", things: [['🦄','unicorns'],['👑','crowns'],['🌸','flowers'],['🦋','butterflies'],['💎','gems']],
-               cheers: ['Sparkle! Great job!', 'Magic! You got it!', 'Wonderful!', 'Shine on! Yes!'],
-               collect: [['🦄','unicorn'],['🧚','fairy'],['👑','crown'],['🏰','castle'],['🌈','rainbow'],['🦋','butterfly'],['🌸','blossom'],['💎','gem'],['⭐','star'],['🐉','dragon'],['🌙','moon'],['🌻','sunflower'],['🍄','mushroom'],['🦢','swan'],['🎀','bow'],['🧁','cupcake'],['🌷','tulip'],['🐞','ladybug'],['🎠','carousel'],['👸','princess']] },
+               collect: [['🚗','red car'],['🚕','taxi'],['🚙','jeep'],['🚌','bus'],['🚓','police car'],['🚑','ambulance'],['🚒','fire truck'],['🚐','van'],['🚚','delivery truck'],['🚛','big rig'],['🚜','tractor'],['🏎️','race car'],['🏍️','motorcycle'],['🛵','scooter'],['🚲','bike'],['🚂','steam train'],['🚁','helicopter'],['✈️','airplane'],['🚀','rocket'],['🚤','speedboat']] },
+    // id stays 'fairies' so saved profiles keep working; no magic (family values rule, docs/THEMES.md).
+    fairies: { label: 'Princess castle', place: 'Castle', mascot: '👑', mover: '🐴', finish: '🏰', bg: ['#4a1f5c', '#2a1036'], accent: '#f48fb1', accent2: '#c2185b', hot: '#ab47bc',
+               drive: "Today's Adventure", things: [['🐴','ponies'],['👑','crowns'],['🌸','flowers'],['🦋','butterflies'],['💎','gems']],
+               cheers: ['Sparkle! Great job!', 'Royal work! You got it!', 'Wonderful!', 'Shine on! Yes!'],
+               collect: [['🐴','pony'],['🦚','peacock'],['👑','crown'],['🏰','castle'],['🌈','rainbow'],['🦋','butterfly'],['🌸','blossom'],['💎','gem'],['⭐','star'],['🕊️','dove'],['🌙','moon'],['🌻','sunflower'],['🍄','mushroom'],['🦢','swan'],['🎀','bow'],['🧁','cupcake'],['🌷','tulip'],['🐞','ladybug'],['🎠','carousel'],['👸','princess']] },
     space:   { label: 'Outer space', place: 'Rocket Base', mascot: '🚀', mover: '🚀', finish: '🪐', bg: ['#0b1026', '#05060f'], accent: '#7c83ff', accent2: '#3d47d9', hot: '#ff7043',
-               drive: "Today's Mission", things: [['🚀','rockets'],['⭐','stars'],['🪐','planets'],['🌙','moons'],['👽','aliens']],
+               drive: "Today's Mission", things: [['🚀','rockets'],['⭐','stars'],['🪐','planets'],['🌙','moons'],['☄️','comets']],
                cheers: ['Blast off! Great job!', 'Out of this world!', 'Stellar! Yes!', 'Super nova!'],
-               collect: [['🚀','rocket'],['🛸','flying saucer'],['🛰️','satellite'],['🌍','Earth'],['🪐','Saturn'],['🌙','moon'],['☄️','comet'],['⭐','star'],['👽','alien'],['👩‍🚀','astronaut'],['🔭','telescope'],['🌞','sun'],['🌌','galaxy'],['🌠','shooting star'],['🤖','robot'],['🌑','new moon'],['👾','space friend'],['🌎','globe'],['🧑‍🚀','space captain'],['💫','sparkle']] },
+               collect: [['🚀','rocket'],['🌕','full moon'],['🛰️','satellite'],['🌍','Earth'],['🪐','Saturn'],['🌙','moon'],['☄️','comet'],['⭐','star'],['📡','space dish'],['👩‍🚀','astronaut'],['🔭','telescope'],['🌞','sun'],['🌌','galaxy'],['🌠','shooting star'],['🤖','robot'],['🌑','new moon'],['⚙️','rocket part'],['🌎','globe'],['🧑‍🚀','space captain'],['💫','sparkle']] },
     animals: { label: 'Animal park', place: 'Animal Park', mascot: '🦁', mover: '🐢', finish: '🌳', bg: ['#1f4a2c', '#0f2a17'], accent: '#ffca28', accent2: '#f57f17', hot: '#ff7043',
                drive: "Today's Safari", things: [['🐶','dogs'],['🐱','cats'],['🐸','frogs'],['🐵','monkeys'],['🐘','elephants']],
                cheers: ['Roar! Great job!', 'You got it!', 'Wild! Yes!', 'Paws up! Nice!'],
@@ -24,11 +25,11 @@
     dinos:   { label: 'Dinosaurs', place: 'Dino Land', mascot: '🦖', mover: '🦕', finish: '🌋', bg: ['#3e2a14', '#1f150a'], accent: '#9ccc65', accent2: '#558b2f', hot: '#ff7043',
                drive: "Today's Dino Trek", things: [['🦕','dinosaurs'],['🦖','T-rexes'],['🥚','eggs'],['🌋','volcanoes'],['🌴','palm trees']],
                cheers: ['ROAR! Great job!', 'Dino-mite!', 'Stomp stomp! Yes!', 'Mighty! Nice!'],
-               collect: [['🦖','T-rex'],['🦕','long neck'],['🥚','dino egg'],['🌋','volcano'],['🐊','crocodile'],['🦎','lizard'],['🐢','turtle'],['🌴','palm tree'],['🦴','bone'],['🐉','dragon'],['🌿','fern'],['🪨','rock'],['🦂','scorpion'],['🐍','snake'],['🌵','cactus'],['☄️','comet'],['🍃','leaf'],['🐸','frog'],['🦤','dodo'],['🏔️','mountain']] },
+               collect: [['🦖','T-rex'],['🦕','long neck'],['🥚','dino egg'],['🌋','volcano'],['🐊','crocodile'],['🦎','lizard'],['🐢','turtle'],['🌴','palm tree'],['🦴','bone'],['🌾','tall grass'],['🌿','fern'],['🪨','rock'],['🦂','scorpion'],['🐍','snake'],['🌵','cactus'],['☄️','comet'],['🍃','leaf'],['🐸','frog'],['🦤','dodo'],['🏔️','mountain']] },
     ocean:   { label: 'Under the sea', place: 'Ocean Reef', mascot: '🐠', mover: '🐟', finish: '🏝️', bg: ['#0d3b66', '#06203a'], accent: '#4dd0e1', accent2: '#00838f', hot: '#ff8a65',
                drive: "Today's Dive", things: [['🐟','fish'],['🐙','octopuses'],['🐢','turtles'],['🐚','shells'],['🦀','crabs']],
                cheers: ['Splash! Great job!', 'Fin-tastic!', 'You got it!', 'Swimmingly! Yes!'],
-               collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🧜','merperson']] },
+               collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🐋','blue whale']] },
     street:  { label: 'Street racers', place: 'Street Garage', mascot: 'car:ride', mover: 'car:ride', finish: '🏁', bg: ['#1a1030', '#05040a'], accent: '#00e5ff', accent2: '#0077c2', hot: '#ff6d00',
                avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','turbo coupes'],['car:gt-blue','GT racers'],['car:rotary-red','rotary racers'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
                cheers: ['Full boost! Great job!', 'Clean shift! You got it!', 'Turbo time! Yes!', 'Nice drift!', 'Pole position!'],
@@ -54,7 +55,7 @@
                drive: "Today's Hero Mission", things: [['⭐','stars'],['⚡','lightning bolts'],['🛡️','shields'],['🚒','fire trucks'],['🦸','heroes']],
                cheers: ['Hero power! Great job!', 'Super! You got it!', 'You saved the day!', 'Power up! Yes!'],
                collect: [['🦸','hero'],['⚡','lightning'],['🛡️','shield'],['🌟','hero star'],['💪','strong arm'],['🚀','jet pack'],['🌀','whirlwind'],['🔦','flashlight'],['🧭','compass'],['🥽','goggles'],['🧤','gloves'],['🦅','eagle'],['🐆','cheetah'],['🦉','night owl'],['🚁','rescue copter'],['🚒','fire truck'],['🚑','ambulance'],['🚓','police car'],['🌈','rainbow'],['🏙️','city']] },
-    pirates: { label: 'Pirate treasure', place: 'Treasure Island', mascot: '🦜', mover: '⛵', finish: '🏝️', bg: ['#0f3d4a', '#061f26'], accent: '#ffd54f', accent2: '#c79100', hot: '#ff7043',
+    pirates: { label: 'Treasure island', place: 'Treasure Island', mascot: '🦜', mover: '⛵', finish: '🏝️', bg: ['#0f3d4a', '#061f26'], accent: '#ffd54f', accent2: '#c79100', hot: '#ff7043',
                drive: "Today's Voyage", things: [['💰','treasure bags'],['🗝️','keys'],['⚓','anchors'],['🦜','parrots'],['💎','gems']],
                cheers: ['Ahoy! Great job!', 'Yo ho, yes!', 'Treasure found!', 'Full sail! Nice!'],
                collect: [['🦜','parrot'],['⛵','sailboat'],['🚢','big ship'],['⚓','anchor'],['🗺️','treasure map'],['🧭','compass'],['💰','gold bag'],['💎','jewel'],['👑','crown'],['🗝️','old key'],['🔭','spyglass'],['🐙','octopus'],['🦈','shark'],['🏝️','island'],['🐚','shell'],['🦀','crab'],['🌊','wave'],['🥥','coconut'],['🍌','banana'],['🐒','monkey']] },
@@ -330,10 +331,14 @@
 
   // ---------- Store: several children on one device ----------
   const KEY = 'learningGarage';
+  // Prizes renamed when magic and similar content left the app (Dec 2026): saved prizes carry over to the new picture.
+  const RENAMED = { 'fairies:🦄': 'fairies:🐴', 'fairies:🧚': 'fairies:🦚', 'fairies:🐉': 'fairies:🕊️', 'space:🛸': 'space:🌕', 'space:👽': 'space:📡',
+    'space:👾': 'space:⚙️', 'dinos:🐉': 'dinos:🌾', 'ocean:🧜': 'ocean:🐋', 'cars:🛸': 'cars:🚤' };
+  const fixGarage = g => Array.from(new Set((g || []).map(k => RENAMED[k] || k)));
   function loadStore(ls = localStorage) {
     let s = null;
     try { s = JSON.parse(ls.getItem(KEY)); } catch (e) { s = null; }
-    if (s && s.version === 3 && s.profiles && s.profiles[s.active]) return s;
+    if (s && s.version === 3 && s.profiles && s.profiles[s.active]) { Object.values(s.profiles).forEach(p => { p.garage = fixGarage(p.garage); }); return s; }
     let p = null;
     if (s && s.version === 2) p = fromV2(s);
     if (!p) { let old = null; try { old = JSON.parse(ls.getItem('lucitoLearning')); } catch (e) {} if (old && old.version === 2) p = fromV2(old); }
@@ -392,7 +397,7 @@
     const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
     out.stars = Math.max(a.stars || 0, b.stars || 0);
-    out.garage = Array.from(new Set([...(a.garage || []), ...(b.garage || [])]));
+    out.garage = fixGarage([...(a.garage || []), ...(b.garage || [])]);
     out.spent = Math.max(a.spent || 0, b.spent || 0);
     const er = new Map();
     [...(a.earned || []), ...(b.earned || [])].forEach(e => { const o = er.get(e.at); er.set(e.at, o ? Object.assign({}, o, { given: Math.max(o.given || 0, e.given || 0) }) : Object.assign({}, e)); });
@@ -465,7 +470,7 @@
     return { skills, day: { date: dayKey(), minutes: Math.round(d.secs / 60), stars: d.stars, sessions: d.drives, skills: daySkills } };
   }
 
-  window.LGModel = { THEMES, themeChoices, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
+  window.LGModel = { THEMES, themeChoices, fixGarage, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
     loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,
