@@ -23,6 +23,8 @@ Stars are shared across all activities. Progress is saved on the device (browser
 
 `parents/` is a separate website for parents at `/parents/`: sign in, add each child, pick a theme (cars, fairies, space, animals, dinosaurs, ocean), set session length, focus areas and goals, and see mastery by skill, trends, ranked next steps, offline play ideas and a printable weekly report. It works three ways: with a parent account (Sign in with Google on Google Firebase, syncs across devices; setup: [docs/FIREBASE-SETUP.md](docs/FIREBASE-SETUP.md)), on the family tablet without an account (reads the kids' app progress on that device, behind a grown-up check), or as a demo. Setup and design: [docs/PARENT-SITE-PLAN.md](docs/PARENT-SITE-PLAN.md). Backend schema: `supabase/schema.sql`; shared client: `shared/cloud.js`; keys go in `shared/config.js`.
 
+**Feedback and bug tickets.** A "Feedback" button on the parent site and adult study (and inside the kids' Grown-ups dashboard) files a numbered ticket (`BUG-…` / `FB-…`), emails it to the developer, and puts it on the developer-only ticket desk at `/desk/` (Kanban board, triage, target dates, hand-off to GitHub issues). Setup: [docs/FEEDBACK-TICKETS.md](docs/FEEDBACK-TICKETS.md).
+
 ## Run it
 
 Open `index.html` in any browser. No build or server needed. Deep links: `index.html#drive`, `#words`, `#count`, `#letters`, `#test`.

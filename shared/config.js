@@ -25,5 +25,10 @@ window.LG_CONFIG = {
   googleIosClientId: '',
   // Sign in with Apple (iPhone app + parent website). Turn on only after Firebase -> Authentication -> Sign-in method
   // -> Apple is enabled with your Apple Services ID and key (docs/STORE-RELEASE.md, A5). false = no Apple button.
-  appleSignIn: false
+  appleSignIn: false,
+  // Feedback and bug reports (shared/feedback.js, docs/FEEDBACK-TICKETS.md). feedbackMailerUrl is the Google Apps Script
+  // web app that emails each ticket to the developer (scripts/apps-script/feedback-mailer.gs); blank = tickets still go
+  // to the ticket desk (desk/), just no email. feedbackEmail is shown only if a report can't be sent any other way.
+  feedbackMailerUrl: '',
+  feedbackEmail: 'jbonilla@leadthewaylogistics.info'
 };

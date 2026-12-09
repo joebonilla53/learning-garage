@@ -9,6 +9,7 @@
 //   parents/{uid}/children/{childId}/daily_activity/{YYYY-MM-DD} { child_id, day, minutes, stars, sessions, skills }
 //   invites/{email}                                  { family: owner uid, created_at }  (pending invite, read by that email)
 //   learners/{uid}/courses/{courseId}                { state: JSON text, updated_at }  (an adult's own study in learn/, never shared)
+//   tickets/{ref}                                    feedback and bug reports (anyone files; only ticket-desk admins read)
 // Family sharing: the parent who set up the family owns parents/{uid}. They invite another parent by Google email
 // (invites); when that parent signs in with Google they join (members) and their own parents/{theirUid}.family points
 // at the owner, so both see and update the same children. Rules: firebase/firestore.rules.
@@ -446,6 +447,26 @@
     for (var i = 0; i < rows.length; i++) await guard(c.F.deleteDoc(rows[i].ref));
   }
 
+  // ---------- Feedback tickets (shared/feedback.js sends them; desk/ is the developer's ticket desk) ----------
+  //   tickets/{ref}  { ref, type, summary, details, app, page, contact, reporter_uid, context, status, priority, created_at, ... }
+  // Anyone may file a ticket, signed in or not (rules check its shape). Only the ticket desk's admins can read or change them.
+  async function submitTicket(t) {
+    var s = await load();
+    var u = s.auth.currentUser;
+    var data = Object.assign({}, t, { reporter_uid: u ? u.uid : null });
+    await timeout(s.F.setDoc(s.F.doc(s.db, 'tickets', String(t.ref)), data)).catch(function (e) { throw wrap(e); });
+    return data;
+  }
+  async function listTickets() {
+    var c = await userCtx();
+    var q = c.F.query(c.F.collection(c.db, 'tickets'), c.F.orderBy('created_at', 'desc'));
+    return (await guard(c.F.getDocs(q))).docs.map(row);
+  }
+  async function updateTicket(ref, changes) {
+    var c = await userCtx();
+    await timeout(c.F.updateDoc(c.F.doc(c.db, 'tickets', String(ref)), changes)).catch(function (e) { throw wrap(e); });
+  }
+
   // ---------- Progress sync (kid app -> cloud) ----------
   // payload: { skills: { skillId: {attempts, correct, mastery, level} },
   //            day: { date:'YYYY-MM-DD', minutes, stars, sessions, skills: { skillId: {attempts, correct} } },
@@ -531,6 +552,7 @@
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
     getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
+    submitTicket: submitTicket, listTickets: listTickets, updateTicket: updateTicket,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
   };
