@@ -568,3 +568,5 @@ button.mascot { display:block; margin: 0 auto; background:none; border:0; color:
 .shero svg { width: min(46vw, 260px); height: auto; display:block; margin: 0 auto; }
 #storyNext[hidden] { display:none; }
 .shero svg.rainy { filter: drop-shadow(0 -10px 0 rgba(144,164,174,.0)); background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(179,229,252,.45) 14px 16px); border-radius: 18px; }
+/* Phones: theme picker in three compact columns so the Grown-ups Settings tab stays short. */
+@media (max-width: 640px) { .themes { grid-template-columns: repeat(3, 1fr); gap: 6px; } .theme { flex-direction: column; justify-content: center; text-align: center; gap: 2px; padding: 6px 4px; font-size: .8rem; line-height: 1.15; } .theme span { font-size: 1.4rem; } }
