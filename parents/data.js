@@ -6,7 +6,7 @@
   var DAY = 86400000;
   var THEMES = [
     { id: 'cars', label: 'Cars & trucks', emoji: '🚗', color: '#e2483d' },
-    { id: 'fairies', label: 'Fairies & magic', emoji: '🧚', color: '#b04fc7' },
+    { id: 'fairies', label: 'Princess castle', emoji: '👑', color: '#b04fc7' },
     { id: 'space', label: 'Space', emoji: '🚀', color: '#3b5bdb' },
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
@@ -17,7 +17,7 @@
     { id: 'bakery', label: 'Sweet bakery', emoji: '🧁', color: '#e05780' },
     { id: 'sports', label: 'Sports stars', emoji: '⚽', color: '#2f9e44' },
     { id: 'heroes', label: 'Super helpers', emoji: '🦸', color: '#5f3dc4' },
-    { id: 'pirates', label: 'Pirate treasure', emoji: '🦜', color: '#0c8599' },
+    { id: 'pirates', label: 'Treasure island', emoji: '🦜', color: '#0c8599' },
     { id: 'bugs', label: 'Bug garden', emoji: '🐞', color: '#e03131' },
     // Bible-story themes: listed only when the family's edition has them (Lamplight) or a grown-up opted in.
     { id: 'ark', label: 'Bible story: Noah’s Ark', emoji: '🕊️', color: '#ef6c00', bible: true },
@@ -27,7 +27,7 @@
   ];
   // Themes a grown-up can pick: Bible-story ones only when on, and the child's current theme always.
   function themeChoices(current, withBible) { return THEMES.filter(function (t) { return !t.bible || withBible || t.id === current; }); }
-  var AVATARS = ['🚗', '🏎️', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨', '🐮', '🏗️', '🧁', '🦸', '🦜', '🐞', '🐑', '🐳'];
+  var AVATARS = ['🚗', '🏎️', '🚒', '👑', '🐴', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨', '🐮', '🏗️', '🧁', '🦸', '🦜', '🐞', '🐑', '🐳'];
   var AGE_BANDS = [
     { id: 'toddler', label: 'Toddler (2–3)' }, { id: 'prek', label: 'Pre-K (4)' },
     { id: 'k', label: 'Kindergarten (5–6)' }, { id: 'grade1', label: '1st grade (6–7)' }, { id: 'grade2', label: '2nd grade (7–8)' }
@@ -202,7 +202,7 @@
   function demoData() {
     if (DEMO) return DEMO;
     var a = { id: 'demo-1', display_name: 'Alex', avatar: '🚗', theme: 'cars', age_band: 'k', settings: { session_minutes: 10, daily_goal_days: 5, focus_areas: ['letters.sounds'], goals: [{ skill_id: 'words.sight', target: 'mastered', by: iso(Date.now() + 18 * DAY) }] } };
-    var b = { id: 'demo-2', display_name: 'Sam', avatar: '🦄', theme: 'fairies', age_band: 'prek', settings: { session_minutes: 5, daily_goal_days: 4, focus_areas: [], goals: [] } };
+    var b = { id: 'demo-2', display_name: 'Sam', avatar: '👑', theme: 'fairies', age_band: 'prek', settings: { session_minutes: 5, daily_goal_days: 4, focus_areas: [], goals: [] } };
     DEMO = { 'demo-1': demoView(a, 7, 0.65), 'demo-2': demoView(b, 31, 0.35) };
     return DEMO;
   }
