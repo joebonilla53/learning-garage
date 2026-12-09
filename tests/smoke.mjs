@@ -59,7 +59,9 @@ async function answer(right = true) {
     await page.waitForSelector('#opts .opt');
   }
   if (q.mode === 'flash') await page.waitForSelector('#opts .opt', { timeout: 5000 });
-  const key = right ? q.answer : q.keys.find(k => k !== q.answer);
+  // A missed choice fades out (FUN-03), so a second wrong tap picks a different wrong choice.
+  const out = await page.$$eval('#opts .opt.out', a => a.map(b => b.dataset.key));
+  const key = right ? q.answer : q.keys.find(k => k !== q.answer && !out.includes(k));
   await page.click(`#opts .opt[data-key="${key}"]`);
   return q;
 }

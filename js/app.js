@@ -1,6 +1,6 @@
 // Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
 (function () {
-  const M = window.LGModel, G = window.LGGames, A = window.LGAudio;
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun;
   const { shuffle, pick, esc } = G;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -34,6 +34,10 @@
     if (C2) C2.setRide(state.ride);
     $$('.mascot').forEach(e => { if (!e.closest('#rest') && e.id !== 'finishIcon') e.innerHTML = art(t.mascot); });
     $$('.mover').forEach(e => { e.innerHTML = art(t.mover); });
+    // Fun layer: the play buddy, the victory-lap car and the wash corner follow the theme (and the child's own tuned car).
+    $('#buddy .bart').innerHTML = art(t.mascot);
+    $('#lap .lapcar').innerHTML = art(t.mover);
+    const w = F.washFor(state.theme); $('#washLabel').textContent = w[1]; $('#washBtn .ico').textContent = w[0];
     $('#shopBtn').hidden = !t.tuneShop; $('#prizeBtn').hidden = !!t.tuneShop;
     $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
@@ -402,11 +406,16 @@
       A.sfx.right();
       confetti(btn);
       solvedLook(btn);
+      buddy(q.tries > 1 ? 'proud' : 'cheer');
+      if (q.tries > 1) session.comebacks = (session.comebacks || 0) + 1;
+      if (navigator.vibrate && state.settings.sound !== false) try { navigator.vibrate(25); } catch (e) { /* not supported */ }
       const prizes = M.addStars(state, 1 + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
       if (boost && boost.bonus) nitroBurst();
-      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : 'Yes!');
+      // Effort praise (FUN-02): after a miss, praise sticking with it; first try, sometimes name the strategy.
+      const effort = q.tries > 1 ? F.praise(q.skill, q.mode, q.tries) : (Math.random() < 0.35 ? F.praise(q.skill, q.mode, 1) : '');
+      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort);
       fb.className = 'feedback good';
-      A.speak((q.tries === 1 && Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
+      A.speak((q.tries > 1 ? effort + ' ' : effort ? effort + ' ' : Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
       if (q.parts) clapParts();
       if (session.plan) { session.i++; setRoad(); }
       save();
@@ -426,7 +435,9 @@
     } else {
       btn.classList.add('wrong');
       A.sfx.wrong();
-      setTimeout(() => btn.classList.remove('wrong'), 900);
+      buddy('think');
+      // FUN-03: a missed choice fades out, so the next try has fewer to pick from (errorless learning, no penalty).
+      setTimeout(() => { btn.classList.remove('wrong'); if (btn.classList.contains('opt')) { btn.classList.add('out'); btn.disabled = true; } }, 900);
       if (q.mode === 'beat') {
         fb.textContent = 'Listen again!';
         A.speak(q.tries >= 2 ? 'Tap along with the drum this time.' : q.hint);
@@ -458,6 +469,7 @@
   }
   function nitroBurst() {
     A.sfx.nitro();
+    buddy('nitro');
     const o = $('#nitro'); if (!o) return;
     o.hidden = false; o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
     setTimeout(() => { o.hidden = true; }, 1500);
@@ -469,6 +481,22 @@
     if (q.skill === 'wonder.float') { const t = $('#visual .tank'); if (t) { t.classList.add(q.solved); A.sfx.splash(); } }
     if (q.solved === 'go') { const sc = btn.querySelector('.mscene'); if (sc) sc.classList.add('go'); A.sfx.vroom(); }
   }
+  // FUN-01 Play buddy: the theme mascot (or the child's own tuned car) reacts to every answer, like a friend on the couch.
+  // cheer = hop, proud = bigger hop after trying again, think = curious tilt (never sad), nitro = flames.
+  const BUBBLE = { cheer: '⭐', proud: '💪', think: '🤔', nitro: '🔥' };
+  function buddy(mood) {
+    const b = $('#buddy'); if (!b) return;
+    b.classList.remove('cheer', 'proud', 'think', 'nitro'); void b.offsetWidth; b.classList.add(mood);
+    b.querySelector('.bubble').textContent = BUBBLE[mood] || '';
+    b.dataset.mood = mood;
+    clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove(mood); b.querySelector('.bubble').textContent = ''; }, mood === 'nitro' ? 1600 : 1300);
+  }
+  function pokeBuddy(el) {
+    el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
+    const isCar = C2 && C2.isCar(theme().mascot) || state.theme === 'cars';
+    if (isCar) A.sfx.honk(); else A.sfx.pop();
+    return isCar;
+  }
   function clapParts() {
     const spans = $$('#visual .syl span');
     spans.forEach((s, i) => setTimeout(() => { s.classList.add('lit'); A.sfx.clap(); }, 900 + i * 450));
@@ -478,7 +506,7 @@
     const s = session, today = M.dayKey();
     const day = state.days[today] || (state.days[today] = { secs: 0, drives: 0, stars: 0, sk: {} });
     const secs = Math.round((Date.now() - s.t) / 1000);
-    let title = 'Finish line!', sub = '', icon = theme().finish, prizes = [];
+    let title = 'Finish line!', sub = '', icon = theme().finish, prizes = [], gained = 0;
     if (s.kind === 'drive') {
       day.drives++;
       prizes = M.addStars(state, 3);
@@ -509,10 +537,12 @@
       A.speak('All done! Thank you for doing your check-up!');
     }
     session = null;
+    gained = state.stars - s.stars;
     save(); refreshStars();
     $('#finishTitle').textContent = title;
     $('#finishIcon').innerHTML = art(icon);
     $('#finishScore').textContent = sub;
+    victoryLap(s, gained);
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
     show('finish');
     const milestones = M.takeMilestones();
@@ -521,6 +551,73 @@
     else setTimeout(jobs, 1800);
     sync(true);
   }
+
+  // FUN-04 Victory lap: the child's car crosses the finish line, the stars count up one by one,
+  // and the screen shows what they practiced plus an effort sentence (never a grade).
+  function victoryLap(s, gained) {
+    const lap = $('#lap'), rc = F.recap(s.kind === 'checkup' ? {} : s.results, s.comebacks || 0, id => kidLabel(LG_SKILL[id]));
+    lap.classList.remove('go'); void lap.offsetWidth; lap.classList.add('go');
+    A.sfx.vroom();
+    $('#recapEffort').textContent = s.kind === 'checkup' ? '' : rc.effort;
+    $('#recapChips').innerHTML = rc.chips.map(c => '<span class="chip2" data-skill="' + c.id + '"><span>' + c.icon + '</span>' + esc(c.label) + '</span>').join('');
+    $('#recap').hidden = !rc.effort && !rc.chips.length;
+    const score = $('#finishScore');
+    if (s.kind === 'drive' && gained > 0) {
+      let n = 0; score.textContent = '+0 ⭐';
+      const step = () => { if (!score.isConnected || n >= gained) return; n++; score.textContent = '+' + n + ' ⭐'; A.sfx.tick(); score.classList.remove('bump'); void score.offsetWidth; score.classList.add('bump'); if (n < gained) setTimeout(step, Math.max(60, 900 / gained)); };
+      setTimeout(step, 500);
+    }
+    if (rc.effort && s.kind === 'drive') setTimeout(() => A.speak(rc.effort), 2200);
+  }
+
+  // ---------- Car Wash (FUN-05): free play. Rub or tap the mud off; it counts aloud. No stars, no score, no timer. ----------
+  let wash = null;
+  function openWash() {
+    if (quietNow()) { goHome(true); A.speak("It's quiet time. See you later!"); return; }
+    const w = F.washFor(state.theme), t = theme();
+    $('#washTitle').textContent = w[1];
+    $('#washCar').innerHTML = art(t.mascot, 'art washart');
+    const spots = F.washSpots(7);
+    wash = { left: spots.length, n: 0, total: spots.length };
+    $('#washSpots').innerHTML = spots.map((p, i) => '<span class="mud" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%;width:' + p.size + '%;transform:translate(-50%,-50%) rotate(' + p.turn + 'deg)"></span>').join('');
+    $('#washBay').classList.remove('sparkly');
+    $('#washAgain').hidden = true;
+    $('#washNote').textContent = 'Rub the mud off!';
+    show('wash');
+    A.speak('Uh oh! The ' + w[2] + ' is muddy. Rub the mud off!');
+  }
+  function scrub(spot) {
+    if (!wash || !spot || spot.classList.contains('clean')) return;
+    spot.classList.add('clean');
+    wash.left--; wash.n++;
+    A.sfx.squeak(); A.speak(String(wash.n));
+    const r = spot.getBoundingClientRect();
+    for (let i = 0; i < 5; i++) {
+      const b = document.createElement('span');
+      b.className = 'confetti bubbleup'; b.textContent = '🫧';
+      b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
+      b.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px'); b.style.setProperty('--dy', (-Math.random() * 140 - 40) + 'px');
+      document.body.appendChild(b); setTimeout(() => b.remove(), 1100);
+    }
+    if (wash.left === 0) {
+      const w = F.washFor(state.theme), n = wash.total;
+      $('#washBay').classList.add('sparkly');
+      A.sfx.sparkle(); setTimeout(() => pokeBuddy($('#washCar')), 500);
+      $('#washNote').textContent = '✨ Squeaky clean! ✨';
+      setTimeout(() => A.speak('Squeaky clean! You washed ' + n + ' spots!'), 700);
+      $('#washAgain').hidden = false;
+    }
+  }
+  (function wireWash() {
+    const bay = $('#washBay'); let down = false;
+    const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.classList && el.classList.contains('mud') ? el : null; };
+    bay.addEventListener('pointerdown', e => { down = true; scrub(at(e)); });
+    bay.addEventListener('pointermove', e => { if (down) scrub(at(e)); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => bay.addEventListener(n, () => { down = false; }));
+    $('#washAgain').onclick = openWash;
+    $('#homeMascot').onclick = e => { const isCar = pokeBuddy(e.currentTarget); A.speak(F.poke(isCar)); };
+    $('#buddy').onclick = e => { pokeBuddy(e.currentTarget); replay(); };
+  })();
 
   // ---------- Celebrations ----------
   function confetti(anchor) {
@@ -862,7 +959,7 @@
 
   // ---------- Wire up ----------
   const API = {
-    openShop, tapDrum, startPractice,
+    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el),
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
     renameProfile(id, name) {
@@ -906,6 +1003,7 @@
     else if (go === 'race') startRace();
     else if (go === 'garage') openGarage();
     else if (go === 'shop') openShop();
+    else if (go === 'wash') openWash();
     else if (go === 'gate') openGate();
     else if (go.startsWith('gate:')) openGate(go.slice(5));
     else if (go === 'profiles') openProfiles();
@@ -923,6 +1021,6 @@
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),
     '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
-    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#race': startRace, '#grownups': () => openGate('children') };
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#race': startRace, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();
