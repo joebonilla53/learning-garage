@@ -36,7 +36,7 @@ html[data-surface="parents"] main input, html[data-surface="parents"] main selec
 html[data-surface="parents"] .modal input { background: var(--card, #fff); color: var(--ink, #142033); border-color: var(--line-strong, #b9c1d0); }
 html[data-surface="parents"] .seg, html[data-surface="parents"] .seg button, html[data-surface="parents"] .add-kid { border-color: var(--line-strong, #b9c1d0); }
 html[data-surface="parents"] .seg button[aria-checked="true"] { background: var(--primary, #1f4fd1); color: var(--primary-ink, #fff); }
-html[data-surface="parents"] .chip[aria-pressed="true"] { background: var(--primary-soft, #e8eefc); color: var(--primary, #1f4fd1); border-color: var(--primary, #b7c8f7); }
+html[data-surface="parents"] .chip[aria-pressed="true"], html[data-surface="parents"] .chip[aria-checked="true"] { background: var(--primary-soft, #e8eefc); color: var(--primary, #1f4fd1); border-color: var(--primary, #b7c8f7); }
 html[data-surface="parents"] .meter, html[data-surface="parents"] .skill .bar { background: var(--line, #e7ebf3); }
 html[data-surface="parents"] .chart .grid line { stroke: var(--line, #e7ebf3); }
 html[data-surface="parents"] .chart .dot { stroke: var(--card, #fff); }

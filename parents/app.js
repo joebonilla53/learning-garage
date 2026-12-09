@@ -242,14 +242,14 @@
   }
 
   // ---------- Child ----------
-  var TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['theme', 'Theme'], ['skills', 'Skills'], ['trends', 'Trends'], ['next', 'Next steps'], ['offline', 'Offline play'], ['settings', 'Settings']];
+  var TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['activity', 'Activity'], ['theme', 'Theme'], ['skills', 'Skills'], ['trends', 'Trends'], ['next', 'Next steps'], ['offline', 'Offline play'], ['settings', 'Settings']];
   async function child(id, tab) {
     id = decodeURIComponent(id || '');
     if (tab === 'settings') return childSettings(id);
     paint(LOADING, 'Child'); watchLoading();
     var v = await store.loadView(id);
     if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
-    var body = tab === 'rewards' ? rewardsTab(v) : tab === 'theme' ? themeTab(v) : tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
+    var body = tab === 'activity' ? activityTab(v) : tab === 'rewards' ? rewardsTab(v) : tab === 'theme' ? themeTab(v) : tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
     paint(childHeader(v.child, tab) + body, nameOf(v.child) + ' · ' + (TABS.filter(function (t) { return t[0] === tab; })[0] || TABS[0])[1]);
     wireChild(v, tab);
   }
@@ -257,7 +257,7 @@
     var t = theme(c.theme);
     return crumbs([['#/family', 'Family'], tab === 'overview' ? [null, nameOf(c)] : ['#/child/' + encodeURIComponent(c.id || '') + '/overview', nameOf(c)]].concat(tab === 'overview' ? [] : [[null, (TABS.filter(function (t) { return t[0] === tab; })[0] || ['', 'Weekly report'])[1]]])) +
       '<div class="childhead"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(t.emoji + ' ' + t.label + ' theme · ' + c.settings.session_minutes + '-minute sessions') + '</div></div>' +
-      (c.id ? '<div class="row noprint" style="margin-left:auto"><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/theme">Change theme</a><a class="btn ghost" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a></div>' : '') + '</div>' +
+      (c.id ? '<div class="row noprint headbtns"><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/theme">Change theme</a><a class="btn ghost" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a></div>' : '') + '</div>' +
       (c.id ? '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + TABS.map(function (x) { return '<a href="#/child/' + encodeURIComponent(c.id) + '/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>' : '');
   }
   function kpi(label, value, sub, meter) {
@@ -314,6 +314,63 @@
     return h;
   }
 
+  // ---------- Send a cheer (shown and spoken once on the child's home screen) ----------
+  var CHEERS = ['Great job on your letters!', 'I’m proud of how hard you’re trying!', 'You’re a super learner!', 'Keep going, you’ve got this!', 'I love learning with you!', 'Wow, look at all your stars!'];
+  var CHEER_EMOJI = ['💌', '❤️', '🌟', '🎉', '👏', '🤗'];
+  function cheerCard(v) {
+    var c = v.child, sent = (c.settings.cheers || []).slice(-3).reverse(), seen = (c.progress && c.progress.cheerSeen) || 0;
+    return '<section class="card" style="margin-top:1rem" id="cheerCard"><details' + (sent.length && seen < sent[0].t ? ' open' : '') + '><summary><b>💌 Send ' + esc(nameOf(c)) + ' a cheer</b></summary><p class="muted small">It pops up and is read aloud on ' + esc(possessive(c)) + ' home screen the next time they open the app (never in the middle of a game or in quiet hours).</p>' +
+      '<div class="chips" role="radiogroup" aria-label="Cheer">' + CHEERS.map(function (t, i) { return '<button type="button" class="chip" role="radio" data-cheer="' + i + '" aria-checked="' + (i === 0) + '">' + esc(t) + '</button>'; }).join('') + '</div>' +
+      '<div class="grid two" style="margin-top:.75rem"><div class="field"><label for="cheerText">Or write your own <span class="hint">(up to 80 letters)</span></label><input id="cheerText" type="text" maxlength="80" autocomplete="off"></div>' +
+      '<div class="field"><label for="cheerFrom">From</label><input id="cheerFrom" type="text" maxlength="24" placeholder="Mom, Dad, Grandma…" value="' + esc(localStorage.getItem('lgpCheerFrom') || '') + '"></div></div>' +
+      '<div class="field"><label id="cheerEmojiL">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="cheerEmojiL">' + CHEER_EMOJI.map(function (e, i) { return '<button type="button" class="av" role="radio" data-cheeremoji="' + e + '" aria-checked="' + (i === 0) + '" aria-label="' + e + '">' + e + '</button>'; }).join('') + '</div></div>' +
+      (store.mode === 'demo' ? '<p class="muted small">Sending is off in the demo.</p>' : '<button type="button" class="btn primary" id="sendCheer">Send cheer</button>') +
+      (sent.length ? '<h3 style="margin-top:1rem">Recently sent</h3><ul class="plain">' + sent.map(function (x) { return '<li>' + esc(x.emoji || '💌') + ' “' + esc(x.text) + '” <span class="muted small">from ' + esc(x.from || 'a grown-up') + ', ' + fmtWhen(x.t) + ' · ' + (seen >= x.t ? 'seen ✓' : 'not seen yet') + '</span></li>'; }).join('') + '</ul>' : '') + '</details></section>';
+  }
+  function wireCheer(v) {
+    var pick = 0, emoji = CHEER_EMOJI[0];
+    $$('[data-cheer]').forEach(function (b) { b.onclick = function () { pick = +b.dataset.cheer; $('#cheerText').value = ''; $$('[data-cheer]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
+    $$('[data-cheeremoji]').forEach(function (b) { b.onclick = function () { emoji = b.dataset.cheeremoji; $$('[data-cheeremoji]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
+    var send = $('#sendCheer'); if (!send) return;
+    send.onclick = async function () {
+      var text = ($('#cheerText').value.trim() || CHEERS[pick]).slice(0, 80), from = $('#cheerFrom').value.trim().slice(0, 24);
+      if (from) localStorage.setItem('lgpCheerFrom', from);
+      var c = JSON.parse(JSON.stringify(v.child));
+      c.settings.cheers = (c.settings.cheers || []).concat([{ t: Date.now(), from: from || 'A grown-up', text: text, emoji: emoji }]).slice(-10);
+      send.disabled = true;
+      try { await store.saveChild(c); toast('Cheer sent to ' + nameOf(c)); render(); } catch (err) { send.disabled = false; toast(err.message); }
+    };
+  }
+
+  // ---------- Activity log (day by day, downloadable) ----------
+  function activityTab(v) {
+    var c = v.child, r = LGP.rewardsSummary(c);
+    var days = v.days.filter(function (d) { return (d.minutes | 0) || (d.stars | 0) || Object.keys(d.skills || {}).length; }).slice().sort(function (a, b) { return b.day.localeCompare(a.day); });
+    var prizesOn = {}; (r ? r.earned : []).forEach(function (e) { if (e.t) (prizesOn[LGP.iso(e.t)] = prizesOn[LGP.iso(e.t)] || []).push(e); });
+    var h = '<section class="card"><div class="row spread"><h2>What ' + esc(nameOf(c)) + ' did</h2>' + (days.length ? '<button type="button" class="btn ghost" id="csv">Download (CSV)</button>' : '') + '</div>' +
+      '<p class="muted small">Every day ' + esc(nameOf(c)) + ' played in the last 60 days: time, stars, and the skills practised with how many were right.</p>';
+    if (!days.length) return h + '<p class="muted">Nothing yet. Each day of play shows up here.</p></section>';
+    var dayItem = function (d) {
+      var sk = Object.keys(d.skills || {}).map(function (id) { var x = d.skills[id]; return '<li>' + esc(LGP.skillById(id).label) + ' <span class="muted small">' + (x.correct | 0) + ' of ' + (x.attempts | 0) + ' right</span></li>'; }).join('');
+      var pz = (prizesOn[d.day] || []).map(function (e) { return '<span class="badge practising">🎁 ' + esc(e.prize) + ' (' + e.at + ' ⭐)</span>'; }).join(' ');
+      return '<li><div class="row spread"><b>' + fmtDay(d.day) + '</b><span class="small">' + (d.minutes | 0) + ' min' + (d.estimated ? ' (est.)' : '') + ' · ⭐ ' + (d.stars | 0) + (d.sessions ? ' · ' + d.sessions + ' session' + (d.sessions === 1 ? '' : 's') : '') + '</span></div>' + (pz ? '<div>' + pz + '</div>' : '') + (sk ? '<ul class="plain small">' + sk + '</ul>' : '') + '</li>';
+    };
+    h += '<ul class="daylog">' + days.slice(0, 5).map(dayItem).join('') + '</ul>' +
+      (days.length > 5 ? '<details style="margin-top:.5rem"><summary>Earlier days (' + (Math.min(days.length, 30) - 5) + ' more)</summary><ul class="daylog">' + days.slice(5, 30).map(dayItem).join('') + '</ul></details>' : '') +
+      (days.length > 30 ? '<p class="muted small">The download has all ' + days.length + ' days.</p>' : '') + '</section>';
+    return h;
+  }
+  function activityCsv(v) {
+    var q = function (x) { x = String(x == null ? '' : x); return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
+    var rows = [['date', 'minutes', 'stars', 'sessions', 'skill', 'tried', 'right']];
+    v.days.slice().sort(function (a, b) { return a.day.localeCompare(b.day); }).forEach(function (d) {
+      var ids = Object.keys(d.skills || {});
+      if (!ids.length) rows.push([d.day, d.minutes | 0, d.stars | 0, d.sessions | 0, '', '', '']);
+      ids.forEach(function (id, i) { rows.push([d.day, i ? '' : d.minutes | 0, i ? '' : d.stars | 0, i ? '' : d.sessions | 0, LGP.skillById(id).label, d.skills[id].attempts | 0, d.skills[id].correct | 0]); });
+    });
+    return rows.map(function (r) { return r.map(q).join(','); }).join('\n') + '\n';
+  }
+
   function overviewTab(v) {
     var w = LGP.weekStats(v), recs = LGP.recommendations(v), c = v.child;
     var focus = (c.settings.focus_areas || []).map(function (id) { return '<span class="badge focus">🎯 ' + esc(LGP.skillById(id).label) + '</span>'; }).join(' ');
@@ -328,7 +385,7 @@
       '<section class="card"><h2>Do this next</h2>' + (recs.length ? recItem(recs[0], c) + (recs.length > 1 ? '<p><a class="btn link" href="#/child/' + encodeURIComponent(c.id) + '/next">See all ' + recs.length + ' next steps</a></p>' : '') : '<p>All on track. Keep the routine going.</p>') + '</section>' +
       '<section class="card"><h2>Minutes, last 14 days</h2>' + barChart(LGP.lastNDays(v.days, 14), c.settings.session_minutes, true) + '</section></div>' +
       '<section class="card" style="margin-top:1rem"><div class="row spread"><h2>Skills snapshot</h2><a href="#/child/' + encodeURIComponent(c.id) + '/skills">All skills</a></div>' +
-      (focus ? '<p class="small">Focus areas: ' + focus + '</p>' : '') + skillList(v, topSkills(v, 5)) + '</section>';
+      (focus ? '<p class="small">Focus areas: ' + focus + '</p>' : '') + skillList(v, topSkills(v, 5)) + '</section>' + cheerCard(v);
   }
   function topSkills(v, n) {
     return Object.keys(v.skills).sort(function (a, b) { return (v.skills[b].updated_at || '').localeCompare(v.skills[a].updated_at || '') || v.skills[b].attempts - v.skills[a].attempts; }).slice(0, n).map(LGP.skillById);
@@ -460,6 +517,14 @@
       b.onclick = function () { $$('[data-range]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#trendBody').innerHTML = trendBody(v, +b.dataset.range); };
     });
     var p = $('#printIdeas'); if (p) p.onclick = function () { window.print(); };
+    if (tab === 'overview') wireCheer(v);
+    var cv = $('#csv');
+    if (cv) cv.onclick = function () {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([activityCsv(v)], { type: 'text/csv' }));
+      a.download = (v.child.display_name || 'child').replace(/[^\w-]+/g, '-') + '-activity-' + LGP.today() + '.csv';
+      document.body.appendChild(a); a.click(); a.remove();
+    };
     if (tab === 'theme') $$('[data-quicktheme]').forEach(function (b) {
       b.onclick = async function () {
         var id = b.dataset.quicktheme;
@@ -513,6 +578,7 @@
     }
     editing = JSON.parse(JSON.stringify(c));
     var s = editing.settings, band = editing.age_band;
+    var prefs = LGP.appPrefs(c), prefs0 = JSON.stringify(prefs);
     var skillOpts = LGP.skills().filter(function (x) { return !x.ageBand || x.ageBand === band; });
     if (!skillOpts.length) skillOpts = LGP.skills();
     var seg = function (name, vals, cur, fmt) { return '<div class="seg" role="radiogroup" aria-label="' + esc(name) + '">' + vals.map(function (x) { return '<button type="button" role="radio" data-seg="' + esc(name) + '" data-v="' + x + '" aria-checked="' + (String(x) === String(cur)) + '">' + (fmt ? fmt(x) : x) + '</button>'; }).join('') + '</div>'; };
@@ -523,13 +589,15 @@
       '<div class="field"><label for="dname">First name or nickname <span class="hint">(optional, shown in the app)</span></label><input id="dname" type="text" maxlength="24" autocomplete="off" value="' + esc(editing.display_name) + '"></div>' +
       '<div class="field"><label id="avl">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="avl">' + LGP.AVATARS.map(function (a) { return '<button type="button" class="av" role="radio" data-av="' + a + '" aria-checked="' + (a === editing.avatar) + '" aria-label="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="band">Age group</label><select id="band">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</select></div></section>' +
-      '<section class="card" data-group="profile"><h2>Theme</h2><p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
-      LGP.themeChoices(editing.theme, E.bibleStories()).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
+      '<section class="card" data-group="profile"><h2>Theme</h2>' + (id ? '<details id="themePick"><summary>' + esc(theme(editing.theme).emoji + ' ' + theme(editing.theme).label) + ' · <u>change</u></summary>' : '') + '<p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
+      LGP.themeChoices(editing.theme, E.bibleStories()).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div>' + (id ? '</details>' : '') + '</section>' +
       '<section class="card" data-group="learning"><h2>Sessions</h2>' +
       '<div class="field"><label>Session length</label>' + seg('session_minutes', [5, 10, 15, 20], s.session_minutes, function (x) { return x + ' min'; }) + '<p class="hint" style="margin-top:.4rem">The app ends each session with a finish line after this long. 10 minutes suits most 5-year-olds.</p></div>' +
       '<div class="field"><label>Days per week goal</label>' + seg('daily_goal_days', [3, 4, 5, 6, 7], s.daily_goal_days) + '</div>' +
       '<div class="field"><label class="check"><input type="checkbox" id="quiet"' + (s.quiet_hours ? ' checked' : '') + '> Quiet hours (the app says "time to rest")</label><div class="row" id="quietTimes"' + (s.quiet_hours ? '' : ' hidden') + '><div style="flex:1"><label for="qs" class="hint">From</label><input id="qs" type="time" value="' + esc(s.quiet_hours ? s.quiet_hours.start : '19:30') + '"></div><div style="flex:1"><label for="qe" class="hint">Until</label><input id="qe" type="time" value="' + esc(s.quiet_hours ? s.quiet_hours.end : '07:00') + '"></div></div></div>' +
-      '<label class="check"><input type="checkbox" id="hints"' + (s.audio_hints ? ' checked' : '') + '> Spoken hints after a wrong answer</label></section>' +
+      '<label class="check"><input type="checkbox" id="hints"' + (s.audio_hints ? ' checked' : '') + '> Spoken hints after a wrong answer</label>' +
+      (id ? '<div class="field" style="margin-top:1rem"><label>Voice speed</label><div class="seg" role="radiogroup" aria-label="Voice speed">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(function (x) { return '<button type="button" role="radio" data-appref="rate" data-v="' + x[0] + '" aria-checked="' + (prefs.rate === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div></div>' +
+        '<div class="field"><label>Sound effects</label><div class="seg" role="radiogroup" aria-label="Sound effects">' + [[true, 'On'], [false, 'Off']].map(function (x) { return '<button type="button" role="radio" data-appref="sound" data-v="' + x[0] + '" aria-checked="' + (prefs.sound === x[0]) + '">' + x[1] + '</button>'; }).join('') + '</div><p class="hint" style="margin-top:.4rem">Also in the kids’ app under Grown-ups → Settings; the latest change wins.</p></div>' : '') + '</section>' +
       '<section class="card" data-group="goals"><h2>Focus areas <span class="hint">(up to 3)</span></h2><p class="muted small">Focus skills come up in every session until they are mastered.</p><div class="chips" role="group" aria-label="Focus areas">' +
       skillOpts.map(function (x) { return '<button type="button" class="chip" data-fa="' + x.id + '" aria-pressed="' + ((s.focus_areas || []).indexOf(x.id) >= 0) + '">' + esc(x.label) + '</button>'; }).join('') + '</div></section>' +
       '<section class="card" data-group="goals"><h2>Goals</h2><p class="muted small">Set a date to master a skill. Next steps warn you early if a goal is at risk.</p><div id="goals"></div>' +
@@ -555,6 +623,7 @@
         b.setAttribute('aria-pressed', i < 0);
       };
     });
+    $$('[data-appref]').forEach(function (b) { b.onclick = function () { var k = b.dataset.appref; prefs[k] = k === 'rate' ? +b.dataset.v : b.dataset.v === 'true'; $$('[data-appref="' + k + '"]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
     $('#quiet').onchange = function () { $('#quietTimes').hidden = !this.checked; };
     $('#addGoal').onclick = function () {
       var sid = $('#gskill').value, by = $('#gdate').value;
@@ -570,6 +639,7 @@
       editing.settings.audio_hints = $('#hints').checked;
       editing.settings.quiet_hours = $('#quiet').checked ? { start: $('#qs').value || '19:30', end: $('#qe').value || '07:00' } : null;
       if (id && editing.theme !== c.theme) editing.settings.theme_at = Date.now(); // tells the kids' app a grown-up changed it
+      if (id && JSON.stringify(prefs) !== prefs0) { editing.settings.app_prefs = prefs; editing.settings.app_prefs_at = Date.now(); }
       var btn = $('#save'); btn.disabled = true;
       try {
         var saved = await store.saveChild(editing);

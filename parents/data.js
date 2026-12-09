@@ -331,10 +331,17 @@
     };
   }
 
+  // Voice speed and sound effects as the child's app has them now (or as a grown-up just set them here).
+  function appPrefs(child) {
+    var s = (child && child.settings) || {}, p = (child && child.progress) || {}, ps = p.settings || {};
+    if (s.app_prefs && (+s.app_prefs_at || 0) > (p.appPrefsAt || 0)) return { rate: +s.app_prefs.rate || 0.85, sound: s.app_prefs.sound !== false };
+    return { rate: [0.7, 0.85, 1].indexOf(+ps.rate) >= 0 ? +ps.rate : 0.85, sound: ps.sound !== false };
+  }
+
   window.LGP = {
     THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
     skills: skills, skillById: skillById, stage: stage, accuracy: accuracy, iso: iso, today: today,
     lastNDays: lastNDays, sumSkills: sumSkills, weekStats: weekStats, streak: streak,
-    recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore, rewardsSummary: rewardsSummary
+    recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore, rewardsSummary: rewardsSummary, appPrefs: appPrefs
   };
 })();
