@@ -12,20 +12,26 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar" role="banner">
-  <a class="brand" href="#/" aria-label="Learning Garage Study, home">
-    <img src="../icon.svg" alt="" width="30" height="30"><span>Learning Garage <em>Study</em></span>
+  <button type="button" class="menubtn" id="menuBtn" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr">Courses menu</span></button>
+  <a class="brand" href="#/">
+    <svg class="mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><rect x="1" y="1" width="30" height="30" rx="6" fill="#f6f2ea"/><path d="M9 9v14h6M17 9h6M17 9v14h6v-7h-3" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="bname">Learning Garage</span><span class="bsub"><span class="sr"> </span>Study</span>
   </a>
   <nav class="topnav" aria-label="Main">
-    <a href="#/" data-nav="home">My courses</a>
+    <a href="#/" data-nav="home">Courses</a>
     <a href="#/about" data-nav="about">How it works</a>
-    <a href="../parents/index.html" data-nav="parents">Parent site</a>
+    <a href="../parents/index.html" data-nav="parents">Family dashboard</a>
   </nav>
 </header>
 <div id="sync" class="sync" role="status" aria-live="polite"></div>
-<main id="main" tabindex="-1"></main>
+<div class="shell">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+  <main id="main" tabindex="-1"></main>
+</div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <footer class="foot">
-  <span>For grown-ups. No ads, and your study data is yours.</span>
+  <span>No ads. Your study data is yours.</span>
   <a href="#/about">How it works</a><span aria-hidden="true">·</span><a href="../parents/index.html#/privacy">Privacy</a>
 </footer>
 <script src="../shared/config.js"></script>
