@@ -34,6 +34,7 @@ async function newPage({ native = false, viewport = { width: 1024, height: 900 }
   page.on('pageerror', e => page.errors.push(e.message));
   await useFakeFirebase(page, { base, config: false });
   await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: BLANK }));
+  await page.addInitScript(() => { window.__tracked = []; window.LGMetrics = { track: e => window.__tracked.push(e) }; });
   await page.addInitScript(native => {
     if (native) { window.__shared = []; navigator.share = d => { window.__shared.push(d); return Promise.resolve(); }; navigator.canShare = () => true; }
     else { try { delete Navigator.prototype.share; delete Navigator.prototype.canShare; } catch (e) {} }
@@ -56,11 +57,11 @@ async function axe(page) {
   await page.click('#topnav a[data-share]');
   await page.waitForSelector('.lgshare');
   const link = await page.inputValue('#lgs-link');
-  check('parent site: link points at the public parent site with a share tag', link === SITE + 'parents/?utm_source=share&utm_medium=copy&utm_campaign=parents', link);
+  check('parent site: link points at the public parent site with a share tag', link === SITE + 'parents/?ref=share-copy', link);
   check('parent site: opening Share does not change the page', !/share/.test(await page.evaluate(() => location.hash)));
   const hrefs = await page.$$eval('.lgshare a.lgs-btn', as => as.map(a => a.getAttribute('href')));
   check('panel offers Email, Text, WhatsApp and Facebook, each tagged', hrefs.length === 4 && /^mailto:/.test(hrefs[0]) && /^sms:/.test(hrefs[1]) && /wa\.me/.test(hrefs[2]) && /facebook\.com/.test(hrefs[3]) &&
-    ['email', 'sms', 'whatsapp', 'facebook'].every((m, i) => decodeURIComponent(hrefs[i]).includes('utm_medium=' + m)));
+    ['email', 'sms', 'whatsapp', 'facebook'].every((m, i) => decodeURIComponent(hrefs[i]).includes('ref=share-' + m)));
   check('panel: focus starts on Copy link', await page.evaluate(() => document.activeElement.classList.contains('lgs-copy')));
   const v = await axe(page);
   check('panel: no serious accessibility problems', v.length === 0, v.join('; '));
@@ -68,6 +69,8 @@ async function axe(page) {
   await page.click('.lgs-copy');
   await page.waitForFunction(() => document.querySelector('.lgs-done').textContent.length > 0);
   check('Copy link confirms', /copied|copy/i.test(await page.textContent('.lgs-done')));
+  await page.$eval('.lgshare a[data-medium="whatsapp"]', a => { a.addEventListener('click', e => e.preventDefault()); a.click(); });
+  check('metrics: copy and WhatsApp taps are counted as share:copy and share:whatsapp', JSON.stringify(await page.evaluate(() => window.__tracked)) === '["share:copy","share:whatsapp"]', JSON.stringify(await page.evaluate(() => window.__tracked)));
   await page.keyboard.press('Escape');
   check('Escape closes the panel', !(await page.$('.lgshare')));
   check('parent site: no page errors', page.errors.length === 0, page.errors.join('; '));
@@ -84,7 +87,8 @@ async function axe(page) {
   await page.waitForSelector('#sharecard');
   await page.click('#sharecard [data-share]');
   const shared = await page.evaluate(() => window.__shared);
-  check('family page: share card uses the device share sheet when there is one', shared.length === 1 && shared[0].url === SITE + 'parents/?utm_source=share&utm_medium=native&utm_campaign=parents', JSON.stringify(shared));
+  check('family page: share card uses the device share sheet when there is one', shared.length === 1 && shared[0].url === SITE + 'parents/?ref=share-native', JSON.stringify(shared));
+  check('metrics: a native share is counted as share:native', (await page.evaluate(() => window.__tracked)).includes('share:native'));
   check('family page: no panel when the share sheet worked', !(await page.$('.lgshare')));
   await ctx.close();
 }
@@ -96,7 +100,7 @@ async function axe(page) {
   check('study: Share in the main menu and the footer', !!(await page.$('.topnav a[data-share]')) && !!(await page.$('.foot a[data-share]')));
   await page.click('.foot a[data-share]');
   await page.waitForSelector('.lgshare');
-  check('study: link points at the public study site', (await page.inputValue('#lgs-link')) === SITE + 'learn/?utm_source=share&utm_medium=copy&utm_campaign=study');
+  check('study: link points at the public study site', (await page.inputValue('#lgs-link')) === SITE + 'learn/?ref=share-copy');
   check('study: title says Study', (await page.textContent('#lgs-title')).includes('Study'));
   const v = await axe(page);
   check('study panel: no serious accessibility problems', v.length === 0, v.join('; '));

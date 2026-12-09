@@ -5,9 +5,9 @@
 // Any link or button with data-share, or href ending in "#share", opens it. The page says what it is with
 // <body data-share-page="parents|study">.
 //
-// Shared links always point at the public site and carry a source tag so usage metrics can count them:
-//   ?utm_source=share&utm_medium=<native|copy|email|sms|whatsapp|facebook>&utm_campaign=<parents|study>
-// (standard UTM names, so Google Analytics reads them with no extra setup).
+// Shared links always point at the public site and carry a source tag that usage metrics (docs/METRICS.md) count:
+//   ?ref=share-<native|copy|email|sms|whatsapp|facebook>   (the path says parents/ or learn/)
+// Each share is also counted with LGMetrics.track('share:<channel>') when shared/metrics.js is on the page.
 (function () {
   'use strict';
   var SITE = 'https://learn.leadthewaylogistics.info/';
@@ -35,7 +35,10 @@
   }
   function url(medium, p) {
     p = p || page();
-    return SITE + PAGES[p].path + '?utm_source=share&utm_medium=' + encodeURIComponent(medium) + '&utm_campaign=' + encodeURIComponent(p);
+    return SITE + PAGES[p].path + '?ref=share-' + encodeURIComponent(medium);
+  }
+  function track(medium) {
+    try { if (window.LGMetrics && LGMetrics.track) LGMetrics.track('share:' + medium); } catch (e) {}
   }
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 
@@ -72,10 +75,10 @@
     var link = url('copy', p);
     var msg = function (m) { return i.text + ' ' + url(m, p); };
     var ways = [
-      ['Email', 'mailto:?subject=' + encodeURIComponent(i.title) + '&body=' + encodeURIComponent(msg('email'))],
-      ['Text message', 'sms:?&body=' + encodeURIComponent(msg('sms'))],
-      ['WhatsApp', 'https://wa.me/?text=' + encodeURIComponent(msg('whatsapp'))],
-      ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url('facebook', p))]
+      ['Email', 'mailto:?subject=' + encodeURIComponent(i.title) + '&body=' + encodeURIComponent(msg('email')), 'email'],
+      ['Text message', 'sms:?&body=' + encodeURIComponent(msg('sms')), 'sms'],
+      ['WhatsApp', 'https://wa.me/?text=' + encodeURIComponent(msg('whatsapp')), 'whatsapp'],
+      ['Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + encodeURIComponent(url('facebook', p)), 'facebook']
     ];
     var bg = document.createElement('div');
     bg.className = 'lgshare-bg';
@@ -85,14 +88,16 @@
       '<div class="lgs-row"><input id="lgs-link" type="text" readonly aria-label="Link to share" value="' + esc(link) + '"><button type="button" class="lgs-copy">Copy link</button></div>' +
       '<p class="lgs-done" role="status" aria-live="polite"></p>' +
       '<div class="lgs-ways">' + ways.map(function (w) {
-        return '<a class="lgs-btn" href="' + esc(w[1]) + '" target="_blank" rel="noopener">' + esc(w[0]) + '</a>';
+        return '<a class="lgs-btn" data-medium="' + w[2] + '" href="' + esc(w[1]) + '" target="_blank" rel="noopener">' + esc(w[0]) + '</a>';
       }).join('') + '</div>' +
       '<button type="button" class="lgs-close">Close</button></div>';
     document.body.appendChild(bg);
     var prev = document.activeElement;
     var close = function () { bg.remove(); if (prev && prev.focus) prev.focus(); };
     var done = bg.querySelector('.lgs-done');
+    Array.prototype.forEach.call(bg.querySelectorAll('a.lgs-btn'), function (a) { a.addEventListener('click', function () { track(a.getAttribute('data-medium')); }); });
     bg.querySelector('.lgs-copy').onclick = function () {
+      track('copy');
       copy(link).then(function () { done.textContent = 'Link copied. Paste it anywhere.'; },
         function () { var f = bg.querySelector('#lgs-link'); f.focus(); f.select(); done.textContent = 'Press Ctrl+C (or long-press) to copy.'; });
     };
@@ -114,7 +119,7 @@
     p = PAGES[p] ? p : page();
     var i = info(p), data = { title: i.title, text: i.text, url: url('native', p) };
     if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
-      return navigator.share(data).catch(function (e) { if (!e || e.name !== 'AbortError') panel(p); });
+      return navigator.share(data).then(function () { track('native'); }).catch(function (e) { if (!e || e.name !== 'AbortError') panel(p); });
     }
     panel(p);
     return Promise.resolve();
