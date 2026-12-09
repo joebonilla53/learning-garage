@@ -96,7 +96,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
       ['Minutes this week', 'Days played', 'Right first time', 'Skills mastered', 'Do this next'].every(s => ov.includes(s)) && await page.$('svg.chart'));
     await uiGate(page, 'overview-' + vp.tag); await shot(page, 'overview-' + vp.tag);
 
-    for (const tab of ['skills', 'trends', 'next', 'offline']) {
+    for (const tab of ['rewards', 'theme', 'skills', 'trends', 'next', 'offline']) {
       await page.click(`.tabs a[href$="/${tab}"]`); await settle(page);
       await uiGate(page, tab + '-' + vp.tag); await shot(page, tab + '-' + vp.tag);
     }

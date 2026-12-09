@@ -6,7 +6,7 @@
   var DAY = 86400000;
   var THEMES = [
     { id: 'cars', label: 'Cars & trucks', emoji: '🚗', color: '#e2483d' },
-    { id: 'fairies', label: 'Fairies & magic', emoji: '🧚', color: '#b04fc7' },
+    { id: 'fairies', label: 'Fairy castle', emoji: '🧚', color: '#b04fc7' },
     { id: 'space', label: 'Space', emoji: '🚀', color: '#3b5bdb' },
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
@@ -203,6 +203,10 @@
     if (DEMO) return DEMO;
     var a = { id: 'demo-1', display_name: 'Alex', avatar: '🚗', theme: 'cars', age_band: 'k', settings: { session_minutes: 10, daily_goal_days: 5, focus_areas: ['letters.sounds'], goals: [{ skill_id: 'words.sight', target: 'mastered', by: iso(Date.now() + 18 * DAY) }] } };
     var b = { id: 'demo-2', display_name: 'Sam', avatar: '🦄', theme: 'fairies', age_band: 'prek', settings: { session_minutes: 5, daily_goal_days: 4, focus_areas: [], goals: [] } };
+    var now = Date.now();
+    a.progress = { id: 'p-alex', stars: 342, spent: 0, garage: ['cars:🚗', 'cars:🚕', 'cars:🚙', 'cars:🚌', 'cars:🚓', 'cars:🚑'],
+      earned: [{ at: 100, prize: 'Hot Wheels car', t: now - 20 * DAY, given: now - 19 * DAY }, { at: 200, prize: 'Sticker pack', t: now - 9 * DAY, given: now - 8 * DAY }, { at: 300, prize: 'Ice cream trip', t: now - 2 * DAY, given: 0 }], settings: {} };
+    b.progress = { id: 'p-sam', stars: 64, garage: ['fairies:🦄', 'fairies:🧚', 'fairies:👑'], earned: [], settings: {} };
     DEMO = { 'demo-1': demoView(a, 7, 0.65), 'demo-2': demoView(b, 31, 0.35) };
     return DEMO;
   }
@@ -211,7 +215,10 @@
   function deviceChild() {
     var c = window.LGCloud && LGCloud.activeChild();
     var legacy = null; try { legacy = JSON.parse(localStorage.getItem('learningGarage')); } catch (e) {}
-    return withDefaults(Object.assign({ id: 'device', display_name: (legacy && legacy.name) || '' }, c && c.id === 'device' ? c : {}));
+    var out = withDefaults(Object.assign({ id: 'device', display_name: (legacy && legacy.name) || '' }, c && c.id === 'device' ? c : {}));
+    // The kid app's own copy (stars, prizes, cash) for the Rewards tab. Read only: never written from here.
+    if (legacy && legacy.version === 3 && legacy.profiles && legacy.profiles[legacy.active]) out.progress = legacy.profiles[legacy.active];
+    return out;
   }
   function deviceView() {
     var child = deviceChild();
@@ -285,6 +292,8 @@
         return { child: withDefaults(r[0]), skills: sk, days: r[2] || [] };
       },
       saveChild: async function (c) {
+        // The kids' app owns progress: never write back the copy this page loaded, which may be older.
+        c = Object.assign({}, c); delete c.progress;
         var saved = withDefaults(await LGCloud.saveChild(c));
         var active = LGCloud.activeChild();
         if (active && active.id === saved.id) LGCloud.setActiveChild(saved); // keep this tablet's copy of theme/settings current
@@ -295,10 +304,37 @@
     };
   }
 
+  // ---------- Rewards (what the child has earned in the kids' app) ----------
+  // Worked out from the child's saved app progress with the app's own rules (js/model.js), plus the grown-ups'
+  // choices kept in settings: rewards_plan (+ rewards_plan_at) and rewards_given { '<at>': time handed over }.
+  function rewardsSummary(child) {
+    var M = window.LGModel, p = child && child.progress;
+    if (!M || !p || !p.id) return null;
+    var s = child.settings || {}, given = s.rewards_given || {};
+    var planPending = s.rewards_plan && (+s.rewards_plan_at || 0) > (p.rewardsPlanAt || 0);
+    var shape = planPending ? { stars: p.stars, settings: { rewards: s.rewards_plan } } : p;
+    var plan = M.rewardPlan(shape), stars = p.stars | 0, step = M.REWARD_STEP;
+    var earned = (p.earned || []).slice().sort(function (x, y) { return x.at - y.at; }).map(function (e) {
+      var g = e.given || ((+given[e.at] || 0) >= (e.t || 0) ? +given[e.at] || 0 : 0);
+      return { at: e.at, prize: e.prize, t: e.t || 0, given: g, badge: M.badgeFor(e.at) };
+    });
+    var upcoming = [];
+    for (var k = Math.floor(stars / step) + 1; upcoming.length < 3; k++) upcoming.push({ at: k * step, left: k * step - stars, prize: M.rewardFor(shape, k * step), badge: M.badgeFor(k * step) });
+    var garage = (p.garage || []).map(function (g) { var i = g.indexOf(':'); return { theme: g.slice(0, i), emoji: g.slice(i + 1) }; });
+    var level = Math.floor(stars / step);
+    return {
+      stars: stars, step: step, plan: plan, planPending: !!planPending, earned: earned, upcoming: upcoming,
+      waiting: earned.filter(function (e) { return !e.given; }), badge: level ? M.badgeFor(level * step) : null,
+      cash: M.cash(p), spent: p.spent | 0, parts: (p.owned || []).length, garage: garage,
+      themePrizeEvery: M.STARS_PER_PRIZE, nextThemePrize: M.STARS_PER_PRIZE - (stars % M.STARS_PER_PRIZE),
+      defaults: M.DEFAULT_REWARDS, tierSteps: [200, 300, 500, 750, 1000]
+    };
+  }
+
   window.LGP = {
     THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
     skills: skills, skillById: skillById, stage: stage, accuracy: accuracy, iso: iso, today: today,
     lastNDays: lastNDays, sumSkills: sumSkills, weekStats: weekStats, streak: streak,
-    recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore
+    recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore, rewardsSummary: rewardsSummary
   };
 })();

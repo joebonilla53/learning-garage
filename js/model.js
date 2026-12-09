@@ -238,6 +238,28 @@
   function takeMilestones() { const m = freshMilestones; freshMilestones = []; return m; }
   function markGiven(p, at) { const e = (p.earned || []).find(x => x.at === at); if (e) { e.given = Date.now(); touch(p); } return !!e; }
 
+  // Choices a grown-up made on the parent website, kept in the child's account settings:
+  //   theme + theme_at, rewards_plan + rewards_plan_at, rewards_given { '<at>': time handed over }.
+  // Applies the ones this copy hasn't seen yet. A "handed over" mark only counts for a prize earned before it,
+  // so marks from before a progress reset never tick off new prizes. Returns true if anything changed.
+  function applyAccountChoices(p, child) {
+    if (!p || !child) return false;
+    const s = child.settings || {};
+    let changed = false;
+    const tAt = +s.theme_at || 0;
+    if (child.theme && THEMES[child.theme] && tAt > (p.themeAt || 0)) { p.theme = child.theme; p.themeAt = tAt; changed = true; }
+    const pAt = +s.rewards_plan_at || 0, plan = s.rewards_plan;
+    if (plan && typeof plan === 'object' && pAt > (p.rewardsPlanAt || 0)) {
+      p.settings = p.settings || {};
+      p.settings.rewards = { every: String(plan.every || DEFAULT_REWARDS.every).slice(0, 40), tiers: Object.assign({}, plan.tiers || {}) };
+      p.rewardsPlanAt = pAt; changed = true;
+    }
+    const given = s.rewards_given || {};
+    (p.earned || []).forEach(e => { const g = +given[e.at] || 0; if (!e.given && g && g >= (e.t || 0)) { e.given = g; changed = true; } });
+    if (changed) { p.metaAt = Date.now(); touch(p); }
+    return changed;
+  }
+
   function addStars(p, n) {
     const before = Math.floor(p.stars / STARS_PER_PRIZE);
     const beforeR = Math.floor((p.stars || 0) / REWARD_STEP);
@@ -391,6 +413,9 @@
     const out = JSON.parse(JSON.stringify(a));
     const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
+    // When a grown-up's choices from the parent website (theme, prize plan) were last applied to each copy.
+    if (a.themeAt || b.themeAt) out.themeAt = Math.max(a.themeAt || 0, b.themeAt || 0);
+    if (a.rewardsPlanAt || b.rewardsPlanAt) out.rewardsPlanAt = Math.max(a.rewardsPlanAt || 0, b.rewardsPlanAt || 0);
     out.stars = Math.max(a.stars || 0, b.stars || 0);
     out.garage = Array.from(new Set([...(a.garage || []), ...(b.garage || [])]));
     out.spent = Math.max(a.spent || 0, b.spent || 0);
@@ -469,5 +494,5 @@
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
     loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,
-    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven };
+    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven, applyAccountChoices };
 })();
