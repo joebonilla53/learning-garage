@@ -43,7 +43,17 @@ const home = () => page.click('.screen.active [data-go="home"]');
 // Answers the question on screen. right=false taps a wrong option.
 async function answer(right = true) {
   await page.waitForFunction(() => window.Q && !window.Q.locked);
-  const q = await page.evaluate(() => ({ mode: Q.mode, flashMs: Q.flashMs, answer: Q.answer, keys: Q.options.map(o => o.key) }));
+  const q = await page.evaluate(() => ({ mode: Q.mode, flashMs: Q.flashMs, answer: Q.answer, keys: Q.options.map(o => o.key), pattern: Q.pattern }));
+  if (q.mode === 'beat') {
+    // Echo beats: wait for the drum's turn, then tap back the beat (or one tap too few for a wrong answer).
+    await page.waitForFunction(() => Q.listening, null, { timeout: 12000 });
+    await page.evaluate(right => {
+      const times = LGGames.beatTimes(Q.pattern), t0 = performance.now();
+      (right ? times : times.slice(1)).forEach(t => LGApp.tapDrum(t0 + t));
+    }, right);
+    await page.waitForFunction(() => Q.locked || Q.tries > 0, null, { timeout: 5000 });
+    return q;
+  }
   if (q.mode === 'count') {
     for (const o of await page.$$('#visual .object')) await o.click();
     await page.waitForSelector('#opts .opt');
@@ -60,7 +70,9 @@ async function playRight(n) {
   for (let i = 0; i < n; i++) {
     const before = await page.evaluate(() => { window.__q = window.Q; return true; });
     await answer(true);
-    await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession() || !document.getElementById('celebrate').hidden, null, { timeout: 9000 });
+    await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession() || !document.getElementById('celebrate').hidden || !document.getElementById('milestone').hidden, null, { timeout: 9000 });
+    // Bonus stars (nitro, missions) can cross 100 stars mid-drive: the big reward party shows; tap Yay once it unlocks.
+    if (await page.$eval('#milestone', e => !e.hidden)) { await page.waitForFunction(() => !document.getElementById('mOk').disabled); await page.click('#mOk'); }
     if (await page.$eval('#celebrate', e => !e.hidden)) { await page.click('#celebrate'); }
     if (!(await page.evaluate(() => !!window.LGSession()))) return;
   }
@@ -120,6 +132,7 @@ const bad = await page.evaluate(() => {
     for (let k = 0; k < 4; k++) {
       const q = LGGames.make(s.id, item, p, li + 1);
       const keys = q.options.map(o => o.key);
+      if (q.mode === 'beat') { if (!LGGames.beatMatches(q.pattern, LGGames.beatTimes(q.pattern)) || q.hits < 2) out.push(s.id + ':' + item + ' beat'); continue; }
       if (!keys.includes(q.answer) || new Set(keys).size !== keys.length || keys.length < 2) out.push(s.id + ':' + item + ' ' + keys.join(','));
       if (/undefined/.test(JSON.stringify(q.options)) || /undefined/.test(q.visual || '')) out.push(s.id + ':' + item + ' has a missing picture');
     }
@@ -164,7 +177,8 @@ await page.click('#skillGrid [data-skill="numbers.count"]');
 for (let i = 0; i < 25 && (await page.evaluate(() => state.skills['numbers.count'].level)) === 1; i++) {
   await page.evaluate(() => { window.__q = window.Q; });
   await answer(true);
-  await page.waitForFunction(() => window.Q !== window.__q || !document.getElementById('celebrate').hidden, null, { timeout: 9000 });
+  await page.waitForFunction(() => window.Q !== window.__q || !document.getElementById('celebrate').hidden || !document.getElementById('milestone').hidden, null, { timeout: 9000 });
+  if (await page.$eval('#milestone', e => !e.hidden)) { await page.waitForFunction(() => !document.getElementById('mOk').disabled); await page.click('#mOk'); }
   if (await page.$eval('#celebrate', e => !e.hidden)) { await shot('level-up'); await page.click('#celebrate'); }
 }
 check('counting levels up after 8 of the last 10', await page.evaluate(() => state.skills['numbers.count'].level === 2));
@@ -179,7 +193,7 @@ await shot('drive');
 await playRight(30);
 await wait(500);
 if (await page.$eval('#celebrate', e => !e.hidden)) await page.click('#celebrate');
-check("today's drive covers all 4 areas and reaches the finish", strandsInDrive === 4 && (await activeScreen()) === 'finish', 'areas=' + strandsInDrive);
+check("today's drive covers the 4 core areas plus 2 explore stops and reaches the finish", strandsInDrive === 6 && (await activeScreen()) === 'finish', 'areas=' + strandsInDrive);
 await shot('finish');
 await home();
 
@@ -209,20 +223,22 @@ for (const t of tabs) {
   if (!txt || txt.length < 40 || /undefined|NaN/.test(txt)) tabErr.push(t);
   await shot('parent-' + t, true);
 }
-check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 11, tabErr.join(','));
+check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 14, tabErr.join(','));
 await page.click('#parentBody .tabs [data-tab="numbers"]');
 await page.$$eval('#parentBody details', ds => ds.forEach(d => { d.open = true; }));
 check('dashboard shows per-item mastery', (await page.$$('#parentBody .items .it')).length > 50);
 await page.click('#parentBody .tabs [data-tab="overview"]');
 await page.click('[data-act="checkup"]');
-for (let i = 0; i < 16; i++) {
+// 16 core questions plus 2 for each explore area already played (all three were played above).
+const checkN = await page.evaluate(() => LGSession().plan.length);
+for (let i = 0; i < checkN; i++) {
   await page.waitForFunction(() => window.Q && !window.Q.locked);
   await page.evaluate(() => { window.__q = window.Q; });
   await answer(i % 4 !== 0);
   await page.waitForFunction(() => window.Q !== window.__q || !window.LGSession(), null, { timeout: 9000 });
 }
 await wait(400);
-check('check-up: 16 questions, no hints, result saved by area', await page.evaluate(() => { const c = state.checkups.slice(-1)[0]; return c && c.n === 16 && c.c === 12 && Object.keys(c.strands).length === 4; }));
+check('check-up: 16 core + 6 explore questions, no hints, result saved by area', checkN === 22 && await page.evaluate(() => { const c = state.checkups.slice(-1)[0]; return c && c.n === 22 && c.n - c.c === Math.ceil(22 / 4) && Object.keys(c.strands).length === 7; }), 'n=' + checkN);
 await page.evaluate(() => { document.getElementById('celebrate').hidden = true; });
 
 // 10. Settings: name, theme, second child
@@ -344,7 +360,7 @@ check('UI gate: answer buttons at least 100px', small === 0);
 await page.setViewportSize({ width: 390, height: 844 });
 const longTabs = [];
 await page.evaluate(() => LGApp.openParent('overview'));
-for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 'trends', 'checklist', 'children', 'settings']) {
+for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 'feelings', 'wonder', 'music', 'trends', 'checklist', 'children', 'settings']) {
   await page.evaluate(t => LGApp.openParent(t), t);
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   if (h > 2600) longTabs.push(t + '=' + h);

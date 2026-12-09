@@ -277,10 +277,222 @@
     }
   };
 
+  // =====================================================================================================
+  // Game modules added Dec 2026 (docs/GAME-MODULES.md): Feelings, Wonder, Music, Puzzle pieces.
+  // Each keeps the same question shape; a few add a mode (beat) or a hook (sound, solved) the play screen knows.
+  // =====================================================================================================
+  const card = (pic, label) => '<span class="pic">' + pic + '</span><small>' + esc(label) + '</small>';
+  const sayList = arr => arr.length === 2 ? arr[0] + ', or ' + arr[1] : arr.slice(0, -1).join(', ') + ', or ' + arr[arr.length - 1];
+
+  // ---------- Feelings ----------
+  const FACE = { happy: '😊', sad: '😢', angry: '😠', scared: '😨', surprised: '😮', tired: '😴', silly: '🤪', worried: '😟', excited: '🤩', calm: '😌' };
+  // Feelings close enough that showing both would make the question unfair.
+  const NEAR = { happy: ['excited', 'calm', 'silly'], excited: ['happy', 'silly'], calm: ['happy', 'tired'], scared: ['worried', 'surprised'], worried: ['scared', 'sad'],
+    sad: ['worried'], tired: ['calm'], silly: ['happy', 'excited'], surprised: ['scared', 'excited'], angry: [] };
+  const STORY = {
+    icecream: ['🍦', 'Your ice cream falls on the ground.', 'sad', ['angry', 'surprised']],
+    party: ['🎂', 'It is your birthday party! Everyone is singing to you.', 'happy', ['excited', 'surprised']],
+    thunder: ['⛈️', 'A loud thunder BOOM wakes you up in the dark.', 'scared', ['surprised', 'worried']],
+    tower: ['🧱', 'Someone knocks down your tall tower on purpose.', 'angry', ['sad', 'surprised']],
+    gift: ['🎁', 'You open a box, and a puppy jumps out!', 'surprised', ['happy', 'excited']],
+    lost: ['🧸', 'You cannot find your favorite teddy bear anywhere.', 'sad', ['worried', 'scared']],
+    newbaby: ['👶', 'Your baby cousin smiles and holds your finger.', 'happy', ['excited', 'calm', 'surprised']],
+    winrace: ['🏁', 'You finish your very first big race! Everyone cheers!', 'excited', ['happy', 'surprised']],
+    bedtime: ['🛏️', 'You played outside all day, and now it is bedtime.', 'tired', ['calm', 'happy']],
+    friendsad: ['🎈', "Your friend's balloon floats away into the sky. How does your friend feel?", 'sad', ['angry', 'surprised', 'worried']],
+    bigdog: ['🐕', 'A big dog you do not know runs at you, barking loudly.', 'scared', ['surprised', 'worried', 'angry']],
+    surprisevisit: ['👵', 'Grandma comes to visit, and nobody told you she was coming!', 'surprised', ['happy', 'excited']]
+  };
+  const KIND = {
+    crying: ['🤕', 'Your friend falls down and starts to cry.', ['🤝', 'Help them up and ask if they are OK']],
+    mad: ['😠', 'You feel so mad that you want to yell.', ['🌬️', 'Take three big, slow breaths']],
+    oops: ['💥', 'You bump into someone by accident.', ['💬', 'Say sorry']],
+    alone: ['🧍', 'A new kid is playing all alone.', ['👋', 'Ask them to play with you']],
+    share: ['🖍️', 'Your friend has no crayons to color with.', ['🤲', 'Share your crayons']],
+    turns: ['🚗', 'You and your friend both want the same toy car.', ['🔄', 'Take turns']],
+    grab: ['✊', 'Someone grabs your toy.', ['🗣️', 'Say: please give it back']],
+    lose: ['🎲', 'You lose a game.', ['👍', 'Say good game, and play again']]
+  };
+  const UNKIND = [['😂', 'Laugh at them'], ['📢', 'Yell and scream'], ['✊', 'Grab it'], ['🚶', 'Walk away'], ['🙈', 'Hide'], ['💢', 'Throw the toys']];
+
+  // ---------- Wonder ----------
+  const LIVING = { dog: ['🐶', 1], tree: ['🌳', 1], fish: ['🐟', 1], bird: ['🐦', 1], flower: ['🌸', 1], car: ['🚗', 0], ball: ['⚽', 0], chair: ['🪑', 0], spoon: ['🥄', 0], book: ['📕', 0],
+    robot: ['🤖', 0, 'A robot can move, but it is not living. It does not eat or grow.'], fire: ['🔥', 0, 'Fire moves and gets bigger, but it is not living. It does not eat or have babies.'],
+    seed: ['🌱', 1, 'A seed is living! Give it water and it grows into a plant.'], mushroom: ['🍄', 1, 'A mushroom is living. It grows!'],
+    cloud: ['☁️', 0, 'A cloud moves across the sky, but it is not living.'], toycar: ['🚙', 0, 'A toy car rolls, but it is not living. It cannot grow.'],
+    cactus: ['🌵', 1, 'A cactus is a plant, so it is living. It drinks water and grows.'], kite: ['🪁', 0, 'A kite flies, but the wind moves it. It is not living.'] };
+  const FLOAT = { boat: ['⛵', 1, 'Boats are made to float.'], duck: ['🦆', 1, 'Ducks float. Their feathers trap air.'], leaf: ['🍃', 1, 'A leaf is light, so it floats.'],
+    key: ['🔑', 0, 'A key is small, heavy metal. It sinks.'], anchor: ['⚓', 0, 'An anchor is heavy on purpose. It sinks to hold the boat still.'], spoon: ['🥄', 0, 'A metal spoon sinks.'],
+    apple: ['🍎', 1, 'Surprise! An apple floats. It has air inside.'], hammer: ['🔨', 0, 'A hammer is heavy. It sinks.'],
+    ice: ['🧊', 1, 'Ice floats! Frozen water is a little lighter than water.'], orange: ['🍊', 1, 'An orange floats. Its peel is full of tiny air pockets.'],
+    sponge: ['🧽', 1, 'A sponge is full of air holes, so it floats.'], egg: ['🥚', 0, 'A fresh egg sinks!'], pencil: ['✏️', 1, 'A pencil is made of wood. Wood floats.'],
+    grapes: ['🍇', 0, 'Grapes sink, even though they are small.'], bolt: ['🔩', 0, 'A metal bolt sinks.'], banana: ['🍌', 1, 'A banana floats.'] };
+  const WEATHER = { sunny: '☀️', rainy: '🌧️', snowy: '🌨️', cloudy: '☁️', windy: '🌬️', stormy: '⛈️', hot: '🥵', cold: '🥶' };
+  const GEAR = { sunny: ['🕶️', 'sunglasses'], rainy: ['☂️', 'an umbrella'], snowy: ['🧤', 'warm gloves'], hot: ['🩳', 'shorts'], cold: ['🧥', 'a warm coat'], stormy: ['🏠', 'go inside'] };
+  const GEAR_CLASH = { snowy: ['cold'], cold: ['snowy'], sunny: ['hot'], hot: ['sunny'], rainy: ['stormy'], stormy: ['rainy'] };
+  const MOTION = {
+    bigpush: { say: 'Which push makes the car roll farther?', ans: 'big', opts: ['big', 'small'], why: 'A bigger push makes the car go farther and faster.' },
+    smallpush: { say: 'Which push makes the car roll just a little?', ans: 'small', opts: ['big', 'small'], why: 'A small push moves the car just a little.' },
+    pull: { say: 'You want the car to come to you. Do you push it, or pull it?', ans: 'pull', opts: ['push', 'pull'], why: 'A pull brings things toward you. A push sends them away.' },
+    steep: { say: 'Which ramp makes the car go faster?', ans: 'steep', opts: ['steep', 'gentle'], why: 'A steep ramp makes the car go faster.' },
+    gentle: { say: 'Which ramp makes the car go slower?', ans: 'gentle', opts: ['steep', 'gentle'], why: 'A gentle ramp makes the car go slower.' },
+    wall: { say: 'The car rolls into a big wall. What happens?', ans: 'stop', opts: ['stop', 'through'], why: 'The wall pushes back, so the car stops.' },
+    bumpy: { say: 'Which road slows the car down more?', ans: 'bumpy', opts: ['bumpy', 'smooth'], why: 'Bumpy grass rubs on the wheels and slows the car down.' }
+  };
+  function motionPic(kind, car) {
+    const c = '<span class="mcar">' + car + '</span>';
+    switch (kind) {
+      case 'big': return ['<div class="mscene push"><b class="harrow big">➡</b>' + c + '</div>', 'Big push'];
+      case 'small': return ['<div class="mscene push"><b class="harrow small">➡</b>' + c + '</div>', 'Little push'];
+      case 'push': return ['<div class="mscene push"><span class="mkid">🧒</span>' + c + '<b class="harrow">➡</b></div>', 'Push'];
+      case 'pull': return ['<div class="mscene push"><span class="mkid">🧒</span><b class="harrow back">⬅</b>' + c + '</div>', 'Pull'];
+      case 'steep': return ['<div class="mscene ramp steep"><i class="slope"></i>' + c + '</div>', 'Steep ramp'];
+      case 'gentle': return ['<div class="mscene ramp gentle"><i class="slope"></i>' + c + '</div>', 'Gentle ramp'];
+      case 'stop': return ['<div class="mscene push">' + c + '<span class="mwall">🧱</span><b class="mstop">🛑</b></div>', 'It stops'];
+      case 'through': return ['<div class="mscene push">' + c + '<span class="mwall">🧱</span><b class="harrow">➡</b></div>', 'It goes through'];
+      case 'bumpy': return ['<div class="mscene road bumpy">' + c + '<i class="ground"></i></div>', 'Bumpy grass'];
+      case 'smooth': return ['<div class="mscene road smooth">' + c + '<i class="ground"></i></div>', 'Smooth road'];
+    }
+  }
+
+  // ---------- Music ----------
+  const BEAT_MS = 480;
+  // Beat times (ms from the first hit): '-' adds one beat of rest.
+  function beatTimes(pattern) { const t = []; let at = 0; for (const ch of pattern) { if (ch === 'x') t.push(at); at += BEAT_MS; } return t; }
+  // Did the child's taps match? Same number of taps; for groups, the long gaps fall in the same places.
+  function beatMatches(pattern, taps) {
+    const want = beatTimes(pattern);
+    if (taps.length !== want.length) return false;
+    if (!pattern.includes('-')) return true;
+    const gaps = taps.slice(1).map((t, i) => t - taps[i]), wantGaps = want.slice(1).map((t, i) => t - want[i]);
+    const short = Math.min(...gaps);
+    return wantGaps.every((w, i) => (w > BEAT_MS) === (gaps[i] > short * 1.45));
+  }
+  const SOUND_PAIRS = { high: ['high', 'low'], low: ['high', 'low'], up: ['up', 'down'], down: ['up', 'down'], fast: ['fast', 'slow'], slow: ['fast', 'slow'], loud: ['loud', 'soft'], soft: ['loud', 'soft'] };
+  const SOUND_CARD = { high: ['🐦', 'High'], low: ['🐻', 'Low'], up: ['🚀', 'Going up'], down: ['🍂', 'Going down'], fast: ['🐇', 'Fast'], slow: ['🐢', 'Slow'], loud: ['🦁', 'Loud'], soft: ['🐭', 'Soft'] };
+  const SOUND_Q = { high: 'Is it high, or low?', low: 'Is it high, or low?', up: 'Is it going up, or going down?', down: 'Is it going up, or going down?',
+    fast: 'Is it fast, or slow?', slow: 'Is it fast, or slow?', loud: 'Is it loud, or soft?', soft: 'Is it loud, or soft?' };
+  function playSound(kind) {
+    const A = window.LGAudio; if (!A || !A.tone) return;
+    const seq = (notes, gap, dur, type, vol) => notes.forEach((f, i) => A.tone(f, i * gap, dur, type, vol));
+    if (kind === 'high') seq([988, 1175, 988], 0.32, 0.26, 'sine', 0.2);
+    if (kind === 'low') seq([147, 131, 147], 0.32, 0.3, 'sawtooth', 0.14);
+    if (kind === 'up') seq([262, 330, 392, 523, 659], 0.25, 0.22, 'triangle', 0.2);
+    if (kind === 'down') seq([659, 523, 392, 330, 262], 0.25, 0.22, 'triangle', 0.2);
+    if (kind === 'fast') seq([523, 523, 523, 523, 523, 523, 523, 523], 0.13, 0.08, 'square', 0.08);
+    if (kind === 'slow') seq([523, 523, 523], 0.75, 0.3, 'square', 0.08);
+    if (kind === 'loud') seq([440, 440, 440], 0.35, 0.25, 'square', 0.3);
+    if (kind === 'soft') seq([440, 440, 440], 0.35, 0.25, 'sine', 0.035);
+  }
+
+  // ---------- Puzzle pieces ----------
+  const starPts = () => Array.from({ length: 10 }, (_, i) => { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? 16 : 36; return (50 + r * Math.cos(a)).toFixed(1) + ',' + (52 + r * Math.sin(a)).toFixed(1); }).join(' ');
+  const hexPts = () => Array.from({ length: 6 }, (_, i) => { const a = Math.PI / 3 * i; return (50 + 34 * Math.cos(a)).toFixed(1) + ',' + (50 + 34 * Math.sin(a)).toFixed(1); }).join(' ');
+  const PIECE = {
+    circle: a => '<circle cx="50" cy="50" r="32" ' + a + '/>',
+    square: a => '<rect x="20" y="20" width="60" height="60" ' + a + '/>',
+    triangle: a => '<polygon points="50,16 86,80 14,80" ' + a + '/>',
+    star: a => '<polygon points="' + starPts() + '" ' + a + '/>',
+    heart: a => '<path d="M50 84 C12 58 14 22 50 36 C86 22 88 58 50 84Z" ' + a + '/>',
+    hexagon: a => '<polygon points="' + hexPts() + '" ' + a + '/>',
+    wedge: a => '<polygon points="18,18 18,82 82,82" ' + a + '/>',
+    ell: a => '<polygon points="18,14 44,14 44,58 82,58 82,86 18,86" ' + a + '/>'
+  };
+  const pieceSvg = (key, attrs, cls) => {
+    const [shape, rot] = key.split('@');
+    return '<svg viewBox="0 0 100 100" class="' + cls + '"><g transform="rotate(' + (+rot || 0) + ' 50 50)">' + PIECE[shape](attrs) + '</g></svg>';
+  };
+  const board = (key, fill) => '<div class="board">' + pieceSvg(key, fill ? 'fill="' + fill + '"' : 'fill="#1c1c34" stroke="#fff" stroke-width="2.5" stroke-dasharray="6 4"', 'hole') + '</div>';
+
+  Object.assign(MAKERS, {
+    'feelings.faces'(item, p, level) {
+      const pool = M.itemsUpTo(LG_SKILL['feelings.faces'], level).filter(f => f !== item && !(NEAR[item] || []).includes(f));
+      const opts = shuffle([item, ...pickN(pool, 2)]);
+      return { say: 'Find the ' + item + ' face.', prompt: 'Find ' + item + '!', visual: '<div class="bigq">🔊</div>',
+        options: opts.map(f => opt(f, card(FACE[f], f), 'pic3')), answer: item, cols: 3,
+        praise: 'Yes! That face looks ' + item + '.', hint: 'Look at the eyes and the mouth. Find ' + item + '.' };
+    },
+    'feelings.stories'(item, p, level) {
+      const [pic, story, ans, also] = STORY[item];
+      const faces = M.itemsUpTo(LG_SKILL['feelings.faces'], Math.max(level, 1));
+      const pool = faces.filter(f => f !== ans && !also.includes(f) && !(NEAR[ans] || []).includes(f));
+      const opts = shuffle([ans, ...pickN(pool.length >= 2 ? pool : Object.keys(FACE).filter(f => f !== ans && !also.includes(f) && !(NEAR[ans] || []).includes(f)), 2)]);
+      return { say: story + ' How would you feel? ' + sayList(opts) + '?', prompt: 'How would you feel?', visual: '<div class="bigq">' + pic + '</div><p class="story-line">' + esc(story) + '</p>',
+        options: opts.map(f => opt(f, card(FACE[f], f), 'pic3')), answer: ans, cols: 3,
+        praise: 'Yes. You might feel ' + ans + '. That is OK. Everyone feels ' + ans + ' sometimes.', hint: 'Think about it. ' + story };
+    },
+    'feelings.kind'(item) {
+      const [pic, story, right] = KIND[item];
+      const wrong = pickN(UNKIND.filter(u => u[0] !== right[0] && !(item === 'grab' && u[1] === 'Grab it')), 2);
+      const opts = shuffle([['right', right], ...wrong.map((w, i) => ['no' + i, w])]);
+      return { say: story + ' What could you do? ' + sayList(opts.map(o => o[1][1])) + '?', prompt: 'What could you do?',
+        visual: '<div class="bigq">' + pic + '</div><p class="story-line">' + esc(story) + '</p>',
+        options: opts.map(([k, v]) => opt(k, card(v[0], v[1]), 'pic3 kindopt')), answer: 'right', cols: 3,
+        praise: 'Yes! ' + right[1] + '. That is a kind choice.', hint: 'Which one is kind and helps?' };
+    },
+    'wonder.living'(item) {
+      const [pic, alive, why] = LIVING[item];
+      return { say: 'Is a ' + (item === 'toycar' ? 'toy car' : item) + ' living, or not living?', prompt: 'Living or not living?', visual: '<div class="bigq">' + pic + '</div>',
+        options: [opt('yes', card('🌱', 'Living')), opt('no', card('🧱', 'Not living'))], answer: alive ? 'yes' : 'no', cols: 2,
+        praise: why || (alive ? 'Yes! It is living. It eats, grows and breathes.' : 'Yes! It is not living. It cannot eat or grow.'),
+        hint: 'Does it eat and grow?' };
+    },
+    'wonder.float'(item) {
+      const [pic, floats, why] = FLOAT[item];
+      return { say: 'Will the ' + item + ' sink, or float?', prompt: 'Sink or float?', visual: '<div class="tank"><span class="thing">' + pic + '</span><i class="water"></i></div>',
+        options: [opt('float', card('🛟', 'Float')), opt('sink', card('⚓', 'Sink'))], answer: floats ? 'float' : 'sink', cols: 2,
+        solved: floats ? 'float' : 'sink', praise: why, hint: 'Is it heavy for its size, or light?' };
+    },
+    'wonder.weather'(item, p, level) {
+      if (!item.startsWith('w-')) {
+        const pool = Object.keys(GEAR).filter(w => w !== 'hot' && w !== 'cold').concat(['cloudy', 'windy']).filter(w => w !== item && !(GEAR_CLASH[item] || []).includes(w));
+        const opts = shuffle([item, ...pickN(Array.from(new Set(pool)), 2)]);
+        return { say: 'Find the ' + item + ' weather.', prompt: 'Find ' + item + '!', visual: '<div class="bigq">🔊</div>',
+          options: opts.map(w => opt(w, card(WEATHER[w], w), 'pic3')), answer: item, cols: 3,
+          praise: 'Yes! That is ' + item + ' weather.', hint: 'Find ' + item + '.' };
+      }
+      const w = item.slice(2), others = Object.keys(GEAR).filter(x => x !== w && !(GEAR_CLASH[w] || []).includes(x));
+      const opts = shuffle([w, ...pickN(others, 2)]);
+      return { say: 'It is ' + w + ' outside. What do you need? ' + sayList(opts.map(x => GEAR[x][1])) + '?', prompt: 'It is ' + w + '. What do you need?',
+        visual: '<div class="bigq">' + WEATHER[w] + '</div>', options: opts.map(x => opt(x, card(GEAR[x][0], GEAR[x][1]), 'pic3')), answer: w, cols: 3,
+        praise: 'Yes! When it is ' + w + ', ' + (w === 'stormy' ? 'go inside where it is safe.' : 'you need ' + GEAR[w][1] + '.'), hint: 'Think about ' + w + ' weather.' };
+    },
+    'wonder.motion'(item, p) {
+      const m = MOTION[item], car = art(theme(p).tuneShop ? 'car:ride' : '🚗');
+      const opts = shuffle(m.opts.slice());
+      return { say: m.say, prompt: m.say, visual: '',
+        options: opts.map(k => { const [html, label] = motionPic(k, car); return opt(k, html + '<small>' + label + '</small>', 'motion'); }), answer: m.ans, cols: 2, wide: true,
+        solved: 'go', praise: m.why, hint: 'Think about it. ' + m.say };
+    },
+    'music.beat'(item, p) {
+      const hits = item.split('').filter(c => c === 'x').length;
+      return { mode: 'beat', pattern: item, hits, say: 'Listen to the beat. Then tap it back on the drum!', prompt: 'Listen, then tap it back!',
+        options: [], answer: item, praise: 'Yes! ' + hits + ' beats! You are a drummer!', hint: 'Listen again, then tap with me.', drum: theme(p).tuneShop ? '🛞' : '🥁' };
+    },
+    'music.sounds'(item) {
+      const pair = shuffle(SOUND_PAIRS[item].slice());
+      return { say: 'Listen! ' + SOUND_Q[item], prompt: SOUND_Q[item], sound: () => playSound(item),
+        visual: '<button class="soundbtn" data-go="sound" aria-label="Play the sound again">🔊<small>Play it</small></button>',
+        options: pair.map(k => opt(k, card(SOUND_CARD[k][0], SOUND_CARD[k][1]))), answer: item, cols: 2,
+        praise: 'Yes! It was ' + SOUND_CARD[item][1].toLowerCase() + '!', hint: 'Listen again.' };
+    },
+    'shapes.puzzle'(item, p, level) {
+      const [shape] = item.split('@'), color = pick(COLORS);
+      let keys;
+      if (!item.includes('@')) keys = [item, ...pickN(['circle', 'square', 'triangle', 'star', 'heart', 'hexagon'], 2, [item])];
+      else keys = [item, ...pickN([0, 90, 180, 270].map(r => shape + '@' + r), 2, [item])];
+      const opts = shuffle(keys);
+      return { say: item.includes('@') ? 'Which piece fits the hole? You may need to turn it in your head.' : 'Which piece fits the hole?', prompt: 'Which piece fits?',
+        visual: board(item), solvedVisual: board(item, color),
+        options: opts.map(k => opt(k, pieceSvg(k, 'fill="' + color + '"', 'piece'), 'pic3')), answer: item, cols: 3,
+        praise: 'Yes! It fits!', hint: item.includes('@') ? 'Look at where the corner points.' : 'Look at the shape of the hole.' };
+    }
+  });
+
   function make(skillId, item, p, level) {
     const q = MAKERS[skillId](item, p, level);
     q.skill = skillId; q.item = item;
     return q;
   }
-  window.LGGames = { make, PIC, KEYWORD, shuffle, pick, pickN, rand, esc };
+  window.LGGames = { make, PIC, KEYWORD, shuffle, pick, pickN, rand, esc, beatTimes, beatMatches, playSound, BEAT_MS };
 })();

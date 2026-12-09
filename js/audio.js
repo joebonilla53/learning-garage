@@ -67,6 +67,29 @@
       s.buffer = b; s.connect(g); g.connect(c.destination); s.start();
     },
     fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.12, 0.3, 'square', 0.08)); },
+    drum() {
+      const c = ac(); if (!c) return;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(160, c.currentTime); o.frequency.exponentialRampToValueAtTime(50, c.currentTime + 0.18);
+      g.gain.setValueAtTime(0.6, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 0.25);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.3);
+      sfx.clap();
+    },
+    splash() {
+      const c = ac(); if (!c) return;
+      const b = c.createBuffer(1, c.sampleRate * 0.5, c.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2) * 0.6;
+      const s = c.createBufferSource(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1400;
+      s.buffer = b; s.connect(f); f.connect(c.destination); s.start(c.currentTime + 0.35);
+    },
+    nitro() {
+      const c = ac(); if (!c) return;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sawtooth'; o.frequency.setValueAtTime(120, c.currentTime); o.frequency.exponentialRampToValueAtTime(900, c.currentTime + 0.9);
+      g.gain.setValueAtTime(0.1, c.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + 1.1);
+      o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 1.15);
+      [784, 988, 1175, 1568].forEach((f, i) => tone(f, 0.5 + i * 0.09, 0.2, 'square', 0.07));
+    },
     vroom() {
       const c = ac(); if (!c) return;
       const o = c.createOscillator(), g = c.createGain();
@@ -75,7 +98,7 @@
       o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + 0.85);
     }
   };
-  window.LGAudio = { speak, speakParts, sfx, setRate: r => { rate = r; }, setSound: on => { soundOn = on; },
+  window.LGAudio = { speak, speakParts, sfx, tone, setRate: r => { rate = r; }, setSound: on => { soundOn = on; },
     stop: () => { seqToken++; if ('speechSynthesis' in window) speechSynthesis.cancel(); } };
   if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 })();

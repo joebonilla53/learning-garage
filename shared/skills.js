@@ -1,7 +1,7 @@
 // Learning Garage skill map: the one list of skills shared by the kid app (/) and the parent site (/parents/).
 // Owned by the app. Each skill: id, domain, strand, label, ageBand, order, std (Common Core code), parent-facing
 // description, and levels. Each level lists the items the child must learn; mastery is tracked per item.
-// Research basis: docs/RESEARCH.md.
+// Research basis: docs/RESEARCH.md; the Feelings, Wonder, Music and Puzzle modules: docs/GAME-MODULES.md.
 (function () {
   const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => String(a + i));
   const letters = s => s.split('');
@@ -104,7 +104,53 @@
                { name: 'Solid shapes', items: ['sphere','cube','cone','cylinder'] }] },
     { id: 'shapes.patterns', domain: 'math', strand: 'numbers', label: 'Patterns', icon: '🔁', std: 'K.OA (early algebra)',
       desc: 'Finds what comes next in a repeating pattern.',
-      levels: [{ name: 'AB and AAB', items: ['AB','AAB'] }, { name: 'ABB and ABC', items: ['ABB','ABC','AABB'] }] }
+      levels: [{ name: 'AB and AAB', items: ['AB','AAB'] }, { name: 'ABB and ABC', items: ['ABB','ABC','AABB'] }] },
+    { id: 'shapes.puzzle', domain: 'math', strand: 'numbers', label: 'Puzzle pieces', icon: '🧩', std: 'K.G.4, K.G.6 (spatial)',
+      desc: 'Finds the piece that fits a hole, first by shape, then by turning it the right way (mental rotation).',
+      levels: [{ name: 'Find the shape', items: ['circle','square','triangle','star','heart','hexagon'] },
+               { name: 'Turn it to fit', items: ['wedge@0','wedge@90','wedge@180','wedge@270','ell@0','ell@90','ell@180','ell@270'] }] },
+
+    // ---------- Feelings (Me and others: social-emotional learning) ----------
+    { id: 'feelings.faces', domain: 'sel', strand: 'feelings', label: 'Feeling faces', icon: '😊', std: 'ELOF SE 7 (emotional functioning); CASEL self-awareness',
+      desc: 'Hears a feeling word and finds the face that shows it.',
+      levels: [{ name: 'Big feelings', items: ['happy','sad','angry','scared','surprised'] },
+               { name: 'More feelings', items: ['tired','silly','worried','excited','calm'] }] },
+    { id: 'feelings.stories', domain: 'sel', strand: 'feelings', label: 'How would you feel?', icon: '💭', std: 'ELOF SE 8 (empathy); CASEL social awareness',
+      desc: 'Hears a short story and picks how someone would likely feel.', prereq: ['feelings.faces', 1],
+      levels: [{ name: 'Everyday moments', items: ['icecream','party','thunder','tower','gift','lost'] },
+               { name: 'Friends and family', items: ['newbaby','winrace','bedtime','friendsad','bigdog','surprisevisit'] }] },
+    { id: 'feelings.kind', domain: 'sel', strand: 'feelings', label: 'Kind choices', icon: '🤝', std: 'ELOF SE 4, 9 (self-regulation, relationships); CASEL relationship skills',
+      desc: 'Hears a problem and picks a kind or calm thing to do: help, share, take turns, breathe, say sorry.',
+      levels: [{ name: 'Help and calm down', items: ['crying','mad','oops','alone'] },
+               { name: 'Share and take turns', items: ['share','turns','grab','lose'] }] },
+
+    // ---------- Wonder (science and the world) ----------
+    { id: 'wonder.living', domain: 'science', strand: 'wonder', label: 'Living or not', icon: '🌱', std: 'NGSS K-LS1-1',
+      desc: 'Sorts things into living (grows, eats, breathes) and not living, including tricky ones like a robot or a seed.',
+      levels: [{ name: 'Easy ones', items: ['dog','tree','fish','bird','flower','car','ball','chair','spoon','book'] },
+               { name: 'Tricky ones', items: ['robot','fire','seed','mushroom','cloud','toycar','cactus','kite'] }] },
+    { id: 'wonder.float', domain: 'science', strand: 'wonder', label: 'Sink or float', icon: '🛟', std: 'NGSS K-PS (properties of materials), predict and test',
+      desc: 'Predicts whether a thing will sink or float, then watches it splash in and hears why.',
+      levels: [{ name: 'First tries', items: ['boat','duck','leaf','key','anchor','spoon','apple','hammer'] },
+               { name: 'Surprises', items: ['ice','orange','sponge','egg','pencil','grapes','bolt','banana'] }] },
+    { id: 'wonder.weather', domain: 'science', strand: 'wonder', label: 'Weather watch', icon: '🌦️', std: 'NGSS K-ESS2-1, K-ESS3-2',
+      desc: 'Names kinds of weather, then picks what you need for that weather.',
+      levels: [{ name: 'Name the weather', items: ['sunny','rainy','snowy','cloudy','windy','stormy'] },
+               { name: 'Get ready for it', items: ['w-sunny','w-rainy','w-snowy','w-hot','w-cold','w-stormy'] }] },
+    { id: 'wonder.motion', domain: 'science', strand: 'wonder', label: 'Push and ramps', icon: '🛞', std: 'NGSS K-PS2-1, K-PS2-2',
+      desc: 'Predicts how a car moves: a bigger push goes farther, a steeper ramp goes faster, a wall stops it.',
+      levels: [{ name: 'Pushes', items: ['bigpush','smallpush','pull'] },
+               { name: 'Ramps and stops', items: ['steep','gentle','wall','bumpy'] }] },
+
+    // ---------- Music (beat and listening; beat keeping is linked to reading readiness) ----------
+    { id: 'music.beat', domain: 'arts', strand: 'music', label: 'Echo beats', icon: '🥁', std: 'NCAS MU:Pr4.2.K, MU:Re7.2.K; steady beat',
+      desc: 'Listens to a short beat, then taps it back on the drum: same number of taps, then the same groups.',
+      levels: [{ name: 'Steady beats', items: ['xx','xxx','xxxx'] },
+               { name: 'Beat groups', items: ['xx-x','x-xx','xxx-x','xx-xx'] }] },
+    { id: 'music.sounds', domain: 'arts', strand: 'music', label: 'Sound detective', icon: '🎵', std: 'NCAS MU:Re7.2.K (high/low, fast/slow, loud/soft)',
+      desc: 'Listens and tells high or low, going up or down, fast or slow, loud or soft.',
+      levels: [{ name: 'High or low', items: ['high','low'] }, { name: 'Up or down', items: ['up','down'] },
+               { name: 'Fast or slow', items: ['fast','slow'] }, { name: 'Loud or soft', items: ['loud','soft'] }] }
   ];
   SKILLS.forEach((s, i) => { s.order = i; s.ageBand = '5-6'; });
 
@@ -112,7 +158,10 @@
     { id: 'letters', label: 'Letters', icon: '🔤', color: '#257de0' },
     { id: 'sounds', label: 'Sounds', icon: '👂', color: '#f47230' },
     { id: 'words', label: 'Words', icon: '📖', color: '#00b894' },
-    { id: 'numbers', label: 'Numbers & shapes', icon: '🔢', color: '#f2a600' }
+    { id: 'numbers', label: 'Numbers & shapes', icon: '🔢', color: '#f2a600' },
+    { id: 'feelings', label: 'Feelings', icon: '💛', color: '#e84393', explore: true },
+    { id: 'wonder', label: 'Wonder', icon: '🔬', color: '#0984e3', explore: true },
+    { id: 'music', label: 'Music', icon: '🥁', color: '#6c5ce7', explore: true }
   ];
 
   const g = typeof window !== 'undefined' ? window : globalThis;

@@ -208,6 +208,54 @@
     return prizes;
   }
 
+  // ---------- Pit Crew missions: three small daily goals, a few bonus stars each, no penalty for skipping ----------
+  // Picked from the date so every device shows the same three. Progress is read from the day's own counts,
+  // so nothing new needs syncing except which ones were already paid out (p.missions).
+  const MISSION_STARS = 2, MISSION_ALL_BONUS = 2, NITRO_EVERY = 5, NITRO_MAX = 3;
+  const STRAND_MISSION = { letters: 'Letters', sounds: 'Sounds', words: 'Words', numbers: 'Numbers', feelings: 'Feelings', wonder: 'Wonder', music: 'Music' };
+  function dayHash(key) { let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
+  function strandAnswers(d, strandId) { return Object.entries((d && d.sk) || {}).reduce((a, [id, v]) => a + (SKILL[id] && SKILL[id].strand === strandId ? v[0] : 0), 0); }
+  function missionsFor(p, key = dayKey()) {
+    const d = p.days[key] || { drives: 0, sk: {} }, h = dayHash(key);
+    const order = ['feelings', 'wonder', 'music', 'letters', 'numbers', 'feelings', 'wonder', 'music', 'sounds', 'words'];
+    const strand = order[h % order.length];
+    const right = Object.values(d.sk || {}).reduce((a, v) => a + v[1], 0);
+    const list = [
+      { id: 'drive', icon: '🚦', text: "Finish Today's Drive", need: 1, have: d.drives || 0 },
+      { id: 's:' + strand, icon: (STRANDS.find(s => s.id === strand) || {}).icon || '⭐', text: 'Play 5 in ' + STRAND_MISSION[strand], need: 5, have: strandAnswers(d, strand), strand },
+      h % 2 ? { id: 'nitro', icon: '🔥', text: 'Get ' + NITRO_EVERY + ' right in a row for nitro', need: NITRO_EVERY, have: d.best || 0 }
+            : { id: 'right', icon: '⭐', text: 'Get 15 answers right', need: 15, have: right }
+    ];
+    const done = (p.missions && p.missions.day === key) ? p.missions.done : [];
+    list.forEach(m => { m.have = Math.min(m.need, m.have); m.met = m.have >= m.need; m.paid = done.includes(m.id); });
+    return list;
+  }
+  // Pays out any mission just finished. Returns the missions paid now (and 'all' when the third one lands).
+  function claimMissions(p, key = dayKey()) {
+    const list = missionsFor(p, key);
+    if (!p.missions || p.missions.day !== key) p.missions = { day: key, done: [] };
+    const fresh = list.filter(m => m.met && !m.paid);
+    if (!fresh.length) return null;
+    fresh.forEach(m => p.missions.done.push(m.id));
+    let n = fresh.length * MISSION_STARS;
+    const all = list.every(m => p.missions.done.includes(m.id)) && !p.missions.done.includes('all');
+    if (all) { p.missions.done.push('all'); n += MISSION_ALL_BONUS; }
+    const d = p.days[key] || (p.days[key] = { secs: 0, drives: 0, stars: 0, sk: {} });
+    d.missions = list.filter(m => p.missions.done.includes(m.id)).length;
+    const prizes = addStars(p, n);
+    return { paid: fresh, all, stars: n, prizes };
+  }
+  // Nitro: first-try answers in a row. Returns { combo, bonus } where bonus is a star paid now (capped per session).
+  function nitro(p, session, ok) {
+    if (!ok) { session.combo = 0; return { combo: 0, bonus: 0 }; }
+    session.combo = (session.combo || 0) + 1;
+    const d = p.days[dayKey()] || (p.days[dayKey()] = { secs: 0, drives: 0, stars: 0, sk: {} });
+    d.best = Math.max(d.best || 0, session.combo);
+    let bonus = 0;
+    if (session.combo % NITRO_EVERY === 0 && (session.nitro || 0) < NITRO_MAX) { session.nitro = (session.nitro || 0) + 1; bonus = 1; }
+    return { combo: session.combo, bonus };
+  }
+
   // ---------- Street cash and the Tune Shop (Street racers theme) ----------
   // Cash is earned with stars ($100 a star) and never stored on its own, so two copies of a child's
   // progress merge cleanly: cash = stars x 100 + $1,000 per 100 stars - spent.
@@ -314,10 +362,15 @@
       const dd = out.days[d];
       if (!dd) { out.days[d] = JSON.parse(JSON.stringify(db)); return; }
       dd.secs = Math.max(dd.secs || 0, db.secs || 0); dd.drives = Math.max(dd.drives || 0, db.drives || 0); dd.stars = Math.max(dd.stars || 0, db.stars || 0);
+      if (db.best || dd.best) dd.best = Math.max(dd.best || 0, db.best || 0);
+      if (db.missions || dd.missions) dd.missions = Math.max(dd.missions || 0, db.missions || 0);
       Object.entries(db.sk || {}).forEach(([id, v]) => { const o = dd.sk[id]; if (!o || v[0] > o[0]) dd.sk[id] = v.slice(); });
     });
     Object.entries(b.snaps || {}).forEach(([d, s]) => { if (!out.snaps[d] || (s.m || 0) > (out.snaps[d].m || 0)) out.snaps[d] = s; });
     const union = (x, y) => { const m = new Map(); [...(x || []), ...(y || [])].forEach(e => m.set(e.t || (e.date + ':' + JSON.stringify(e)), e)); return [...m.values()].sort((p, q) => (p.t || 0) - (q.t || 0)); };
+    const ma = a.missions, mb = b.missions;
+    if (ma || mb) out.missions = !ma ? Object.assign({}, mb) : !mb ? Object.assign({}, ma) : ma.day === mb.day
+      ? { day: ma.day, done: Array.from(new Set([...(ma.done || []), ...(mb.done || [])])) } : Object.assign({}, ma.day > mb.day ? ma : mb);
     out.drives = union(a.drives, b.drives).slice(-120);
     out.races = union(a.races, b.races);
     out.checkups = union(a.checkups, b.checkups);
@@ -343,5 +396,5 @@
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
     loadStore, saveStore, fromV2, fromV1, merge, summary, KEY, CASH_PER_STAR, cash, owns, buyPart,
-    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven };
+    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven };
 })();

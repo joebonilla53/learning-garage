@@ -30,12 +30,18 @@
   <h1 id="homeTitle">Learning Garage</h1>
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
   <p class="next-reward" id="nextReward"></p>
+  <div class="missions" id="missions" aria-label="Today's missions"></div>
   <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
     <button class="strand s-sounds" id="strand-sounds" data-go="strand:sounds"><span class="ico">👂</span>Sounds<span class="meter"><div></div></span></button>
     <button class="strand s-words" id="strand-words" data-go="strand:words"><span class="ico">📖</span>Words<span class="meter"><div></div></span></button>
     <button class="strand s-numbers" id="strand-numbers" data-go="strand:numbers"><span class="ico">🔢</span>Numbers<span class="meter"><div></div></span></button>
+  </div>
+  <div class="strands explore">
+    <button class="strand s-feelings" id="strand-feelings" data-go="strand:feelings"><span class="ico">💛</span>Feelings<span class="meter"><div></div></span></button>
+    <button class="strand s-wonder" id="strand-wonder" data-go="strand:wonder"><span class="ico">🔬</span>Wonder<span class="meter"><div></div></span></button>
+    <button class="strand s-music" id="strand-music" data-go="strand:music"><span class="ico">🥁</span>Music<span class="meter"><div></div></span></button>
   </div>
   <div class="row3">
     <button class="btn small" id="prizeBtn" data-go="garage"><span class="ico">🏆</span> My prizes</button>
@@ -56,7 +62,7 @@
 <section id="play" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button>
     <div class="road hidden-road" id="road"><div></div><span class="mover">🚗</span></div>
-    <span class="starbox">⭐ <span class="starCount">0</span></span></div>
+    <span class="combo" id="combo" hidden>🔥 x0</span><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="qhead"><span id="skillIcon"></span><span id="prompt" class="prompt"></span></div>
   <button class="replay" data-go="replay" aria-label="Hear it again">🔊 Hear it</button>
   <div id="visual" class="visual"></div>
@@ -136,6 +142,7 @@
   <button data-go="gate" data-for="gate" class="grown"><span class="ico" aria-hidden="true">🔒</span><span class="lbl">Grown-ups</span></button>
 </nav>
 
+<div id="nitro" class="nitro" hidden aria-hidden="true"><span>🔥</span><b>NITRO!</b><small>+1 ⭐</small></div>
 <div id="celebrate" class="celebrate" hidden><div class="big">🏆</div><h2></h2><p></p></div>
 
 <script src="shared/config.js" onerror="void 0"></script>
