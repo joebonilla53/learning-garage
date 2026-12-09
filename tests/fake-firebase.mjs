@@ -129,19 +129,26 @@ export function doc(parent, ...segs) {
 }
 export function where(field, op, value) { return { kind: 'where', field, op, value }; }
 export function orderBy(field, dir) { return { kind: 'orderBy', field, dir: dir || 'asc' }; }
+export function documentId() { return '__name__'; }
+export function startAfter(doc) { return { kind: 'startAfter', doc }; }
 export function limit(n) { return { kind: 'limit', n }; }
 export function query(col, ...cs) { return { type: 'query', path: col.path, constraints: cs }; }
 function snap(path, data) { return { id: path.split('/').pop(), ref: { type: 'document', path, id: path.split('/').pop() }, exists: () => data !== undefined, data: () => clone(data) }; }
 export async function getDoc(ref) { check(ref.path); log('get', ref.path); return snap(ref.path, load().docs[ref.path]); }
 export async function getDocs(q) {
   check(q.path, q); log('list', q.path);
-  const depth = q.path.split('/').length + 1, docs = load().docs;
+  const depth = q.path.split('/').length + 1, docs = load().docs, cs = q.constraints || [];
   let rows = Object.keys(docs).filter(p => p.startsWith(q.path + '/') && p.split('/').length === depth).map(p => snap(p, docs[p]));
-  for (const c of q.constraints || []) {
-    if (c.kind === 'where') rows = rows.filter(r => { const v = r.data()[c.field]; return c.op === '>=' ? v >= c.value : c.op === '==' ? v === c.value : c.op === '<=' ? v <= c.value : c.op === 'array-contains' ? Array.isArray(v) && v.includes(c.value) : true; });
-    if (c.kind === 'limit') rows = rows.slice(0, c.n);
-    if (c.kind === 'orderBy') rows.sort((a, b) => { const x = a.data()[c.field], y = b.data()[c.field]; return (x < y ? -1 : x > y ? 1 : 0) * (c.dir === 'desc' ? -1 : 1); });
-  }
+  // Same order of work as Firestore: filter, sort by every orderBy (document id last), start after a cursor, then limit.
+  for (const c of cs) if (c.kind === 'where') rows = rows.filter(r => { const v = r.data()[c.field]; return c.op === '>=' ? v >= c.value : c.op === '==' ? v === c.value : c.op === '<=' ? v <= c.value : c.op === 'array-contains' ? Array.isArray(v) && v.includes(c.value) : true; });
+  const orders = cs.filter(c => c.kind === 'orderBy');
+  const key = (r, f) => f === '__name__' ? r.ref.path : r.data()[f];
+  const cmp = (a, b) => { for (const c of orders) { const x = key(a, c.field), y = key(b, c.field); if (x !== y) return (x < y ? -1 : 1) * (c.dir === 'desc' ? -1 : 1); } return 0; };
+  if (orders.length) rows.sort(cmp);
+  const after = cs.find(c => c.kind === 'startAfter');
+  if (after) { const i = rows.findIndex(r => r.ref.path === after.doc.ref.path); rows = i >= 0 ? rows.slice(i + 1) : rows.filter(r => cmp(r, after.doc) > 0); }
+  const lim = cs.find(c => c.kind === 'limit');
+  if (lim) { if (lim.n > 10000) throw err('invalid-argument', 'Limit value in the structured query is over the maximum value of 10000.'); rows = rows.slice(0, lim.n); }
   return { docs: rows, size: rows.length, empty: !rows.length, forEach: fn => rows.forEach(fn) };
 }
 const deepMerge = (a, b) => { const r = Object.assign({}, a); for (const k in b) r[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && r[k] && typeof r[k] === 'object') ? deepMerge(r[k], b[k]) : b[k]; return r; };
