@@ -27,6 +27,8 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
   async function uiGate(page, name) {
     // A toast is a 2.6 s message over the page; measure the screen itself once it has gone.
     await page.waitForSelector('.toast.show', { state: 'detached', timeout: 4000 }).catch(() => {});
+    // ...and once its 0.2 s fade-out has finished: a half-faded toast fails axe's colour-contrast rule.
+    await page.waitForFunction(() => [...document.querySelectorAll('.toast')].every(t => getComputedStyle(t).opacity === '0'), null, { timeout: 2000 }).catch(() => {});
     await page.addScriptTag({ content: axeSrc });
     const axe = await page.evaluate(async () => {
       const r = await axe.run(document, { runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'] } });
