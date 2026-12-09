@@ -240,8 +240,11 @@
       if (root === c.uid) await guard(F.setDoc(myDoc(c), { family: '' }, { merge: true })); // removed from that family
     } else if (c.email) {
       // A parent invited by email joins the first time they sign in with that Google account.
-      var invRef = F.doc(c.db, 'invites', c.email);
-      var inv = await guard(F.getDoc(invRef));
+      var invRef = F.doc(c.db, 'invites', c.email), inv = null;
+      // Rules published before family sharing don't allow reading invites. Treat that as "no invite" so the
+      // parent's own children still load; inviting needs the new rules (docs/FIREBASE-SETUP.md).
+      try { inv = await F.getDoc(invRef); } catch (e) { if (wrap(e).code !== 'permission-denied') throw wrap(e); }
+      inv = inv || { exists: function () { return false; } };
       var from = inv.exists() && inv.data().family;
       if (from && from !== c.uid) {
         var fd = null;
