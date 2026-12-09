@@ -167,9 +167,35 @@
     const keys = Object.keys(p.snaps).sort();
     while (keys.length > 180) delete p.snaps[keys.shift()];
   }
+  // ---------- Real-world rewards: every 100 stars a grown-up gives a prize they chose ----------
+  // The plan lives in p.settings.rewards = { every: 'prize for each 100', tiers: { '500': 'bigger prize', ... } }.
+  // Each milestone reached is logged in p.earned as { at, prize, t, given } so the grown-ups dashboard can mark it given.
+  const REWARD_STEP = 100;
+  const DEFAULT_REWARDS = { every: 'Hot Wheels car', tiers: { '200': 'Sticker pack', '300': 'Ice cream trip', '500': 'Trip to the toy store', '750': 'Pick the family movie', '1000': 'Big car set or LEGO set' } };
+  const BADGES = [['Bronze driver', '🥉'], ['Silver driver', '🥈'], ['Gold driver', '🥇'], ['Platinum driver', '💿'], ['Diamond driver', '💎'], ['Turbo legend', '👑']];
+  const BONUS_CASH = 1000; // extra street cash for each 100 stars
+  function rewardPlan(p) {
+    const r = (p.settings && p.settings.rewards) || {};
+    return { every: r.every || DEFAULT_REWARDS.every, tiers: r.tiers || DEFAULT_REWARDS.tiers };
+  }
+  function rewardFor(p, at) { const plan = rewardPlan(p); return plan.tiers[String(at)] || plan.every; }
+  function badgeFor(at) { return BADGES[Math.min(BADGES.length, Math.floor(at / REWARD_STEP)) - 1]; }
+  function nextReward(p) { const at = (Math.floor((p.stars || 0) / REWARD_STEP) + 1) * REWARD_STEP; return { at, left: at - (p.stars || 0), prize: rewardFor(p, at) }; }
+  let freshMilestones = [];
+  // Milestones reached by the last addStars call(s); the app shows a celebration for each, once.
+  function takeMilestones() { const m = freshMilestones; freshMilestones = []; return m; }
+  function markGiven(p, at) { const e = (p.earned || []).find(x => x.at === at); if (e) { e.given = Date.now(); touch(p); } return !!e; }
+
   function addStars(p, n) {
     const before = Math.floor(p.stars / STARS_PER_PRIZE);
+    const beforeR = Math.floor((p.stars || 0) / REWARD_STEP);
     p.stars += n;
+    for (let k = beforeR + 1; k <= Math.floor(p.stars / REWARD_STEP); k++) {
+      const at = k * REWARD_STEP, earned = p.earned || (p.earned = []);
+      if (earned.some(e => e.at === at)) continue;
+      const m = { at, prize: rewardFor(p, at), t: Date.now(), given: 0 };
+      earned.push(m); freshMilestones.push(m);
+    }
     const day = p.days[dayKey()] || (p.days[dayKey()] = { secs: 0, drives: 0, stars: 0, sk: {} });
     day.stars += n;
     const prizes = [];
@@ -184,9 +210,9 @@
 
   // ---------- Street cash and the Tune Shop (Street racers theme) ----------
   // Cash is earned with stars ($100 a star) and never stored on its own, so two copies of a child's
-  // progress merge cleanly: cash = stars x 100 - spent.
+  // progress merge cleanly: cash = stars x 100 + $1,000 per 100 stars - spent.
   const CASH_PER_STAR = 100;
-  const cash = p => Math.max(0, (p.stars || 0) * CASH_PER_STAR - (p.spent || 0));
+  const cash = p => Math.max(0, (p.stars || 0) * CASH_PER_STAR + Math.floor((p.stars || 0) / REWARD_STEP) * BONUS_CASH - (p.spent || 0));
   const owns = (p, kind, id) => (p.owned || []).includes(kind + ':' + id);
   // Buys a part (or just fits it if owned or free). Returns 'fitted', 'bought' or 'short'.
   function buyPart(p, kind, id, price) {
@@ -268,6 +294,9 @@
     out.stars = Math.max(a.stars || 0, b.stars || 0);
     out.garage = Array.from(new Set([...(a.garage || []), ...(b.garage || [])]));
     out.spent = Math.max(a.spent || 0, b.spent || 0);
+    const er = new Map();
+    [...(a.earned || []), ...(b.earned || [])].forEach(e => { const o = er.get(e.at); er.set(e.at, o ? Object.assign({}, o, { given: Math.max(o.given || 0, e.given || 0) }) : Object.assign({}, e)); });
+    out.earned = [...er.values()].sort((x, y) => x.at - y.at);
     out.owned = Array.from(new Set([...(a.owned || []), ...(b.owned || [])]));
     if (meta.ride || a.ride || b.ride) out.ride = Object.assign({}, meta.ride || a.ride || b.ride);
     Object.entries(b.skills || {}).forEach(([id, sb]) => {
@@ -313,5 +342,6 @@
   window.LGModel = { THEMES, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
-    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY, CASH_PER_STAR, cash, owns, buyPart };
+    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY, CASH_PER_STAR, cash, owns, buyPart,
+    REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven };
 })();

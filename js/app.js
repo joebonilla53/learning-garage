@@ -47,6 +47,8 @@
     $$('.starCount').forEach(e => { e.textContent = state.stars; });
     $$('.prizeCount').forEach(e => { e.textContent = state.garage.filter(g => g.startsWith(state.theme + ':')).length; });
     $$('.cashCount').forEach(e => { e.textContent = money(M.cash(state)); });
+    const nx = M.nextReward(state), badge = state.stars >= M.REWARD_STEP ? M.badgeFor(Math.floor(state.stars / M.REWARD_STEP) * M.REWARD_STEP) : null;
+    $('#nextReward').innerHTML = (badge ? '<b>' + badge[1] + ' ' + esc(badge[0]) + '</b> · ' : '') + '🎁 ' + nx.left + ' more ⭐ for: <b>' + esc(nx.prize) + '</b>';
   }
 
   // ---------- Home ----------
@@ -303,17 +305,17 @@
       btn.classList.add('correct');
       A.sfx.right();
       confetti(btn);
-      const prizes = M.addStars(state, 1); refreshStars();
+      const prizes = M.addStars(state, 1), milestones = M.takeMilestones(); refreshStars();
       fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : 'Yes!');
       fb.className = 'feedback good';
       A.speak((q.tries === 1 && Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
       if (q.parts) clapParts();
       if (session.plan) { session.i++; setRoad(); }
       save();
-      const after = () => {
+      const after = () => showMilestones(milestones, () => {
         if (prizes.length) return prize(prizes[0], afterLevel);
         afterLevel();
-      };
+      });
       const afterLevel = () => {
         if (session && session.levelUp) {
           const sk = LG_SKILL[session.levelUp], lvl = state.skills[session.levelUp].level;
@@ -390,7 +392,8 @@
     $('#finishScore').textContent = sub;
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
     show('finish');
-    if (prizes.length) setTimeout(() => prize(prizes[0]), 1800);
+    const milestones = M.takeMilestones();
+    if (prizes.length || milestones.length) setTimeout(() => showMilestones(milestones, () => { if (prizes.length) prize(prizes[0]); }), 1800);
     sync(true);
   }
 
@@ -419,6 +422,38 @@
     const close = () => { o.hidden = true; o.onclick = null; clearTimeout(t2); if (then) then(); };
     o.onclick = close;
     const t2 = setTimeout(close, 3500);
+  }
+  // Every 100 stars: a big full-screen party and a real prize from a grown-up.
+  function showMilestones(list, then) {
+    if (!list || !list.length) return then && then();
+    const m = list[0], rest = list.slice(1), o = $('#milestone'), badge = M.badgeFor(m.at), t = theme();
+    o.querySelector('.mnum').textContent = m.at;
+    o.querySelector('.mbadge').textContent = badge[1] + ' ' + badge[0];
+    o.querySelector('.mprize').textContent = m.prize;
+    o.querySelector('.mcash').hidden = !t.tuneShop;
+    o.querySelector('.mcash').textContent = '+' + money(M.BONUS_CASH) + ' street cash bonus!';
+    o.hidden = false;
+    const ok = $('#mOk');
+    ok.disabled = true;
+    A.sfx.fanfare(); setTimeout(() => A.sfx.fanfare(), 700); setTimeout(() => A.sfx.fanfare(), 1400);
+    A.speak('Wow, ' + kid() + '! ' + m.at + ' stars! You are a ' + badge[0] + '! You earned a prize: ' + m.prize + '! Go show a grown-up!');
+    const bits = ['⭐', '🎉', '✨', '🏆', '🎁', '🌟'].concat(t.tuneShop ? ['💵', t.mover] : [t.mover]);
+    let waves = 0;
+    const burst = () => {
+      for (let i = 0; i < 26; i++) {
+        const s = document.createElement('span');
+        s.className = 'confetti big'; s.innerHTML = art(pick(bits));
+        s.style.left = (10 + Math.random() * 80) + 'vw'; s.style.top = (35 + Math.random() * 40) + 'vh';
+        s.style.setProperty('--dx', (Math.random() * 360 - 180) + 'px');
+        s.style.setProperty('--dy', (-Math.random() * 380 - 80) + 'px');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 1200);
+      }
+      if (++waves < 4) setTimeout(burst, 650);
+    };
+    burst();
+    setTimeout(() => { ok.disabled = false; }, 2500); // no accidental skip
+    ok.onclick = () => { o.hidden = true; ok.onclick = null; showMilestones(rest, then); };
   }
   function prize(p, then) { celebrate(p[0], 'New prize!', 'You won a ' + p[1] + '!', then); }
 
