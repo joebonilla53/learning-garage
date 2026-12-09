@@ -1,0 +1,156 @@
+// U.S. citizenship (naturalization) civics test practice for Learning Garage Study. Original practice questions by
+// Learning Garage on the topics of the USCIS civics test. The official question list and answers are on uscis.gov;
+// the 2025 test (128 questions; 20 asked; 12 correct to pass) applies to applications filed on or after 20 Oct 2025.
+// Answers that change with elections (President, Vice President, Speaker, your senators and governor) must be
+// checked on uscis.gov ("Check for Test Updates") before the interview.
+(function () {
+  'use strict';
+  var S = window.LGStudy, Q = S.Q, M = S.M, O = S.O, P = S.P;
+  var C = function (obj, front, back) { return { obj: obj, front: front, back: back }; };
+
+  var domains = [
+    { id: 'gov', name: 'American government', weight: 50, objectives: [['c1', 'Principles of American democracy'], ['c2', 'System of government'], ['c3', 'Rights and responsibilities']] },
+    { id: 'hist', name: 'American history', weight: 40, objectives: [['c4', 'Colonial period and independence'], ['c5', 'The 1800s'], ['c6', 'Recent American history']] },
+    { id: 'sym', name: 'Symbols, holidays, and geography', weight: 10, objectives: [['c7', 'Symbols, holidays, and geography']] }
+  ];
+
+  var lessons = {
+    c1: { sum: 'The Constitution is the supreme law of the land. It sets up the government, protects basic rights, and starts with "We the People".',
+      pts: ['"We the People" means the people govern themselves (self-government, popular sovereignty).',
+        'An amendment is a change or addition to the Constitution. There are 27 amendments. The first ten are the Bill of Rights.',
+        'The Declaration of Independence says all people are created equal and have rights to life, liberty, and the pursuit of happiness.',
+        'Rule of law: everyone, including leaders, must follow the law.',
+        'The U.S. economy is a market (capitalist) economy.'],
+      hook: 'Constitution = supreme law. Bill of Rights = first 10 amendments.' },
+    c2: { sum: 'Power is split among three branches so no one branch has too much (separation of powers, checks and balances), and shared between the federal government and the states (federalism).',
+      pts: ['Legislative: Congress (Senate + House) makes federal laws. 100 senators serve 6-year terms; 435 voting representatives serve 2-year terms.',
+        'Executive: the President enforces laws, is Commander in Chief, signs or vetoes bills, and serves 4-year terms (elected in November).',
+        'Judicial: the Supreme Court and federal courts interpret laws. There are 9 Supreme Court justices.',
+        'Federal powers include printing money, declaring war (Congress), making treaties, and creating an army. State powers include schools, police, driver’s licenses, and zoning.',
+        'If the President can no longer serve, the Vice President becomes President; next is the Speaker of the House.',
+        'The two major political parties are the Democratic and Republican parties. Look up your own two senators, your representative, and your governor before the interview.'],
+      hook: 'Congress makes, the President enforces, the courts explain.' },
+    c3: { sum: 'Some rights belong to everyone living in the U.S.; some, like voting in federal elections and running for federal office, belong only to citizens.',
+      pts: ['Everyone in the U.S. has freedom of speech, assembly, religion, the press, and to petition the government.',
+        'Citizens can vote in federal elections and run for federal office. You must be 18 to vote.',
+        'Amendments that expanded voting: citizens 18 and older (26th), any race (15th), women (19th).',
+        'Responsibilities: serve on a jury, vote in federal elections. Men aged 18 to 25 register for Selective Service.',
+        'The last day to file federal income tax forms is usually April 15.',
+        'When you take the Pledge of Allegiance you show loyalty to the United States and the flag. In the Oath of Allegiance new citizens promise to give up loyalty to other countries, defend and obey the Constitution and laws, and serve the nation if needed.'],
+      hook: 'Everyone: speech, religion, assembly. Citizens: vote and run for federal office.' },
+    c4: { sum: 'Colonists came for freedom and opportunity, then declared independence from Britain in 1776 and wrote the Constitution in 1787.',
+      pts: ['Reasons colonists came: freedom, political liberty, religious freedom, economic opportunity, escape persecution.',
+        'Colonists fought the British over high taxes (taxation without representation), British soldiers in their homes, and no self-government.',
+        'Thomas Jefferson wrote the Declaration of Independence, adopted on July 4, 1776.',
+        'There were 13 original states, including New Hampshire, Massachusetts, New York, Pennsylvania, Virginia, Georgia.',
+        'The Constitution was written at the Constitutional Convention in Philadelphia in 1787. James Madison, Alexander Hamilton, and John Jay wrote the Federalist Papers supporting it.',
+        'Benjamin Franklin was a diplomat, the oldest member of the Convention, and the first Postmaster General. George Washington is the "Father of Our Country" and the first President.'],
+      hook: '1776 declared, 1787 written.' },
+    c5: { sum: 'In the 1800s the country grew west, fought a Civil War over slavery and states’ rights, and ended slavery.',
+      pts: ['The U.S. bought the Louisiana Territory from France in 1803.',
+        'Wars of the 1800s: War of 1812, Mexican-American War, Civil War, Spanish-American War.',
+        'The Civil War (1861 to 1865) was between the North and the South. Causes included slavery, economic reasons, and states’ rights.',
+        'Abraham Lincoln preserved the Union, led the country during the Civil War, and issued the Emancipation Proclamation, which freed enslaved people in the Confederate states.',
+        'Susan B. Anthony fought for women’s rights and civil rights.'],
+      hook: 'Lincoln kept the Union together and freed the enslaved.' },
+    c6: { sum: 'The 1900s brought two World Wars, the Great Depression, the Cold War, and the civil rights movement. On September 11, 2001, terrorists attacked the United States.',
+      pts: ['Wars of the 1900s: World War I, World War II, Korean War, Vietnam War, (Persian) Gulf War.',
+        'Woodrow Wilson was President during World War I. Franklin Roosevelt was President during the Great Depression and World War II.',
+        'In World War II the U.S. fought Japan, Germany, and Italy. Dwight Eisenhower was a World War II general before becoming President.',
+        'During the Cold War the main concern was communism.',
+        'The civil rights movement worked to end racial discrimination. Martin Luther King, Jr. fought for civil rights and equality for all Americans.'],
+      hook: 'Depression + WWII = Franklin Roosevelt.' },
+    c7: { sum: 'Know the flag, the anthem, the major holidays, and basic geography.',
+      pts: ['The flag has 13 stripes for the 13 original colonies and 50 stars, one for each state.',
+        'The national anthem is "The Star-Spangled Banner". Independence Day is July 4.',
+        'The capital is Washington, D.C. The Statue of Liberty is in New York Harbor (Liberty Island).',
+        'The Pacific Ocean is on the West Coast and the Atlantic Ocean on the East Coast. The two longest rivers are the Missouri and the Mississippi.',
+        'National holidays include New Year’s Day, Martin Luther King, Jr. Day, Presidents’ Day, Memorial Day, Juneteenth, Independence Day, Labor Day, Columbus Day, Veterans Day, Thanksgiving, and Christmas.'],
+      hook: '13 stripes for the colonies, 50 stars for the states.' }
+  };
+
+  var questions = [
+    Q('c1', 'What is the supreme law of the land?', ['The Constitution', 'The Declaration of Independence', 'The Bill of Rights only', 'The Federalist Papers'], 'The Constitution is the supreme law of the United States.'),
+    Q('c1', 'What are the first three words of the Constitution?', ['We the People', 'In God We Trust', 'Life, Liberty, Happiness', 'All Men Are'], '"We the People" shows that the people govern themselves.'),
+    Q('c1', 'What is an amendment?', ['A change or addition to the Constitution', 'A type of court', 'A tax', 'A treaty with another country'], 'There are 27 amendments to the Constitution.'),
+    Q('c1', 'What do we call the first ten amendments to the Constitution?', ['The Bill of Rights', 'The Articles of Confederation', 'The Federalist Papers', 'The Emancipation Proclamation'], 'The Bill of Rights protects basic freedoms.'),
+    Q('c1', 'How many amendments does the Constitution have?', ['27', '10', '50', '13'], 'There are 27 amendments.'),
+    Q('c1', 'What does "rule of law" mean?', ['Everyone must follow the law, including leaders', 'Only judges must follow the law', 'The President makes all laws', 'States do not have laws'], 'No one is above the law.'),
+    Q('c1', 'What did the Declaration of Independence say people are born with?', ['Rights such as life, liberty, and the pursuit of happiness', 'Land and money', 'A right to rule others', 'A duty to the king'], 'It says all people are created equal with certain rights.'),
+    Q('c2', 'What are the three branches of government?', ['Legislative, executive, and judicial', 'Army, Navy, and Air Force', 'Federal, state, and city', 'Senate, House, and President'], 'Separation of powers divides government into three branches.'),
+    Q('c2', 'How many U.S. senators are there?', ['100', '50', '435', '9'], 'Two from each of the 50 states.'),
+    Q('c2', 'How long is a U.S. senator’s term?', ['6 years', '2 years', '4 years', 'Life'], 'Senators serve 6-year terms.'),
+    Q('c2', 'How many voting members are in the House of Representatives?', ['435', '100', '50', '535'], 'There are 435 voting representatives, divided among the states by population.'),
+    Q('c2', 'How long is a representative’s term?', ['2 years', '6 years', '4 years', '8 years'], 'Representatives are elected every 2 years.'),
+    Q('c2', 'How long is a President’s term?', ['4 years', '6 years', '2 years', '8 years'], 'The President is elected for 4 years and may serve two terms.'),
+    Q('c2', 'Who is the Commander in Chief of the military?', ['The President', 'The Secretary of Defense', 'The Speaker of the House', 'The Chief Justice'], 'The Constitution makes the President Commander in Chief.'),
+    Q('c2', 'Who signs bills to become laws?', ['The President', 'The Chief Justice', 'The Vice President', 'The governor of each state'], 'The President signs bills into law or vetoes them.'),
+    Q('c2', 'How many justices are on the Supreme Court?', ['9', '7', '12', '100'], 'There are nine justices.'),
+    Q('c2', 'If the President can no longer serve, who becomes President?', ['The Vice President', 'The Speaker of the House', 'The Chief Justice', 'The Secretary of State'], 'The Vice President is next; the Speaker of the House is after that.'),
+    Q('c2', 'Which power belongs to the federal government, not the states?', ['To print money', 'To run public schools', 'To issue driver’s licenses', 'To set up local police'], 'Printing money, declaring war, making treaties, and creating an army are federal powers.'),
+    Q('c2', 'Which branch makes federal laws?', ['Congress (legislative)', 'The President (executive)', 'The Supreme Court (judicial)', 'State governors'], 'Congress writes and passes federal laws.'),
+    Q('c2', 'Who has the power to declare war?', ['Congress', 'The President alone', 'The Supreme Court', 'The states'], 'The Constitution gives Congress the power to declare war.'),
+    Q('c2', 'What are the two major political parties in the United States?', ['Democratic and Republican', 'Liberal and Labor', 'Federalist and Whig', 'Green and Libertarian'], 'These two parties hold nearly all federal seats.'),
+    Q('c3', 'Which is a right of everyone living in the United States?', ['Freedom of speech', 'Voting in federal elections', 'Running for federal office', 'Serving on a federal jury as a non-citizen'], 'Freedom of speech, assembly, religion, and press apply to everyone in the U.S.'),
+    Q('c3', 'Which is a right only for United States citizens?', ['Voting in a federal election', 'Freedom of religion', 'Freedom of speech', 'The right to a fair trial'], 'Voting and running for federal office are for citizens.'),
+    Q('c3', 'How old do citizens have to be to vote for President?', ['18 and older', '21 and older', '16 and older', '25 and older'], 'The 26th Amendment set the voting age at 18.'),
+    Q('c3', 'What is one responsibility that is only for United States citizens?', ['Serve on a jury', 'Pay taxes', 'Obey the law', 'Go to school'], 'Jury service and voting in federal elections are citizen responsibilities.'),
+    Q('c3', 'When must men register for the Selective Service?', ['Between ages 18 and 25', 'At age 30', 'Only during a war', 'Never'], 'Men 18 to 25 must register.'),
+    Q('c3', 'When is the last day you can usually send in federal income tax forms?', ['April 15', 'January 1', 'July 4', 'December 31'], 'Federal tax day is usually April 15.'),
+    M('c3', 'Which TWO are promises new citizens make in the Oath of Allegiance? (Select two.)', ['Give up loyalty to other countries', 'Defend the Constitution and laws of the United States', 'Never travel abroad', 'Join a political party'], [0, 1], 'The oath also includes obeying the laws and serving the nation if needed.'),
+    Q('c3', 'Which amendment gave women the right to vote?', ['19th', '1st', '13th', '26th'], 'The 19th Amendment (1920) guaranteed women the right to vote.'),
+    Q('c4', 'Why did colonists come to America? Name one reason.', ['Religious freedom', 'To join the British army', 'To avoid learning English', 'To pay higher taxes'], 'Freedom, political liberty, religious freedom, and economic opportunity are all accepted reasons.'),
+    Q('c4', 'Why did the colonists fight the British?', ['Because of high taxes without representation', 'Because Britain wanted to free the colonies', 'To join France', 'To end the Civil War'], 'Taxation without representation, soldiers in their homes, and no self-government.'),
+    Q('c4', 'Who wrote the Declaration of Independence?', ['Thomas Jefferson', 'George Washington', 'Abraham Lincoln', 'Benjamin Franklin'], 'Thomas Jefferson was its main author.'),
+    Q('c4', 'When was the Declaration of Independence adopted?', ['July 4, 1776', 'July 4, 1787', 'September 17, 1787', 'December 25, 1776'], 'Independence Day celebrates July 4, 1776.'),
+    Q('c4', 'There were 13 original states. Which is one of them?', ['Virginia', 'California', 'Texas', 'Ohio'], 'Others include New York, Pennsylvania, Massachusetts, Georgia, and the Carolinas.'),
+    Q('c4', 'When was the Constitution written?', ['1787', '1776', '1812', '1865'], 'It was written at the Constitutional Convention in 1787.'),
+    Q('c4', 'Who is called the "Father of Our Country"?', ['George Washington', 'Thomas Jefferson', 'John Adams', 'Abraham Lincoln'], 'Washington led the Revolutionary army and was the first President.'),
+    Q('c4', 'The Federalist Papers supported passing the Constitution. Who was one writer?', ['James Madison', 'Abraham Lincoln', 'Susan B. Anthony', 'Theodore Roosevelt'], 'Madison, Alexander Hamilton, and John Jay wrote them.'),
+    Q('c4', 'What is Benjamin Franklin famous for?', ['Being a U.S. diplomat and the oldest member of the Constitutional Convention', 'Being the first President', 'Writing the Emancipation Proclamation', 'Leading the Civil War'], 'He was also the first Postmaster General.'),
+    Q('c5', 'What territory did the United States buy from France in 1803?', ['The Louisiana Territory', 'Alaska', 'Florida', 'Texas'], 'The Louisiana Purchase roughly doubled the size of the country.'),
+    Q('c5', 'Which war did the United States fight in the 1800s?', ['The Civil War', 'World War I', 'The Korean War', 'The Vietnam War'], 'Others: War of 1812, Mexican-American War, Spanish-American War.'),
+    Q('c5', 'What was one problem that led to the Civil War?', ['Slavery', 'The Great Depression', 'Communism', 'The September 11 attacks'], 'Slavery, economic reasons, and states’ rights.'),
+    Q('c5', 'What was one important thing Abraham Lincoln did?', ['Freed enslaved people with the Emancipation Proclamation', 'Wrote the Declaration of Independence', 'Bought Alaska', 'Founded the Federal Reserve'], 'He also preserved the Union and led during the Civil War.'),
+    Q('c5', 'What did Susan B. Anthony do?', ['Fought for women’s rights', 'Wrote the Constitution', 'Led the army in World War II', 'Was the first First Lady'], 'She was a leader of the women’s suffrage movement.'),
+    O('c5', 'Put these in time order, earliest first.', ['Declaration of Independence', 'Louisiana Purchase', 'Civil War', 'World War II', 'September 11 attacks'], '1776, 1803, 1861 to 1865, 1939 to 1945, 2001.'),
+    Q('c6', 'Who was President during the Great Depression and World War II?', ['Franklin Roosevelt', 'Woodrow Wilson', 'Dwight Eisenhower', 'Abraham Lincoln'], 'Franklin D. Roosevelt led through both.'),
+    Q('c6', 'Who did the United States fight in World War II?', ['Japan, Germany, and Italy', 'Britain and France', 'Mexico', 'Spain'], 'These were the Axis powers.'),
+    Q('c6', 'Before he was President, Eisenhower was a general. Which war was he in?', ['World War II', 'The Civil War', 'The War of 1812', 'The Vietnam War'], 'He commanded Allied forces in Europe.'),
+    Q('c6', 'During the Cold War, what was the main concern of the United States?', ['Communism', 'Slavery', 'British taxes', 'The Great Depression'], 'The Cold War was a long rivalry with the communist Soviet Union.'),
+    Q('c6', 'What did Martin Luther King, Jr. do?', ['Fought for civil rights and equality for all Americans', 'Was President during World War I', 'Wrote the Bill of Rights', 'Led the Union army'], 'He was a leader of the civil rights movement.'),
+    Q('c6', 'What major event happened on September 11, 2001, in the United States?', ['Terrorists attacked the United States', 'The Constitution was signed', 'World War II ended', 'Women won the right to vote'], 'Nearly 3,000 people were killed in the attacks.'),
+    Q('c7', 'Why does the flag have 13 stripes?', ['For the 13 original colonies', 'For the 13 amendments', 'For 13 Presidents', 'For 13 wars'], 'And 50 stars, one for each state.'),
+    Q('c7', 'What is the name of the national anthem?', ['The Star-Spangled Banner', 'America the Beautiful', 'God Bless America', 'My Country, ’Tis of Thee'], 'Francis Scott Key wrote the words in 1814.'),
+    Q('c7', 'What is the capital of the United States?', ['Washington, D.C.', 'New York City', 'Philadelphia', 'Boston'], 'Washington, D.C. has been the capital since 1800.'),
+    Q('c7', 'Where is the Statue of Liberty?', ['New York Harbor (Liberty Island)', 'Washington, D.C.', 'San Francisco', 'Boston Harbor'], 'It stands on Liberty Island in New York Harbor.'),
+    Q('c7', 'Which ocean is on the East Coast of the United States?', ['Atlantic Ocean', 'Pacific Ocean', 'Indian Ocean', 'Arctic Ocean'], 'The Pacific is on the West Coast.'),
+    Q('c7', 'Name one of the two longest rivers in the United States.', ['Mississippi River', 'Hudson River', 'Potomac River', 'Rio Grande'], 'The Missouri and the Mississippi are the longest.'),
+    Q('c7', 'When do we celebrate Independence Day?', ['July 4', 'November 11', 'January 1', 'May 30'], 'It marks the adoption of the Declaration in 1776.')
+  ];
+
+  var cards = [
+    C('c1', 'Supreme law of the land', 'The Constitution'), C('c1', 'First three words of the Constitution', 'We the People'),
+    C('c1', 'Bill of Rights', 'The first ten amendments'), C('c1', 'Number of amendments', '27'),
+    C('c2', 'Number of senators / term', '100 / 6 years'), C('c2', 'Voting representatives / term', '435 / 2 years'),
+    C('c2', 'President’s term', '4 years'), C('c2', 'Supreme Court justices', '9'),
+    C('c2', 'Who declares war', 'Congress'), C('c3', 'Voting age', '18'), C('c3', 'Tax day', 'April 15'),
+    C('c4', 'Declaration of Independence', 'Thomas Jefferson, July 4, 1776'), C('c4', 'Constitution written', '1787'),
+    C('c4', 'Father of Our Country', 'George Washington'), C('c5', 'Louisiana Purchase', 'From France, 1803'),
+    C('c5', 'Abraham Lincoln', 'Preserved the Union, freed enslaved people, led during the Civil War'),
+    C('c6', 'Great Depression + WWII President', 'Franklin Roosevelt'), C('c7', 'Flag', '13 stripes (colonies), 50 stars (states)')
+  ];
+
+  S.register({
+    id: 'civics', kind: 'test', icon: '🗽', group: 'Diplomas and official tests', speak: true,
+    title: 'U.S. Citizenship Civics Test', short: 'Civics test', code: '2025 test',
+    tagline: 'Practice for the naturalization interview civics questions, with read-aloud practice.',
+    about: 'If you applied for citizenship on or after 20 October 2025, you take the 2025 civics test: an officer asks up to 20 questions from a list of 128, out loud, and you must answer 12 correctly (the officer stops once you have 12 right or 9 wrong). If you applied earlier, you take the 2008 test: 6 of 10 from a list of 100. Questions here are our own practice on the same topics. Answers that change with elections, such as the President, Vice President, Speaker of the House, your two senators, your representative, and your governor, must be checked on uscis.gov before your interview. Use Read aloud, because the real test is spoken.',
+    official: [['USCIS citizenship test and study materials', 'https://www.uscis.gov/citizenship/find-study-materials-and-resources'], ['USCIS test updates (current officeholders)', 'https://www.uscis.gov/citizenship/find-study-materials-and-resources/check-for-test-updates']],
+    disclaimer: 'Original practice by Learning Garage on the civics test topics. Not affiliated with USCIS. Always study the official USCIS question list.',
+    domains: domains, lessons: lessons, questions: questions, cards: cards,
+    scale: { min: 0, pass: 12, max: 20, passPct: 0.6, label: 'Estimated correct out of 20' },
+    forms: [{ id: 'mock', name: 'Mock civics interview', minutes: 15, count: 20, note: '20 questions; you need 12. Use Read aloud to practice listening.' }],
+    defaultPerDay: 10
+  });
+})();

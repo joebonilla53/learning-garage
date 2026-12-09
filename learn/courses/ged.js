@@ -333,13 +333,14 @@
   ];
 
   S.register({
-    id: 'ged', kind: 'hse', icon: '🎓',
+    id: 'ged', kind: 'hse', icon: '🎓', group: 'Diplomas and official tests',
     title: 'GED Test Prep', short: 'GED', code: 'GED',
     tagline: 'High school equivalency: Math, Language Arts, Science, and Social Studies.',
     about: 'The GED is four separate tests, each scored 100 to 200. You need 145 or more on each to pass; 165 and up is College Ready. Math is 115 minutes with an on-screen calculator and formula sheet. Language Arts is 150 minutes and includes a 45-minute essay. Science is 90 minutes and Social Studies is 70 minutes. Before booking, take the official GED Ready practice test; a Green result means you are likely to pass.',
     official: [['GED test subjects (ged.com)', 'https://ged.com/en/curriculum'], ['GED score levels (ged.com)', 'https://www.ged.com/score_scale/']],
     disclaimer: 'Original practice material by Learning Garage, organized by the GED subject areas. Not affiliated with or endorsed by GED Testing Service. Score estimates are guides; use the official GED Ready test before you book.',
     perDomainReadiness: true,
+    unitsNote: 'You must pass each subject (145+) separately. When a subject shows Likely ready, take the official GED Ready practice test for it.',
     domains: domains, lessons: lessons, questions: questions, cards: cards, essays: essays, reference: reference,
     scale: { min: 100, pass: 145, max: 200, passPct: 0.65, label: 'Estimated GED score' },
     forms: [

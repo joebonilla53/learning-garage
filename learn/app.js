@@ -32,7 +32,7 @@
       if (!s.t) return;
       var r = S.readiness(c, s);
       sum[c.id] = { title: c.title, code: c.code, score: r.score, pass: c.scale.pass, max: c.scale.max, band: r.band, seen: r.seen, total: r.total, at: s.t,
-        subjects: c.perDomainReadiness ? c.domains.map(function (d) { var x = S.readiness(c, s, [d.id]); return { name: d.name, score: x.score, band: x.band }; }) : null };
+        subjects: units(c) ? units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return { name: u.short || u.name, score: x.score, band: x.band }; }) : null };
     });
     try { localStorage.setItem('lgStudySummary', JSON.stringify(sum)); } catch (e) {}
   }
@@ -72,9 +72,15 @@
   var BAND = { ready: ['Likely ready', 'good'], close: ['Getting close', 'warn'], build: ['Keep building', 'bad'] };
   function chip(b) { return '<span class="chip ' + BAND[b][1] + '">' + BAND[b][0] + '</span>'; }
   function bar(x, label) { return '<div class="bar" role="img" aria-label="' + esc(label || pct(x)) + '"><span style="width:' + Math.max(2, Math.round(x * 100)) + '%"></span></div>'; }
-  function objName(c, id) { var o = c.objIndex[id]; return o ? (c.id === 'secplus' ? o.id + ' ' : '') + o.name : id; }
+  function objName(c, id) { var o = c.objIndex[id]; return o ? (c.numbered ? o.id + ' ' : '') + o.name : id; }
   function back(c, to, label) { return '<a class="back" href="#/c/' + c.id + (to || '') + '">← ' + esc(label || c.short) + '</a>'; }
-  function scoreLine(c, r) { return '<span class="score">' + r.score + '</span><span class="of"> / ' + c.scale.max + '</span><span class="muted small"> · pass ' + c.scale.pass + '</span>'; }
+  function scoreLine(c, r) { var sc = r.scale || c.scale; return '<span class="score">' + r.score + '</span><span class="of"> / ' + sc.max + '</span><span class="muted small"> · ' + (sc.word || 'pass') + ' ' + sc.pass + '</span>'; }
+  // Readiness units: a course's parts (A+ Core 1 and Core 2, CDL tests), the GED subjects, or the whole course.
+  function units(c) {
+    if (c.parts) return c.parts;
+    if (c.perDomainReadiness) return c.domains.map(function (d) { return { name: d.name, domains: [d.id] }; });
+    return null;
+  }
 
   // ---------- Router ----------
   var session = null; // the questions being answered right now (study or exam)
@@ -104,42 +110,35 @@
 
   // ---------- Home ----------
   function home() {
-    var cards = S.list().map(function (c) {
+    var card = function (c) {
       var s = state(c.id), r = S.readiness(c, s), started = !!s.t;
       return '<a class="course" href="#/c/' + c.id + '"><div class="ico" aria-hidden="true">' + c.icon + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
         (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small"><strong>Start here →</strong></p>') + '</div></a>';
-    }).join('');
+    };
+    var groups = [];
+    S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
     var acct = !Cloud || !Cloud.enabled() ? '<p class="muted small">Progress is saved on this device.</p>'
       : signedIn() ? '<p class="small">Signed in as <strong>' + esc((Cloud.session().user || {}).email || 'you') + '</strong>. Your study is backed up to your Google account and only you can see it.</p>'
       : '<p class="small">Progress is saved on this device. <button class="btn small" id="signin">Sign in with Google</button> to back it up and study on any device.</p>';
     paint('<section class="hero"><h1>Study for the test that moves your life forward</h1><p>Short lessons, practice questions that explain every answer, spaced review so it sticks, timed practice exams, and a readiness score that tells you when to book the real thing.</p>' + acct + '</section>' +
-      '<h2 class="h">Your courses</h2><div class="courses">' + cards + '</div>' +
-      '<h2 class="h">Coming next</h2><ul class="next">' + NEXT.map(function (n) { return '<li><strong>' + esc(n[0]) + '</strong> <span class="muted">' + esc(n[1]) + '</span></li>'; }).join('') + '</ul>', 'My courses');
+      groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), 'My courses');
     var b = $('#signin');
     if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
   }
-  var NEXT = [
-    ['Financial basics', 'budgeting, credit scores, debt, and avoiding scams'],
-    ['Digital skills and AI at work', 'email, documents, spreadsheets, and using AI tools safely'],
-    ['U.S. citizenship civics test', 'the 100 civics questions, with spoken practice'],
-    ['CompTIA A+ and Network+', 'the usual path into IT before and after Security+'],
-    ['Commercial driver license (CDL) permit', 'general knowledge, air brakes, combination vehicles'],
-    ['English for work', 'reading, speaking, and workplace vocabulary']
-  ];
 
   // ---------- Course dashboard ----------
   function dashboard(c, quiet) {
     var s = state(c.id), r = S.readiness(c, s), plan = S.planInfo(c, s), missed = S.missed(c, s).length, dueN = S.due(c, s).length;
     var dueCards = (c.cards || []).filter(function (k) { var x = s.c[k.id]; return !x || x.due <= Date.now(); }).length;
-    var readyHtml = c.perDomainReadiness
-      ? '<div class="subjects">' + c.domains.map(function (d) { var x = S.readiness(c, s, [d.id]); return '<div class="subj"><h3>' + esc(d.name) + '</h3><div class="row">' + scoreLine(c, x) + '</div>' + chip(x.band) + bar(x.pct, d.name + ' readiness ' + pct(x.pct)) + '</div>'; }).join('') + '</div><p class="small muted">You must pass each subject (145+) separately. When a subject shows Likely ready, take the official GED Ready practice test for it.</p>'
+    var readyHtml = units(c)
+      ? '<div class="subjects">' + units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return '<div class="subj"><h3>' + esc(u.name) + '</h3><div class="row">' + scoreLine(c, x) + '</div>' + chip(x.band) + bar(x.pct, u.name + ' readiness ' + pct(x.pct)) + '</div>'; }).join('') + '</div><p class="small muted">' + esc(c.unitsNote || '') + '</p>'
       : '<div class="readiness"><div>' + scoreLine(c, r) + '</div>' + chip(r.band) + bar(r.pct, 'Readiness ' + pct(r.pct)) +
-        '<p class="small muted">' + c.scale.label + ' from your mastery of each objective' + (r.examPct != null ? ' and your last practice exams (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried. Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on full practice exams before you book.</p></div>';
+        '<p class="small muted">' + c.scale.label + ' from your mastery of each topic' + (r.examPct != null ? ' and your last practice tests (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried.' + (c.kind === 'skill' ? ' Reach the goal to finish the course.' : ' Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on practice exams before you book.') + '</p></div>';
     var todayHtml = '<div class="today"><div><strong>' + plan.todayN + '</strong> / ' + plan.perDay + ' questions today</div><div><strong>' + plan.week + '</strong> of the last 7 days</div>' +
       (plan.daysLeft != null ? '<div><strong>' + Math.max(0, plan.daysLeft) + '</strong> days to your test</div>' : '<div><a href="#/c/' + c.id + '/plan">Set your test date</a></div>') + '</div>' + bar(Math.min(1, plan.todayN / plan.perDay), 'Today ' + plan.todayN + ' of ' + plan.perDay);
     var weak = S.weakest(c, s, 3).map(function (w) { return '<li><span>' + esc(objName(c, w.obj.id)) + '</span><span class="row"><span class="muted small">' + pct(w.m) + '</span><a class="btn small" href="#/c/' + c.id + '/lesson/' + w.obj.id + '">Study</a></span></li>'; }).join('');
-    var doms = c.domains.map(function (d) { var m = S.domainMastery(c, s, d.id); return '<li><a href="#/c/' + c.id + '/learn#d' + d.id + '">' + (c.id === 'secplus' ? d.id + '.0 ' : '') + esc(d.name) + '</a><span class="muted small">' + d.weight + '% of exam · ' + pct(m) + ' mastered</span>' + bar(m, d.name + ' ' + pct(m) + ' mastered') + '</li>'; }).join('');
-    var exams = s.exams.slice(-5).reverse().map(function (e) { var i = s.exams.indexOf(e); var f = c.forms.filter(function (x) { return x.id === e.form; })[0]; return '<li><a href="#/c/' + c.id + '/exam/result/' + i + '">' + esc(f ? f.name : e.form) + '</a><span>' + e.right + '/' + e.n + ' · ' + e.score + ' ' + (e.score >= c.scale.pass ? '<span class="chip good">pass</span>' : '<span class="chip bad">below pass</span>') + '</span></li>'; }).join('');
+    var doms = c.domains.map(function (d) { var m = S.domainMastery(c, s, d.id); return '<li><a href="#/c/' + c.id + '/learn#d' + d.id + '">' + (c.numbered ? d.id + '.0 ' : '') + esc(d.name) + '</a><span class="muted small">' + d.weight + '% of exam · ' + pct(m) + ' mastered</span>' + bar(m, d.name + ' ' + pct(m) + ' mastered') + '</li>'; }).join('');
+    var exams = s.exams.slice(-5).reverse().map(function (e) { var i = s.exams.indexOf(e); var f = c.forms.filter(function (x) { return x.id === e.form; })[0]; return '<li><a href="#/c/' + c.id + '/exam/result/' + i + '">' + esc(f ? f.name : e.form) + '</a><span>' + e.right + '/' + e.n + ' · ' + e.score + ' ' + (e.score >= (e.pass || c.scale.pass) ? '<span class="chip good">pass</span>' : '<span class="chip bad">below pass</span>') + '</span></li>'; }).join('');
     var tiles = [
       ['drill', '⚡', 'Daily drill', '10 mixed questions: reviews due' + (dueN ? ' (' + dueN + ')' : '') + ' plus your weak spots'],
       ['learn', '📖', 'Learn', 'Short lesson for every objective, then a quick check'],
@@ -170,7 +169,7 @@
     var s = state(c.id);
     paint(back(c) + '<h1>Learn</h1><p class="muted">Each lesson is a two-minute read with the points that win questions. Finish with a quick check.</p>' +
       c.domains.map(function (d) {
-        return '<section class="card" id="d' + d.id + '"><h2>' + (c.id === 'secplus' ? d.id + '.0 ' : '') + esc(d.name) + ' <span class="muted small">' + d.weight + '%</span></h2><ul class="list">' +
+        return '<section class="card" id="d' + d.id + '"><h2>' + (c.numbered ? d.id + '.0 ' : '') + esc(d.name) + ' <span class="muted small">' + d.weight + '%</span></h2><ul class="list">' +
           d.objectives.map(function (o) { var m = S.objMastery(c, s, o.id); return '<li><a href="#/c/' + c.id + '/lesson/' + o.id + '">' + (s.lessons[o.id] ? '✓ ' : '') + esc(objName(c, o.id)) + '</a><span class="muted small">' + pct(m) + '</span></li>'; }).join('') + '</ul></section>';
       }).join(''), 'Learn');
     var h = location.hash.split('#')[2]; if (h && document.getElementById(h)) document.getElementById(h).scrollIntoView();
@@ -267,7 +266,8 @@
     if (!it.t0) it.t0 = Date.now();
     var head = '<div class="qhead"><span>' + esc(ss.title) + ' · Question ' + (ss.i + 1) + ' of ' + ss.items.length + '</span>' + (ss.exam ? '<span class="timer" id="timer" role="timer" aria-live="off"></span>' : '<span class="muted small">' + esc(objName(c, q.obj)) + '</span>') + '</div>';
     var pbq = q.pbq ? '<span class="chip">Performance-based</span> ' : q.type === 'multi' ? '<span class="chip">Select all that apply</span> ' : '';
-    var body = '<section class="card q"><p class="stem">' + pbq + esc(q.q) + '</p>' + qHtml(it, !ss.exam && it.done) + '</section>';
+    var speak = c.speak && window.speechSynthesis ? '<button type="button" class="btn small" id="say">🔊 Read aloud</button>' : '';
+    var body = '<section class="card q"><p class="stem">' + pbq + esc(q.q) + '</p>' + speak + qHtml(it, !ss.exam && it.done) + '</section>';
     var foot = '';
     if (ss.exam) {
       foot = '<div class="row spread"><button class="btn" id="prev"' + (ss.i ? '' : ' disabled') + '>← Back</button><button class="btn" id="flag" aria-pressed="' + !!it.flag + '">' + (it.flag ? '⚑ Flagged' : '⚐ Flag for review') + '</button>' +
@@ -284,6 +284,7 @@
     var redraw = function (sel, keepFocus) { if (ss.exam) it.touched = answered(it); runQ(keepFocus ? '#' + (document.activeElement && document.activeElement.id) : sel); };
     if (!(it.done && !ss.exam)) bindQ(it, redraw);
     if (focusSel && $(focusSel)) $(focusSel).focus();
+    var sy = $('#say'); if (sy) sy.onclick = function () { var u = new SpeechSynthesisUtterance(q.q); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
     var g = $('#guess'); if (g) g.onchange = function () { it.guessed = g.checked; };
     var ck = $('#checkA'); if (ck) ck.onclick = function () {
       it.ok = S.grade(it.v, it.resp); it.done = true;
@@ -361,10 +362,10 @@
   function examResult(c, i) {
     var s = state(c.id), e = s.exams[i];
     if (!e) return go('#/c/' + c.id + '/exam');
-    var pass = e.score >= c.scale.pass;
+    var pass = e.score >= (e.pass || c.scale.pass), emax = e.max || c.scale.max, epass = e.pass || c.scale.pass;
     var doms = c.domains.filter(function (d) { return e.dom[d.id]; }).map(function (d) { var x = e.dom[d.id]; return '<li><span>' + esc(d.name) + '</span><span class="muted small">' + x[0] + '/' + x[1] + '</span>' + bar(x[0] / x[1]) + '</li>'; }).join('');
     var rev = (e.review || []).map(function (x) { var q = c.qIndex[x.id]; if (!q) return ''; return '<details class="rev ' + (x.ok ? 'good' : 'bad') + '"><summary>' + (x.ok ? '✓ ' : '✗ ') + esc(q.q.length > 120 ? q.q.slice(0, 120) + '…' : q.q) + '</summary><p><strong>Answer:</strong> ' + esc(S.rightText(q)) + '</p><p>' + esc(q.ex) + '</p><p class="small"><a href="#/c/' + c.id + '/lesson/' + q.obj + '">' + esc(objName(c, q.obj)) + '</a></p></details>'; }).join('');
-    paint(back(c) + '<h1>Exam results</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + c.scale.max + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + c.scale.pass + ')</span>' : '<span class="chip bad">below pass (' + c.scale.pass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p><p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
+    paint(back(c) + '<h1>Exam results</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + emax + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + epass + ')</span>' : '<span class="chip bad">below pass (' + epass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p><p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
       '<section class="card"><h2>By domain</h2><ul class="list doms">' + doms + '</ul></section>' + (rev ? '<section class="card"><h2>Review every question</h2>' + rev + '</section>' : '') +
       '<div class="row"><a class="btn primary" href="#/c/' + c.id + '/review">Practice what I missed</a><a class="btn" href="#/c/' + c.id + '">Dashboard</a></div>', 'Exam results');
     var rb = $('a[href$="/review"]'); if (rb) rb.onclick = function (ev) { ev.preventDefault(); var m = (e.review || []).filter(function (x) { return !x.ok; }).map(function (x) { return c.qIndex[x.id]; }).filter(Boolean); if (!m.length) return toast('You got them all right.'); startStudy(c, 'Exam mistakes', m); };
@@ -435,8 +436,8 @@
       '<li><strong>Honest about guesses.</strong> Tick "I guessed" and a lucky right answer will not count as learned.</li>' +
       '<li><strong>Mixed practice.</strong> The daily drill mixes topics and leans toward your weak spots and the heaviest parts of the exam.</li>' +
       '<li><strong>Real test conditions.</strong> Timed practice exams weighted like the real blueprint, with performance-based items first.</li>' +
-      '<li><strong>Know when you are ready.</strong> A readiness score on the real score scale, by domain or subject.</li></ul>' +
-      '<p class="small muted">All questions and lessons are original and mapped to the published exam objectives. Learning Garage is not affiliated with CompTIA or GED Testing Service.</p></section>' +
+      '<li><strong>Know when you are ready.</strong> A readiness score on the real score scale, by domain, subject, or exam part.</li><li><strong>Hear it.</strong> Civics and English questions can be read aloud, because those tests and jobs are spoken.</li></ul>' +
+      '<p class="small muted">All questions and lessons are original and mapped to the published exam objectives or official topics. Learning Garage is not affiliated with CompTIA, GED Testing Service, USCIS, FMCSA, or any state DMV.</p></section>' +
       '<section class="card"><h2>Your data</h2><p>Your progress is saved on this device. If you sign in with Google, it is also backed up to your account where only you can read it. It is kept separate from any children in your family account, and other parents in your family cannot see it.</p></section>', 'How it works');
   }
 

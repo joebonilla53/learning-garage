@@ -74,13 +74,29 @@ AL-11 GED per-subject readiness · AL-12 essay practice · AL-13 private cloud b
    Until then study is saved on the device only, and the app says so. The same publish also turns on family invites.
 2. Try it: open `/learn/` on the site, or Grown-ups -> Adult study in the app.
 
-## 5. Recommended next adult courses
+## 5. Courses added after the first release (Joe: "Do it", 9 Dec 2026)
 
-1. **Personal finance basics**: budgeting, credit scores, debt, scams. Every adult benefits, and it pairs with the kids' money skills.
-2. **Digital skills and AI at work**: email, documents, spreadsheets, safe use of AI tools. Big employability gain for GED learners.
-3. **U.S. citizenship civics test**: 100 civics questions with spoken practice; the audio engine is already built.
-4. **CompTIA A+ then Network+**: the normal path into IT around Security+, so the same learners keep going.
-5. **CDL permit (commercial driver)**: fast route to a good-paying job; fits the logistics side of the business.
-6. **English for work (ESL)**: reading and vocabulary for adults, many of whom are also GED learners.
+All six recommended courses, built on the same engine (one file each in `learn/courses/`):
 
-Each is a new `learn/courses/<id>.js` file on the same engine, so adding one is mostly writing content.
+| Course | Version and pass rule (checked 9 Dec 2026) | Content |
+|---|---|---|
+| Personal Finance Basics (`finance`) | Skill course, goal 80 | 10 topics, 42 questions, 13 cards |
+| Digital Skills and AI at Work (`digital`) | Skill course, goal 80 | 9 topics, 36 questions, 11 cards |
+| U.S. Citizenship Civics Test (`civics`) | 2025 test for applications filed on or after 20 Oct 2025: up to 20 of 128 questions asked aloud, 12 correct to pass (2008 test: 6 of 10). Officeholder answers must be checked on uscis.gov. | 7 topics, 57 questions, read aloud |
+| CompTIA A+ (`aplus`) | V15: Core 1 220-1201 (pass 675) and Core 2 220-1202 (pass 700), both 100-900 | 13 topics across 9 domains, 52 questions, per-core readiness and exams |
+| CompTIA Network+ (`netplus`) | N10-009 (launched 20 Jun 2024), pass 720; domains 23/20/19/14/24 | 11 topics, 45 questions |
+| CDL Permit Knowledge Tests (`cdl`) | General Knowledge, Air Brakes, Combination; each needs at least 80% (49 CFR 383.135); CLP held 14 days; ELDT for first Class A/B | 6 topics, 32 questions, per-test readiness |
+| English for Work (`english`) | Skill course, goal 80 | 8 topics, 34 questions, read aloud |
+
+Sources: [USCIS 2025 civics test (ProLiteracy summary)](https://proliteracy.org/news/what-to-know-about-the-2025-updates-to-the-us-citizenship-civics-test),
+[A+ Core 1 V15](https://www.comptia.org/en/certifications/a/core-1-v15/), [A+ domains (Infosec)](https://infosecinstitute.com/resources/a/comptia-a-exam-domains-overview/),
+[Network+ N10-009 (Infosec)](https://infosecinstitute.com/resources/network/network-exam-details-and-process/), [49 CFR 383.135](https://www.law.cornell.edu/cfr/text/49/383.135).
+CDL numbers follow federal rules and typical state manuals; learners must read their own state's manual.
+
+Engine additions: `parts` (separate readiness and pass marks per exam part, e.g. A+ Core 1/Core 2, CDL tests), per-form score scales,
+`speak` (Read aloud button using the device voice), `kind: 'skill'` courses with a mastery goal instead of a pass mark, and grouped home screen.
+Tests: AL-15 (nine courses), AL-16 (every course complete), AL-17 (read aloud).
+
+## 6. Ideas for later
+
+Spanish versions of GED and civics, CompTIA CySA+ after Security+, food handler and forklift safety certificates, and HiSET/TASC for states that use them instead of the GED.

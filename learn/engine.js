@@ -142,22 +142,22 @@
     return n ? r / n : 0;
   }
   // Maps a fraction correct (0-1) onto the exam scale, with passPct landing on the pass mark.
-  function toScale(c, pct) {
-    var s = c.scale, v;
+  function toScale(c, pct, scale) {
+    var s = scale || c.scale, v;
     if (pct <= s.passPct) v = s.min + (s.pass - s.min) * (pct / s.passPct);
     else v = s.pass + (s.max - s.pass) * ((pct - s.passPct) / (1 - s.passPct));
     return Math.round(Math.max(s.min, Math.min(s.max, v)));
   }
-  function band(c, pct) { return pct >= c.scale.passPct ? 'ready' : pct >= c.scale.passPct - 0.15 ? 'close' : 'build'; }
+  function band(c, pct, scale) { var p = (scale || c.scale).passPct; return pct >= p ? 'ready' : pct >= p - 0.15 ? 'close' : 'build'; }
   // Readiness blends mastery (have you learned each objective?) with recent exam results when there are any.
-  function readiness(c, state, domainIds) {
+  function readiness(c, state, domainIds, scale) {
     var doms = c.domains.filter(function (d) { return !domainIds || domainIds.indexOf(d.id) >= 0; });
     var wsum = doms.reduce(function (a, d) { return a + d.weight; }, 0) || 1;
     var mastery = doms.reduce(function (a, d) { return a + d.weight * domainMastery(c, state, d.id); }, 0) / wsum;
     var exams = state.exams.filter(function (e) { return !domainIds || (e.domains || []).join() === domainIds.join(); }).slice(-3);
     var examPct = exams.length ? exams.reduce(function (a, e) { return a + e.pct; }, 0) / exams.length : null;
     var pct = examPct == null ? mastery : 0.5 * mastery + 0.5 * examPct;
-    return { pct: pct, mastery: mastery, examPct: examPct, score: toScale(c, pct), band: band(c, pct), seen: seenCount(c, state, domainIds), total: c.questions.filter(function (q) { return !domainIds || domainIds.indexOf(c.objIndex[q.obj].domain) >= 0; }).length };
+    return { pct: pct, mastery: mastery, examPct: examPct, score: toScale(c, pct, scale), band: band(c, pct, scale), scale: scale || c.scale, seen: seenCount(c, state, domainIds), total: c.questions.filter(function (q) { return !domainIds || domainIds.indexOf(c.objIndex[q.obj].domain) >= 0; }).length };
   }
   function seenCount(c, state, domainIds) {
     return c.questions.filter(function (q) { var r = state.q[q.id]; return r && r.n && (!domainIds || domainIds.indexOf(c.objIndex[q.obj].domain) >= 0); }).length;
@@ -246,7 +246,7 @@
       record(state, it.q.id, !!it.ok, { now: now, exam: true, guessed: it.guessed });
     });
     var pct = items.length ? right / items.length : 0;
-    var res = { at: now, form: form.id, domains: form.domains || null, n: items.length, right: right, pct: pct, score: toScale(c, pct), dom: dom, mins: form.minutes };
+    var res = { at: now, form: form.id, domains: form.domains || null, n: items.length, right: right, pct: pct, score: toScale(c, pct, form.scale), pass: (form.scale || c.scale).pass, max: (form.scale || c.scale).max, dom: dom, mins: form.minutes };
     state.exams.push(res);
     if (state.exams.length > 50) state.exams = state.exams.slice(-50);
     state.t = now;
