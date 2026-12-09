@@ -63,7 +63,7 @@ async function fileReport(page, { type = 'bug', summary = 'Letters game froze', 
 {
   const { ctx, page } = await newPage();
   await page.goto(base + 'parents/index.html');
-  check('parent site: a Feedback button in the corner and a footer link (FT-01)', await page.isVisible('.lgfb-fab') && !!(await page.$('footer [data-feedback]')));
+  check('parent site: a Feedback button in the corner (FT-01)', await page.isVisible('.lgfb-fab'));
   await page.click('.lgfb-fab');
   await page.waitForSelector('dialog.lgfb-dlg[open]');
   const a = await axe(page);
@@ -84,7 +84,7 @@ async function fileReport(page, { type = 'bug', summary = 'Letters game froze', 
   check('ticket posted to the email mailer with the same number (FT-05)', mail && mail.ref === ref && mail.summary === 'Letters game froze', String(page.mails.length));
   check('device remembers the number; nothing left waiting', await page.evaluate(r => LGFeedback.mine()[0].ref === r && LGFeedback.pending() === 0, ref));
   await page.click('dialog [data-x]');
-  await page.click('footer [data-feedback]');
+  await page.click('.lgfb-fab');
   const ref2 = await fileReport(page, { type: 'idea', summary: 'Add a Spanish mode' });
   check('idea gets an FB- feedback report number, priority P4 (FT-02)', /^FB-/.test(ref2) && (await fakeDb(page)).docs['tickets/' + ref2].priority === 'P4', ref2);
   check('parent site: no page errors', !page.errors.length, page.errors.join('; '));

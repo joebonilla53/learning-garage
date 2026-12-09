@@ -8,7 +8,7 @@ jbonilla@leadthewaylogistics.info.
 
 | Where | Entry point |
 |---|---|
-| Parent website (`/parents/`) | "Feedback" button in the bottom-right corner, and "Report a problem or idea" in the footer |
+| Parent website (`/parents/`) | "Feedback" button in the bottom-right corner (no footer link, it pushed the mobile settings page past the length gate) |
 | Adult study (`/learn/`) | Same corner button and footer link |
 | Kids' app (`/`) | Only inside the Grown-ups dashboard (behind the grown-ups gate): "Feedback" in its top bar. Kid screens never show it. |
 | Ticket desk (`/desk/`) | "File a ticket yourself" |
