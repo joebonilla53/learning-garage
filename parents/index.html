@@ -7,11 +7,18 @@
 <meta name="description" content="Set up each child's learning, choose a theme, and see progress by skill with clear next steps.">
 <meta name="theme-color" content="#1a2a4a">
 <meta name="robots" content="noindex">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Learning Garage">
+<meta property="og:title" content="Learning Garage for Parents">
+<meta property="og:description" content="Playful early learning for little ones, with a parent dashboard that shows what they know and what to practise next. No ads.">
+<meta property="og:url" content="https://learn.leadthewaylogistics.info/parents/">
+<meta property="og:image" content="https://learn.leadthewaylogistics.info/icons/icon-512.png">
+<meta name="twitter:card" content="summary">
 <link rel="icon" href="../icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 <link rel="stylesheet" href="../shared/editions.css">
 </head>
-<body>
+<body data-share-page="parents">
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar" role="banner">
   <a class="brand" href="#/family" aria-label="Learning Garage for Parents, home">
@@ -24,6 +31,7 @@
     <a href="../index.html" data-nav="kids">Kids' app</a>
     <a href="../learn/index.html" data-nav="study">Adult study</a>
     <a href="#/privacy" data-nav="privacy">Privacy</a>
+    <a href="#share" data-share="parents">Share</a>
     <a href="#/account" data-nav="account" data-when="mode">Account</a>
     <a href="#/signin" data-nav="signin" data-when="signin">Sign in</a>
   </nav>
@@ -33,13 +41,15 @@
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <footer class="foot">
   <span class="tagline" data-ed-tagline hidden></span>
-  <a href="guide.html">Parent guide</a><span aria-hidden="true">·</span><a href="#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="../index.html">Open the kids' app</a><span aria-hidden="true">·</span><a href="#" data-feedback>Report a problem or idea</a>
+  <a href="guide.html">Parent guide</a><span aria-hidden="true">·</span><a href="#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="../index.html">Open the kids' app</a><span aria-hidden="true">·</span><a href="#share" data-share="parents">Share</a><span aria-hidden="true">·</span><a href="#" data-feedback>Report a problem or idea</a>
 </footer>
 <script src="../shared/config.js"></script>
 <script src="../shared/cloud.js"></script>
 <script src="../shared/feedback.js" data-app="parents" data-floating></script>
 <script src="../shared/editions.js"></script>
+<script src="../shared/share.js"></script>
 <script src="../shared/skills.js"></script>
+<script src="../js/model.js"></script>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

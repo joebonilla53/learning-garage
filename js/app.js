@@ -914,6 +914,9 @@
   function updateProfile(changes) {
     Object.assign(state, changes); state.metaAt = Date.now(); M.touch(state); save();
     applyTheme(); publishActiveChild(); sync(true);
+    // A theme picked on the tablet shows on the parent website too.
+    const C = cloud();
+    if (changes.theme && state.cloudId && C && C.enabled && C.enabled() && C.session()) C.saveChild({ id: state.cloudId, theme: state.theme }).catch(() => {});
   }
 
   // ---------- Parent account glue (shared/cloud.js from the parent site) ----------
@@ -929,6 +932,7 @@
     if (c.display_name && c.display_name !== state.name) { state.name = String(c.display_name).slice(0, 20); changed = true; }
     const s = c.settings || {};
     if (JSON.stringify(s) !== JSON.stringify(state.cloudSettings || {})) { state.cloudSettings = s; changed = true; }
+    if (M.applyAccountChoices(state, c)) changed = true;
     if (changed) { state.metaAt = Date.now(); save(); }
   }
   function publishActiveChild() {
@@ -957,6 +961,7 @@
     if (child.theme && M.THEMES[child.theme]) merged.theme = child.theme;
     if (child.display_name) merged.name = child.display_name;
     merged.cloudSettings = child.settings || {};
+    M.applyAccountChoices(merged, child);
     store.profiles[state.id] = merged; state = merged; save();
     await C.saveChild({ id: child.id, progress: state });
     publishActiveChild(); sync(true);
@@ -1017,9 +1022,22 @@
         merged.cloudId = state.cloudId; merged.cloudSettings = c.settings || merged.cloudSettings;
         store.profiles[state.id] = merged; state = merged; save();
       }
+      // Theme, prize plan and "handed over" marks a grown-up set on the parent website.
+      if (c) {
+        state.cloudSettings = c.settings || state.cloudSettings;
+        const themeBefore = state.theme;
+        if (M.applyAccountChoices(state, c)) {
+          save(); publishActiveChild(); sync(true);
+          if (state.theme !== themeBefore && document.body.dataset.screen === 'home') goHome(true);
+        }
+      }
     } catch (e) { /* offline is fine */ }
   }
-  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); });
+  // Pick up the parent website's changes when the app comes back to the front, and every couple of minutes on the
+  // home screen. Never mid-game, so a theme never switches under a child's hands.
+  const idle = () => !document.hidden && ['home', 'profiles'].includes(document.body.dataset.screen);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); else if (idle()) pullCloud(); });
+  setInterval(() => { if (idle()) pullCloud(); }, 120000);
 
   // ---------- Grown-up gate ----------
   let gateNext = null; // dashboard tab to open after the grown-up check
