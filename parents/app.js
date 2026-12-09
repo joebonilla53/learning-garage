@@ -198,6 +198,22 @@
     if ($('#apple')) $('#apple').onclick = start;
   }
 
+  // ---------- The grown-up's own study (learn/) ----------
+  // learn/ keeps a small summary on this device (lgStudySummary). Only shown to the person on this device; it is not
+  // part of the family data, so other parents never see it.
+  function studyCard() {
+    var sum = null; try { sum = JSON.parse(localStorage.getItem('lgStudySummary')); } catch (e) {}
+    var ids = sum ? Object.keys(sum) : [];
+    var label = { ready: 'Likely ready', close: 'Getting close', build: 'Keep building' };
+    var rows = ids.map(function (k) {
+      var x = sum[k];
+      var detail = x.subjects ? x.subjects.map(function (s) { return esc(s.name.split(' ')[0]) + ' ' + s.score; }).join(' · ') : 'Estimated ' + x.score + ' / ' + x.max + ' (pass ' + x.pass + ') · ' + esc(label[x.band] || '');
+      return '<li><a href="../learn/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + detail + '</span></li>';
+    }).join('');
+    return '<section class="card study"><h2>Your own study</h2>' + (rows ? '<ul>' + rows + '</ul>' : '<p>Studying for Security+ or the GED? Learning Garage Study has lessons, practice questions, timed practice exams, and a readiness score, just for grown-ups.</p>') +
+      '<a class="btn" href="../learn/index.html">' + (rows ? 'Open Learning Garage Study' : 'Start studying') + '</a></section>';
+  }
+
   // ---------- Family ----------
   async function family() {
     paint(LOADING, 'Family'); watchLoading();
@@ -213,7 +229,7 @@
     var canAdd = store.mode !== 'device';
     var first = store.mode !== 'demo' && !E.chosen();
     paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (views.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
-      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>'), 'Family');
+      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + studyCard(), 'Family');
     wireEdition();
     if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
   }

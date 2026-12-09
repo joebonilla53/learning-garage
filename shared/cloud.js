@@ -8,6 +8,7 @@
 //   parents/{uid}/children/{childId}/skill_progress/{skillId}   { child_id, skill_id, attempts, correct, mastery, level, updated_at }
 //   parents/{uid}/children/{childId}/daily_activity/{YYYY-MM-DD} { child_id, day, minutes, stars, sessions, skills }
 //   invites/{email}                                  { family: owner uid, created_at }  (pending invite, read by that email)
+//   learners/{uid}/courses/{courseId}                { state: JSON text, updated_at }  (an adult's own study in learn/, never shared)
 // Family sharing: the parent who set up the family owns parents/{uid}. They invite another parent by Google email
 // (invites); when that parent signs in with Google they join (members) and their own parents/{theirUid}.family points
 // at the owner, so both see and update the same children. Rules: firebase/firestore.rules.
@@ -393,6 +394,7 @@
       var kids = await listChildren();
       for (var i = 0; i < kids.length; i++) await deleteChild(kids[i].id);
     }
+    try { await deleteStudy(); } catch (e) { if (wrap(e).code === 'offline') throw wrap(e); } // rules from before learn/ deny it: nothing was saved
     await guard(c.F.deleteDoc(myDoc(c)));
     fam = null;
     var apple = usedApple(c.user);
@@ -416,6 +418,32 @@
       } else throw wrap(e);
     }
     write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); write(QUEUE_KEY, null); emit();
+  }
+
+  // ---------- Adult study (learn/) ----------
+  // The signed-in adult's own course progress. It sits under learners/{uid}, outside the family, so a parent's
+  // Security+ or GED study is never shown to the other parent or mixed into a child's data.
+  async function userCtx() {
+    var s = await load();
+    var u = s.auth.currentUser;
+    if (!u) { mirror(null); throw CloudError('Please sign in', 401, 'signed_out'); }
+    return { s: s, F: s.F, db: s.db, uid: u.uid, user: u };
+  }
+  function courseDoc(c, id) { return c.F.doc(c.db, 'learners', c.uid, 'courses', String(id)); }
+  async function getStudy(courseId) {
+    var c = await userCtx();
+    var d = await guard(c.F.getDoc(courseDoc(c, courseId)));
+    if (!d.exists()) return null;
+    try { return JSON.parse(d.data().state); } catch (e) { return null; }
+  }
+  async function saveStudy(courseId, state) {
+    var c = await userCtx();
+    await timeout(c.F.setDoc(courseDoc(c, courseId), { state: JSON.stringify(state), updated_at: new Date().toISOString() })).catch(function (e) { throw wrap(e); });
+  }
+  async function deleteStudy() {
+    var c = await userCtx();
+    var rows = (await guard(c.F.getDocs(c.F.collection(c.db, 'learners', c.uid, 'courses')))).docs;
+    for (var i = 0; i < rows.length; i++) await guard(c.F.deleteDoc(rows[i].ref));
   }
 
   // ---------- Progress sync (kid app -> cloud) ----------
@@ -502,6 +530,7 @@
     getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
+    getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
   };
