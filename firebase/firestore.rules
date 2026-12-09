@@ -75,6 +75,35 @@ service cloud.firestore {
         && request.resource.data.state.size() < 600000;
     }
 
+    // Anonymous usage counts from shared/metrics.js (docs/METRICS.md). Anyone may add one small, well-formed beat; nobody
+    // can change one. Only the developer (the uid below, Joe's Google sign-in) can read them, on the /dev/ dashboard.
+    // To let someone else see the dashboard, add their Firebase Auth uid to this list and publish the rules again.
+    function isDeveloper() {
+      return signedIn() && request.auth.uid in ['7MEdyDeE8qe9BgnwBen1jVaysfQ2'];
+    }
+    function shortText(v, n) {
+      return v is string && v.size() <= n;
+    }
+    match /usage/{beatId} {
+      allow read, delete: if isDeveloper();
+      allow create: if beatId.size() <= 64
+        && request.resource.data.keys().hasOnly(['v', 'i', 's', 'n', 'area', 'plat', 'dev', 'day', 'first', 'secs', 'ref', 'acct', 'theme', 'ed', 'ev', 'at'])
+        && request.resource.data.keys().hasAll(['v', 'i', 's', 'n', 'area', 'day', 'first', 'secs', 'ev', 'at'])
+        && request.resource.data.v == 1
+        && request.resource.data.at == request.time
+        && shortText(request.resource.data.i, 24) && shortText(request.resource.data.s, 24)
+        && request.resource.data.n is int && request.resource.data.n >= 1
+        && request.resource.data.area in ['kids', 'parents', 'learn']
+        && request.resource.data.day is string && request.resource.data.day.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.first is string && request.resource.data.first.matches('[0-9]{4}-[0-9]{2}-[0-9]{2}')
+        && request.resource.data.secs is int && request.resource.data.secs >= 0 && request.resource.data.secs <= 3600
+        && request.resource.data.ev is map && request.resource.data.ev.size() <= 41
+        && shortText(request.resource.data.get('plat', ''), 12) && shortText(request.resource.data.get('dev', ''), 12)
+        && shortText(request.resource.data.get('ref', ''), 40) && shortText(request.resource.data.get('theme', ''), 24)
+        && shortText(request.resource.data.get('ed', ''), 24) && request.resource.data.get('acct', false) is bool;
+      allow update: if false;
+    }
+
     match /parents/{uid} {
       allow read: if canUse(uid) || isInvited(resource.data);
       allow create: if isOwner(uid)

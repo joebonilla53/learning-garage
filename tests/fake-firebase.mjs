@@ -6,6 +6,7 @@
 //   window.__fakeGoogleUser = { uid, email, displayName }  the account the Google chooser returns (default parent@example.com)
 //   window.__fakeGoogleCancel = true                       the parent closes the Google pop-up
 //   window.__fakeFbOffline = true                          writes and reads fail as Firestore does with no connection
+//   window.__fakeDevUid = 'u1'                             the signed-in uid allowed to read usage/ (the developer)
 //   window.__fakeOldRules = true                           invites/ is denied, as with rules published before family sharing
 
 export const FAKE_SDK = String.raw`
@@ -35,6 +36,7 @@ function check(path, q) {
     if (q.data && q.data.family === me && (!cur || cur.family === me)) return;
     deny();
   }
+  if (parts[0] === 'usage') { if (me !== (window.__fakeDevUid || '7MEdyDeE8qe9BgnwBen1jVaysfQ2')) deny(); return; } // developer only
   if (parts[0] === 'learners') { if (window.__fakeOldRules || parts[1] !== me) deny(); return; } // an adult's own study only
   if (parts[0] !== 'parents') deny();
   if (parts.length === 1) { // listing families: only "where invites array-contains my email"
@@ -116,6 +118,7 @@ export function doc(parent, ...segs) {
 }
 export function where(field, op, value) { return { kind: 'where', field, op, value }; }
 export function orderBy(field, dir) { return { kind: 'orderBy', field, dir: dir || 'asc' }; }
+export function limit(n) { return { kind: 'limit', n }; }
 export function query(col, ...cs) { return { type: 'query', path: col.path, constraints: cs }; }
 function snap(path, data) { return { id: path.split('/').pop(), ref: { type: 'document', path, id: path.split('/').pop() }, exists: () => data !== undefined, data: () => clone(data) }; }
 export async function getDoc(ref) { check(ref.path); log('get', ref.path); return snap(ref.path, load().docs[ref.path]); }
@@ -125,6 +128,7 @@ export async function getDocs(q) {
   let rows = Object.keys(docs).filter(p => p.startsWith(q.path + '/') && p.split('/').length === depth).map(p => snap(p, docs[p]));
   for (const c of q.constraints || []) {
     if (c.kind === 'where') rows = rows.filter(r => { const v = r.data()[c.field]; return c.op === '>=' ? v >= c.value : c.op === '==' ? v === c.value : c.op === '<=' ? v <= c.value : c.op === 'array-contains' ? Array.isArray(v) && v.includes(c.value) : true; });
+    if (c.kind === 'limit') rows = rows.slice(0, c.n);
     if (c.kind === 'orderBy') rows.sort((a, b) => { const x = a.data()[c.field], y = b.data()[c.field]; return (x < y ? -1 : x > y ? 1 : 0) * (c.dir === 'desc' ? -1 : 1); });
   }
   return { docs: rows, size: rows.length, empty: !rows.length, forEach: fn => rows.forEach(fn) };

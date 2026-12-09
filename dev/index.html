@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Developer dashboard · Learning Garage</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#14213d">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<header class="top">
+  <strong>Learning Garage</strong><span class="tag">Developer dashboard</span>
+  <span class="grow"></span>
+  <label for="range" class="sr">Date range</label>
+  <select id="range"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last 12 months</option></select>
+  <button type="button" class="btn" id="csv" disabled>Download CSV</button>
+  <button type="button" class="btn ghost" id="out" hidden>Sign out</button>
+</header>
+<main id="main" tabindex="-1"><p class="muted">Loading…</p></main>
+<footer class="foot">Anonymous, first-party usage counts from shared/metrics.js. Only the developer account can read them. See docs/METRICS.md.</footer>
+<script src="../shared/config.js"></script>
+<script src="../shared/cloud.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

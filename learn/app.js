@@ -9,6 +9,8 @@
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  // Anonymous usage counts for the developer dashboard (shared/metrics.js): course, questions, exams, passes. No answers.
+  function metric(name, n) { try { if (window.LGMetrics) LGMetrics.track(name, n); } catch (e) {} }
   function pct(x) { return Math.round((x || 0) * 100) + '%'; }
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('show'); }, 2600); }
@@ -175,7 +177,7 @@
     paint('<header class="pagehead"><h1>My courses</h1><p class="muted">Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.</p></header><section class="acct">' + acct + '</section>' +
       groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), 'My courses');
     var b = $('#signin');
-    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
+    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
   }
 
   // ---------- Course dashboard ----------
@@ -259,6 +261,7 @@
   // ---------- Answering questions (study mode and exam mode share this) ----------
   function startStudy(c, title, qs) {
     if (!qs.length) return toast('Nothing to practice right now.');
+    metric('study:' + c.id);
     session = { c: c, title: title, items: qs.map(function (q) { return { v: S.view(q), resp: null, done: false, ok: null, guessed: false, t0: 0 }; }), i: 0, exam: false };
     go('#/c/' + c.id + '/run');
   }
@@ -340,6 +343,7 @@
     var g = $('#guess'); if (g) g.onchange = function () { it.guessed = g.checked; };
     var ck = $('#checkA'); if (ck) ck.onclick = function () {
       it.ok = S.grade(it.v, it.resp); it.done = true;
+      metric('q:' + c.id); if (it.ok) metric('qok:' + c.id);
       S.record(state(c.id), q.id, it.ok, { guessed: it.guessed, ms: Date.now() - it.t0 }); save(c.id);
       runQ('#nextS');
     };
@@ -406,6 +410,7 @@
     var ss = session, c = ss.c, s = state(c.id);
     var items = ss.items.map(function (x) { return { q: x.v.q, ok: x.touched || x.v.q.type === 'order' ? S.grade(x.v, x.resp) : false, resp: x.resp, v: x.v }; });
     var res = S.scoreExam(c, s, ss.form, items);
+    metric('exam:' + c.id); if (res && res.score >= (res.pass || c.scale.pass)) metric('pass:' + c.id);
     res.review = items.map(function (x) { return { id: x.q.id, ok: x.ok }; });
     save(c.id);
     session = null;

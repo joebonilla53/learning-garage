@@ -13,12 +13,16 @@
   const art = (x, cls) => C2 ? C2.art(x, cls) : x; // street-car tokens become drawings; emoji pass through
   const kid = () => state.name || 'friend';
   function save() { M.snapshot(state); M.saveStore(store); }
+  // Anonymous usage counts for the developer dashboard (shared/metrics.js): screen, game kind, module, first-try right.
+  // Never the child's name, answers or progress.
+  const metric = (name, n) => { try { if (window.LGMetrics) LGMetrics.track(name, n); } catch (e) {} };
 
   // ---------- Screens ----------
   function show(id) {
     $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     window.scrollTo(0, 0);
     document.body.dataset.screen = id;
+    try { if (window.LGMetrics) LGMetrics.screen(id); } catch (e) {}
     // Kids' menu: hidden during a game (the top Home button ends it) and in the grown-ups area.
     const nav = $('#kidnav'), hide = id === 'play' || id === 'gate' || id === 'parent';
     nav.hidden = hide; document.body.classList.toggle('with-nav', !hide);
@@ -32,6 +36,7 @@
     r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
     r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2); r.setProperty('--hot', t.hot);
     document.body.dataset.theme = state.theme;
+    try { if (window.LGMetrics) LGMetrics.context({ theme: state.theme, ed: window.LGEdition ? LGEdition.current().id : '' }); } catch (e) {}
     if (C2) C2.setRide(state.ride);
     $$('.mascot').forEach(e => { if (!e.closest('#rest') && e.id !== 'finishIcon') e.innerHTML = art(t.mascot); });
     $$('.mover').forEach(e => { e.innerHTML = art(t.mover); });
@@ -149,7 +154,7 @@
   const assessing = () => session && (session.kind === 'race' || session.kind === 'checkup');
 
   function startPractice(skillId) {
-    session = { kind: 'practice', skill: skillId, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    metric('play:practice'); session = { kind: 'practice', skill: skillId, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     show('play'); setRoad(); nextQuestion();
   }
   function driveLength() {
@@ -200,7 +205,7 @@
     return plan.slice(0, len);
   }
   function startDrive() {
-    session = { kind: 'drive', plan: buildDrive(), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    metric('play:drive'); session = { kind: 'drive', plan: buildDrive(), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     window.DRIVE = session;
     A.sfx.vroom();
     A.speak("Let's go, " + kid() + '!');
@@ -211,7 +216,7 @@
     const st = M.skillState(state, 'words.sight');
     if (st.done) { celebrate('🏆', 'All the word races passed!', 'You know all ' + M.allItems(LG_SKILL['words.sight']).length + ' words!'); return; }
     const words = M.levelItems(LG_SKILL['words.sight'], st.level);
-    session = { kind: 'race', plan: shuffle(words).map(w => ({ skill: 'words.sight', item: w })), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    metric('play:race'); session = { kind: 'race', plan: shuffle(words).map(w => ({ skill: 'words.sight', item: w })), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     A.speak('Word race! Find each word. Ready, set, go!');
     show('play'); setRoad();
     later(nextQuestion, 1500);
@@ -229,7 +234,7 @@
         plan.push({ skill: s.id, item: pick(M.itemsUpTo(s, st.level)) });
       }
     });
-    session = { kind: 'checkup', plan: shuffle(plan), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    metric('play:checkup'); session = { kind: 'checkup', plan: shuffle(plan), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     A.speak('Check-up time! Do your best. Ready?');
     show('play'); setRoad();
     later(nextQuestion, 1500);
@@ -256,6 +261,7 @@
     shown.push(item);
     q = G.make(step.skill, item, state, st.level);
     q.tries = 0; q.locked = false; q.review = !!step.review;
+    metric('skill:' + skill.strand);
     window.Q = q;
     render();
   }
@@ -392,6 +398,7 @@
       if (!assessing()) { boost = M.nitro(state, session, ok); showCombo(boost.combo); }
       const res = session.results[q.skill] || (session.results[q.skill] = [0, 0]);
       res[0]++; if (ok) res[1]++;
+      if (ok) metric('right:' + LG_SKILL[q.skill].strand);
       if (r.levelUp) session.levelUp = q.skill;
     }
     const fb = $('#feedback');
@@ -542,6 +549,7 @@
     }
     session = null;
     gained = state.stars - s.stars;
+    metric('finish:' + s.kind);
     save(); refreshStars();
     $('#finishTitle').textContent = title;
     $('#finishIcon').innerHTML = art(icon);
