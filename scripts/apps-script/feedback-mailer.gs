@@ -14,6 +14,10 @@
  */
 var TO = 'jbonilla@leadthewaylogistics.info';
 var DESK_URL = 'https://joebonilla53.github.io/learning-garage/desk/';
+// Other products that share this mailer (product id -> name and where its tickets are worked).
+var PRODUCTS = {
+  aog: { name: 'AOG Tracker', desk: 'https://aog-tracker-778455151752.us-east1.run.app/feedback' }
+};
 var MAX_PER_HOUR = 30;          // stops a flood from using up the daily email quota
 var REF = /^(BUG|FB)-\d{6}-[A-Z0-9]{4}$/;
 
@@ -27,10 +31,11 @@ function doPost(e) {
     seen.put('ref:' + t.ref, '1', 21600);
 
     var kind = t.type === 'bug' ? 'Bug' : t.type === 'idea' ? 'Idea' : 'Feedback';
-    var subject = '[' + t.ref + '] ' + kind + ': ' + clip(t.summary, 120);
+    var prod = PRODUCTS[t.product] || { name: 'Learning Garage', desk: DESK_URL + '#/t/' + t.ref };
+    var subject = '[' + t.ref + '] ' + prod.name + ' ' + kind + ': ' + clip(t.summary, 120);
     var ctx = t.context || {};
     var lines = [
-      kind + ' ticket ' + t.ref,
+      prod.name + ' ' + kind.toLowerCase() + ' ticket ' + t.ref,
       '',
       'Summary: ' + clip(t.summary, 140),
       'Where: ' + clip(t.area || '-', 80) + '   (' + clip(t.app, 20) + ' ' + clip(t.page, 300) + ')',
@@ -43,7 +48,7 @@ function doPost(e) {
       'Device: ' + clip(ctx.browser, 300),
       'Screen ' + clip(ctx.screen, 20) + ', window ' + clip(ctx.window, 20) + ', ' + clip(ctx.language, 20) + (ctx.native_app ? ', native app' : '') + (ctx.edition ? ', edition ' + clip(ctx.edition, 20) : ''),
       '',
-      'Work it on the ticket desk: ' + DESK_URL + '#/t/' + t.ref
+      'Work it on the ticket desk: ' + prod.desk
     ];
     var opts = { name: 'Learning Garage Feedback' };
     if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(t.contact || ''))) opts.replyTo = String(t.contact);
