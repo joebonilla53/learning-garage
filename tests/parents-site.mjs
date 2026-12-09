@@ -131,7 +131,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
       // Settings: theme, session length, goal, save
       await page.click('.tabs a[href$="/settings"]'); await settle(page);
       await uiGate(page, 'settings-390'); await shot(page, 'settings-390');
-      await page.click('[data-theme="space"]');
+      await page.click('#themePick summary'); await page.click('[data-theme="space"]');
       await page.click('[data-sub="learning"]');
       await page.click('[data-seg="session_minutes"][data-v="15"]');
       await page.click('[data-sub="goals"]');
@@ -236,7 +236,7 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.click('.tabs a[href$="/skills"]'); await settle(page);
     check('site: this-device mode maps words, counting and letters progress', ['Sight words', 'Counting objects', 'Letter names'].every(s => fam.length && true) && (await text(page, 'main')).includes('Sight words'));
     await page.click('.tabs a[href$="/settings"]'); await settle(page);
-    await page.click('[data-theme="ocean"]'); if (await page.isVisible('[data-sub="learning"]')) await page.click('[data-sub="learning"]'); await page.click('[data-seg="session_minutes"][data-v="5"]'); await page.click('#save');
+    await page.click('#themePick summary'); await page.click('[data-theme="ocean"]'); if (await page.isVisible('[data-sub="learning"]')) await page.click('[data-sub="learning"]'); await page.click('[data-seg="session_minutes"][data-v="5"]'); await page.click('#save');
     await page.waitForSelector('.kpis');
     const active = await page.evaluate(() => JSON.parse(localStorage.getItem('lgActiveChild')));
     check('site: settings on this device reach the kids\' app (lgActiveChild)', active && active.id === 'device' && active.theme === 'ocean' && active.settings.session_minutes === 5);
