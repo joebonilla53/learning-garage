@@ -60,7 +60,10 @@
   // What the wash is called in each theme: every theme gets a free-play "clean up" corner.
   const WASH = {
     cars: ['🫧', 'Car Wash', 'car'], street: ['🫧', 'Car Wash', 'car'], fairies: ['🫧', 'Unicorn Spa', 'unicorn'], space: ['🫧', 'Rocket Wash', 'rocket'],
-    animals: ['🫧', 'Bath Time', 'lion'], dinos: ['🫧', 'Dino Bath', 'dino'], ocean: ['🫧', 'Bubble Bath', 'fish']
+    animals: ['🫧', 'Bath Time', 'lion'], dinos: ['🫧', 'Dino Bath', 'dino'], ocean: ['🫧', 'Bubble Bath', 'fish'],
+    farm: ['🫧', 'Muddy Moo Bath', 'cow'], builders: ['🫧', 'Crane Wash', 'crane'], bakery: ['🫧', 'Kitchen Clean-up', 'cupcake'], sports: ['🫧', 'Locker Room Wash', 'ball'],
+    heroes: ['🫧', 'Hero Shower', 'hero'], pirates: ['🫧', 'Parrot Splash', 'parrot'], bugs: ['🫧', 'Puddle Splash', 'ladybug'],
+    ark: ['🫧', 'Dove Bath', 'dove'], shepherd: ['🫧', 'Sheep Wash', 'sheep'], creation: ['🫧', 'Rain Shower', 'chick'], jonah: ['🫧', 'Whale Wash', 'whale']
   };
   const washFor = themeId => WASH[themeId] || WASH.cars;
   // Short friendly lines when the child taps their buddy or the home mascot (cause and effect, no score). FUN-01

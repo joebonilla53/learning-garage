@@ -279,7 +279,10 @@
     if (!app) return '<p class="muted">Settings are changed on the child\'s tablet.</p>';
     const store = app.store, C = window.LGCloud;
     let h = '<div class="card2"><h3>This child</h3><label class="fld">First name or nickname (stays on this device unless you link a parent account)<div class="row"><input id="setName" maxlength="20" value="' + esc(p.name) + '" placeholder="first name"><button class="pbtn" data-act="name">Save</button></div></label>';
-    h += '<div class="fld">Theme<div class="themes">' + Object.entries(M.THEMES).map(([id, t]) => '<button class="theme' + (p.theme === id ? ' on' : '') + '" data-theme="' + id + '" style="background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')"><span>' + art(t.mascot) + '</span>' + esc(t.label) + '</button>').join('') + '</div></div>';
+    const tbtn = ([id, t]) => '<button class="theme' + (p.theme === id ? ' on' : '') + '" data-theme="' + id + '" style="background:linear-gradient(135deg,' + t.bg[0] + ',' + t.bg[1] + ')"><span>' + art(t.mascot) + '</span>' + esc(t.label) + '</button>';
+    const choices = M.themeChoices(p.theme), everyday = choices.filter(c => !c[1].bible), bible = choices.filter(c => c[1].bible);
+    h += '<div class="fld">Theme<div class="themes">' + everyday.map(tbtn).join('') + '</div></div>';
+    if (bible.length) h += '<div class="fld">Bible-story themes <span class="muted small">(each comes with tap-along stories in Story time)</span><div class="themes">' + bible.map(tbtn).join('') + '</div></div>';
     const len = p.settings.driveLen || 'normal';
     h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
@@ -288,6 +291,7 @@
     const E = window.LGEdition;
     if (E) {
       h += '<div class="card2"><h3>Edition</h3><p class="small">The look of the grown-ups screens and a few words on the home screen, for the whole family. Games and progress are the same in every edition.</p>' + E.pickerHtml();
+      if (E.bibleStories && !E.current().bibleStories) h += '<div class="fld">Bible-story themes and Story time <span class="muted small">(Noah\'s Ark, David and his sheep, Creation, Jonah)</span><div class="seg"><button data-bible="1" class="' + (E.bibleOptIn() ? 'on' : '') + '">Show</button><button data-bible="0" class="' + (!E.bibleOptIn() ? 'on' : '') + '">Hide</button></div></div>';
       if (E.current().verse) h += '<div class="fld">Daily verse on the dashboard<div class="seg"><button data-verse="1" class="' + (E.verseOn() ? 'on' : '') + '">On</button><button data-verse="0" class="' + (!E.verseOn() ? 'on' : '') + '">Off</button></div></div>';
       h += '</div>';
     }
@@ -412,6 +416,7 @@
     on('[data-rate]', b => { app.state.settings.rate = +b.dataset.rate; app.updateProfile({}); again(); });
     on('button[data-edition]', b => { window.LGEdition.set(b.dataset.edition); app.applyTheme(); again(); });
     on('[data-verse]', b => { window.LGEdition.setVerse(b.dataset.verse === '1'); again(); });
+    on('[data-bible]', b => { window.LGEdition.setBibleStories(b.dataset.bible === '1'); app.applyTheme(); again(); });
     on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
     on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again('children'); });
     on('[data-act="export"]', () => {

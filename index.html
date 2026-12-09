@@ -48,6 +48,7 @@
     <button class="btn small shop" id="shopBtn" data-go="shop" hidden><span class="ico">🔧</span> Tune Shop</button>
     <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
     <button class="btn small wash" id="washBtn" data-go="wash"><span class="ico">🫧</span> <span id="washLabel">Car Wash</span></button>
+    <button class="btn small storytime" id="storyBtn" data-go="stories" hidden><span class="ico">📖</span> Story time</button>
   </div>
   <div id="rest" class="rest" hidden><div class="mascot">😴</div><p data-ed-text="rest">Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
 </section>
@@ -99,6 +100,24 @@
   <p class="progress" id="washNote">Rub the mud off!</p>
   <div class="washbay" id="washBay"><div class="washcar" id="washCar"></div><div class="spots" id="washSpots"></div><div class="shine"></div></div>
   <button class="btn green" id="washAgain" hidden><span class="ico">🫧</span> Again!</button>
+</section>
+
+<!-- STORY TIME: tap-along Bible stories (Bible-story themes, docs/THEMES.md). Free play: no stars, no score. -->
+<section id="stories" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Story time</h1>
+  <div class="storylist" id="storyList"></div>
+</section>
+<section id="story" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="stories" aria-label="All stories">📚</button><span class="dots" id="storyDots"></span><button class="home-btn" data-go="home" aria-label="Home">🏠</button></div>
+  <div class="storypage" id="storyPage">
+    <div class="shero" id="storyHero"></div>
+    <p class="stext" id="storyText"></p>
+    <p class="sprompt" id="storyPrompt"></p>
+    <div class="sitems" id="storyItems"></div>
+    <p class="sdone" id="storyDone" aria-live="polite"></p>
+    <div class="snav"><button class="shear" id="storyHear" aria-label="Hear it again">🔊</button><button class="btn green" id="storyNext" hidden><span class="ico">▶</span> Next</button></div>
+  </div>
 </section>
 
 <!-- TUNE SHOP (Street racers theme) -->
@@ -166,6 +185,7 @@
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
 <script src="js/fun.js"></script>
+<script src="js/stories.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>

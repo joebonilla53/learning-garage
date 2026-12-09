@@ -6,6 +6,7 @@
   'use strict';
   var KEY = 'lgEdition';            // chosen edition id on this device
   var VERSE_KEY = 'lgEditionVerse'; // '0' when a grown-up turned the daily verse off
+  var BIBLE_KEY = 'lgBibleStories'; // '1' when a grown-up in a non-faith edition opted in to the Bible-story themes
   var DEFAULT = 'neutral';
 
   // Each edition:
@@ -16,6 +17,7 @@
   //   copy              text swaps: any element with data-ed-text="key" gets copy[key] (kid app and parent site)
   //   welcome           parent website landing page: title, text, features [[icon, bold, rest]]
   //   verse             true offers the optional daily verse card on the grown-ups dashboards
+  //   bibleStories      true offers the Bible-story themes and Story time in the kids' app (other editions: opt-in)
 
   // Brand fonts (Fraunces display, Lexend parent UI, Andika kid text) are used when the device has them; the
   // fallbacks keep the look close without loading anything from the web.
@@ -38,7 +40,7 @@
     },
     faith: {
       id: 'faith', label: 'Lamplight (faith)', blurb: 'Warm linen, chapel navy and lamplight gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
-      brand: 'Learning Garage', tagline: 'Growing in wisdom, one small step at a time.', verse: true,
+      brand: 'Learning Garage', tagline: 'Growing in wisdom, one small step at a time.', verse: true, bibleStories: true,
       // Brand guide, dark: navy ground, linen text, one gold for fill and text.
       vars: {
         parents: { '--bg': '#141b2d', '--card': '#1e2840', '--ink': '#f3ecdd', '--ink-2': '#ddd6c8', '--ink-3': '#b9b3a6', '--line': '#2e3a57', '--line-strong': '#4a5878',
@@ -113,13 +115,18 @@
     emit();
     return current();
   }
+  // Bible-story themes and Story time (docs/THEMES.md): on in any edition that sets bibleStories, and in the others
+  // only when a grown-up opts in. Never shown to a child who wasn't given them.
+  function bibleStories() { return !!current().bibleStories || lsGet(BIBLE_KEY) === '1'; }
+  function bibleOptIn() { return lsGet(BIBLE_KEY) === '1'; }
+  function setBibleStories(on) { lsSet(BIBLE_KEY, on ? '1' : null); pushToAccount(); emit(); }
   function verseOn() { return !!current().verse && lsGet(VERSE_KEY) !== '0'; }
   function setVerse(on) { lsSet(VERSE_KEY, on ? null : '0'); pushToAccount(); emit(); }
 
   function cloud() { var C = window.LGCloud; return C && C.enabled && C.enabled() && C.session && C.session() && C.getAccountPrefs ? C : null; }
   function pushToAccount() {
     var C = cloud();
-    if (C) C.saveAccountPrefs({ edition: id(), edition_verse: lsGet(VERSE_KEY) !== '0' }).catch(function () {});
+    if (C) C.saveAccountPrefs({ edition: id(), edition_verse: lsGet(VERSE_KEY) !== '0', bible_stories: lsGet(BIBLE_KEY) === '1' }).catch(function () {});
   }
   // The account's choice wins over this device's. Returns true when something changed.
   var pulled = null;
@@ -130,6 +137,7 @@
       var changed = false;
       if (!(p && EDITIONS[p.edition])) { if (chosen()) pushToAccount(); return false; } // first sign-in keeps this device's pick
       if (p && EDITIONS[p.edition] && p.edition !== lsGet(KEY)) { lsSet(KEY, p.edition); changed = true; }
+      if (p && typeof p.bible_stories === 'boolean' && (lsGet(BIBLE_KEY) === '1') !== p.bible_stories) { lsSet(BIBLE_KEY, p.bible_stories ? '1' : null); changed = true; }
       if (p && typeof p.edition_verse === 'boolean' && (lsGet(VERSE_KEY) !== '0') !== p.edition_verse) { lsSet(VERSE_KEY, p.edition_verse ? null : '0'); changed = true; }
       if (changed) { if (lastSurface) apply(lastSurface); emit(); }
       return changed;
@@ -185,7 +193,7 @@
 
   window.LGEdition = {
     list: list, get: get, id: id, current: current, chosen: chosen, set: set, onChange: onChange,
-    verseOn: verseOn, setVerse: setVerse, verseOfDay: verseOfDay, verseHtml: verseHtml, pickerHtml: pickerHtml, apply: apply, pullFromAccount: pullFromAccount,
+    verseOn: verseOn, setVerse: setVerse, bibleStories: bibleStories, bibleOptIn: bibleOptIn, setBibleStories: setBibleStories, verseOfDay: verseOfDay, verseHtml: verseHtml, pickerHtml: pickerHtml, apply: apply, pullFromAccount: pullFromAccount,
     VERSES: VERSES, EDITIONS: EDITIONS
   };
 })();

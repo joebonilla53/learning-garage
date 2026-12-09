@@ -33,7 +33,59 @@
                avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','turbo coupes'],['car:gt-blue','GT racers'],['car:rotary-red','rotary racers'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
                cheers: ['Full boost! Great job!', 'Clean shift! You got it!', 'Turbo time! Yes!', 'Nice drift!', 'Pole position!'],
                collect: Object.entries(window.LGCars ? LGCars.PRESETS : {}).map(([k, v]) => ['car:' + k, v[1]]) },
+    // ---- More everyday themes (Dec 2026, docs/THEMES.md): something for every kind of kid. ----
+    farm:    { label: 'Farm friends', place: 'Farm', mascot: '🐮', mover: '🚜', finish: '🏡', bg: ['#5a3d1e', '#2e1f0f'], accent: '#ffd54f', accent2: '#f9a825', hot: '#ef5350',
+               drive: "Today's Farm Day", things: [['🐄','cows'],['🐖','pigs'],['🐑','sheep'],['🐔','hens'],['🚜','tractors']],
+               cheers: ['Moo! Great job!', 'Cock-a-doodle-yes!', 'Oink-tastic!', 'Hay hooray! Nice!'],
+               collect: [['🐄','cow'],['🐖','pig'],['🐑','sheep'],['🐐','goat'],['🐓','rooster'],['🐔','hen'],['🐣','chick'],['🦆','duck'],['🐴','pony'],['🐇','bunny'],['🐕','farm dog'],['🐈','barn cat'],['🦃','turkey'],['🚜','tractor'],['🌽','corn'],['🥕','carrot'],['🍎','apple'],['🌻','sunflower'],['🥚','egg'],['🏡','farmhouse']] },
+    builders:{ label: 'Construction crew', place: 'Build Site', mascot: '🏗️', mover: '🚚', finish: '🏠', bg: ['#4a3b10', '#241c05'], accent: '#ffca28', accent2: '#f57f17', hot: '#ff7043',
+               drive: "Today's Build", things: [['🧱','bricks'],['🔨','hammers'],['🔧','wrenches'],['🚚','trucks'],['🏠','houses']],
+               cheers: ['Built it! Great job!', 'Dig it! You got it!', 'Strong work! Yes!', 'Beep beep! Nice!'],
+               collect: [['🏗️','crane'],['🚚','dump truck'],['🚛','big rig'],['🚜','loader'],['🧱','brick'],['🔨','hammer'],['🔧','wrench'],['🔩','bolt'],['⛏️','pick'],['🧰','toolbox'],['📏','ruler'],['📐','set square'],['🚧','road block'],['⚙️','gear'],['⛑️','hard hat'],['🚦','traffic light'],['🏠','house'],['🏢','tower'],['🌉','bridge'],['🏰','castle']] },
+    bakery:  { label: 'Sweet bakery', place: 'Bakery', mascot: '🧁', mover: '🍩', finish: '🎂', bg: ['#6b2f4a', '#3a1626'], accent: '#ffb3c7', accent2: '#e05780', hot: '#ab47bc',
+               drive: "Today's Baking", things: [['🧁','cupcakes'],['🍪','cookies'],['🍩','donuts'],['🍓','strawberries'],['🍰','cakes']],
+               cheers: ['Sweet! Great job!', 'Yum! You got it!', 'Sprinkles on top!', 'Piece of cake! Yes!'],
+               collect: [['🧁','cupcake'],['🍪','cookie'],['🍩','donut'],['🎂','birthday cake'],['🍰','cake slice'],['🥧','pie'],['🍫','chocolate'],['🍬','candy'],['🍭','lollipop'],['🍮','pudding'],['🍯','honey'],['🥐','croissant'],['🥖','bread'],['🥨','pretzel'],['🥞','pancakes'],['🍓','strawberry'],['🍒','cherries'],['🍋','lemon'],['🍦','ice cream'],['🥛','milk']] },
+    sports:  { label: 'Sports stars', place: 'Stadium', mascot: '⚽', mover: '⚽', finish: '🥅', bg: ['#14532d', '#0a2a17'], accent: '#e6ee9c', accent2: '#9e9d24', hot: '#ff7043',
+               drive: "Today's Big Game", things: [['⚽','soccer balls'],['🏀','basketballs'],['⚾','baseballs'],['🏈','footballs'],['🎾','tennis balls']],
+               cheers: ['Goal! Great job!', 'Slam dunk!', 'Home run! Yes!', 'Touchdown! Nice!'],
+               collect: [['⚽','soccer ball'],['🏀','basketball'],['🏈','football'],['⚾','baseball'],['🎾','tennis ball'],['🏐','volleyball'],['🏉','rugby ball'],['🏓','ping pong'],['🏸','badminton'],['🏒','hockey stick'],['🥅','goal'],['⛳','golf flag'],['🛹','skateboard'],['⛸️','ice skate'],['🎿','skis'],['🚴','bike rider'],['🏊','swimmer'],['🥇','gold medal'],['🏅','medal'],['🏆','trophy']] },
+    heroes:  { label: 'Super helpers', place: 'Hero HQ', mascot: '🦸', mover: '🦸', finish: '🏙️', bg: ['#2a1a6b', '#120a33'], accent: '#ffd740', accent2: '#ff6f00', hot: '#ef5350',
+               drive: "Today's Hero Mission", things: [['⭐','stars'],['⚡','lightning bolts'],['🛡️','shields'],['🚒','fire trucks'],['🦸','heroes']],
+               cheers: ['Hero power! Great job!', 'Super! You got it!', 'You saved the day!', 'Power up! Yes!'],
+               collect: [['🦸','hero'],['⚡','lightning'],['🛡️','shield'],['🌟','hero star'],['💪','strong arm'],['🚀','jet pack'],['🌀','whirlwind'],['🔦','flashlight'],['🧭','compass'],['🥽','goggles'],['🧤','gloves'],['🦅','eagle'],['🐆','cheetah'],['🦉','night owl'],['🚁','rescue copter'],['🚒','fire truck'],['🚑','ambulance'],['🚓','police car'],['🌈','rainbow'],['🏙️','city']] },
+    pirates: { label: 'Pirate treasure', place: 'Treasure Island', mascot: '🦜', mover: '⛵', finish: '🏝️', bg: ['#0f3d4a', '#061f26'], accent: '#ffd54f', accent2: '#c79100', hot: '#ff7043',
+               drive: "Today's Voyage", things: [['💰','treasure bags'],['🗝️','keys'],['⚓','anchors'],['🦜','parrots'],['💎','gems']],
+               cheers: ['Ahoy! Great job!', 'Yo ho, yes!', 'Treasure found!', 'Full sail! Nice!'],
+               collect: [['🦜','parrot'],['⛵','sailboat'],['🚢','big ship'],['⚓','anchor'],['🗺️','treasure map'],['🧭','compass'],['💰','gold bag'],['💎','jewel'],['👑','crown'],['🗝️','old key'],['🔭','spyglass'],['🐙','octopus'],['🦈','shark'],['🏝️','island'],['🐚','shell'],['🦀','crab'],['🌊','wave'],['🥥','coconut'],['🍌','banana'],['🐒','monkey']] },
+    bugs:    { label: 'Bug garden', place: 'Garden', mascot: '🐞', mover: '🐛', finish: '🌻', bg: ['#2f5a1e', '#16300c'], accent: '#ff8a80', accent2: '#e53935', hot: '#ffb300',
+               drive: "Today's Garden Walk", things: [['🐞','ladybugs'],['🐝','bees'],['🦋','butterflies'],['🐛','caterpillars'],['🐜','ants']],
+               cheers: ['Buzz buzz! Great job!', 'Bug-tastic!', 'You got it!', 'Blooming great! Yes!'],
+               collect: [['🐞','ladybug'],['🐝','bee'],['🦋','butterfly'],['🐛','caterpillar'],['🐜','ant'],['🦗','cricket'],['🐌','snail'],['🕷️','spider'],['🐸','frog'],['🦔','hedgehog'],['🌻','sunflower'],['🌷','tulip'],['🌸','blossom'],['🌼','daisy'],['🌹','rose'],['🍄','mushroom'],['🌱','sprout'],['🍀','clover'],['🍓','berry'],['💧','raindrop']] },
+    // ---- Bible-story themes (faith edition, or any family that opts in). Each has a Story time story (js/stories.js). ----
+    ark:     { label: "Noah's Ark", place: 'Ark', mascot: '🕊️', mover: '🐘', finish: '🌈', bg: ['#2b4a6b', '#142638'], accent: '#ffcc80', accent2: '#ef6c00', hot: '#ab47bc',
+               bible: true, story: 'ark', drive: "Today's Ark Trip", things: [['🦁','lions'],['🐘','elephants'],['🦒','giraffes'],['🕊️','doves'],['🌈','rainbows']],
+               cheers: ['Two by two! Great job!', 'Rainbow bright!', 'All aboard! Yes!', 'Splash! You got it!'],
+               collect: [['🦁','lions'],['🐘','elephants'],['🦒','giraffes'],['🦓','zebras'],['🐒','monkeys'],['🐻','bears'],['🐼','pandas'],['🐨','koalas'],['🦘','kangaroos'],['🐪','camels'],['🐧','penguins'],['🦉','owls'],['🐢','turtles'],['🐇','bunnies'],['🐑','sheep'],['🐄','cows'],['🦛','hippos'],['🦏','rhinos'],['🕊️','dove'],['🌈','rainbow']] },
+    shepherd:{ label: 'David & his sheep', place: 'Sheep Hills', mascot: '🐑', mover: '🐑', finish: '👑', bg: ['#2e5a2e', '#152c15'], accent: '#fff59d', accent2: '#c0a000', hot: '#ff8a65',
+               bible: true, story: 'shepherd', drive: "Today's Walk in the Hills", things: [['🐑','sheep'],['⭐','stars'],['🎵','songs'],['🌳','trees'],['🌼','flowers']],
+               cheers: ['Baa-rilliant! Great job!', 'Brave and kind!', 'You got it!', 'Sing it! Yes!'],
+               collect: [['🐑','sheep'],['🐏','ram'],['🐐','goat'],['🐕','sheepdog'],['🎵','song'],['🎶','happy tune'],['🌳','shady tree'],['🌾','green grass'],['💧','still water'],['🌙','moon'],['⭐','star'],['🏔️','hill'],['🌼','flower'],['🍇','grapes'],['🥖','bread'],['🏕️','tent'],['🔥','campfire'],['🦁','lion'],['🐻','bear'],['👑','crown']] },
+    creation:{ label: 'Creation days', place: 'Garden of Wonders', mascot: '🐣', mover: '🦋', finish: '🌅', bg: ['#3a2a6b', '#140c2e'], accent: '#ffd54f', accent2: '#ff8f00', hot: '#4dd0e1',
+               bible: true, story: 'creation', drive: "Today's Discovery", things: [['🌞','suns'],['⭐','stars'],['🐟','fish'],['🐦','birds'],['🌳','trees']],
+               cheers: ['Very good! Great job!', 'Wonderful work!', 'You got it!', 'Beautiful! Yes!'],
+               collect: [['🌞','sun'],['🌙','moon'],['⭐','star'],['☁️','cloud'],['🌊','sea'],['🏔️','mountain'],['🌳','tree'],['🌷','flower'],['🍎','apple'],['🐟','fish'],['🐬','dolphin'],['🐦','bird'],['🦅','eagle'],['🐘','elephant'],['🐇','bunny'],['🐄','cow'],['🦋','butterfly'],['🐞','ladybug'],['🌈','rainbow'],['🌅','sunrise']] },
+    jonah:   { label: 'Jonah & the big fish', place: 'Seashore', mascot: '🐳', mover: '⛵', finish: '🏝️', bg: ['#0b3a5a', '#041c2c'], accent: '#80deea', accent2: '#00838f', hot: '#ffb74d',
+               bible: true, story: 'jonah', drive: "Today's Sail", things: [['🐳','whales'],['🐟','fish'],['⛵','boats'],['🌊','waves'],['🐚','shells']],
+               cheers: ['Splash! Great job!', 'Whale done!', 'You got it!', 'Making waves! Yes!'],
+               collect: [['🐳','big fish'],['🐋','whale'],['🐟','fish'],['🐠','clownfish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['⛵','boat'],['🚣','rowboat'],['⚓','anchor'],['🌊','wave'],['⛈️','storm'],['☀️','sunshine'],['🏝️','beach'],['🐬','dolphin'],['🌿','vine'],['🏙️','city']] },
   };
+  // Theme picker list: everyday themes, then the Bible-story themes when this family has them on (LGEdition.bibleStories).
+  // The child's current theme always stays in the list so a grown-up can see what is picked.
+  function themeChoices(current, withBible) {
+    if (withBible === undefined) withBible = !!(window.LGEdition && LGEdition.bibleStories && LGEdition.bibleStories());
+    return Object.keys(THEMES).filter(id => !THEMES[id].bible || withBible || id === current).map(id => [id, THEMES[id]]);
+  }
   // Very new emoji (Emoji 13+) may not draw on older Fire tablets; skip those in collections.
   const NEW_EMOJI = ['🪨','🦭','🪸','🦤'];
   Object.values(THEMES).forEach(t => { t.collect = t.collect.filter(c => !NEW_EMOJI.includes(c[0])); });
@@ -413,7 +465,7 @@
     return { skills, day: { date: dayKey(), minutes: Math.round(d.secs / 60), stars: d.stars, sessions: d.drives, skills: daySkills } };
   }
 
-  window.LGModel = { THEMES, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
+  window.LGModel = { THEMES, themeChoices, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
     loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,

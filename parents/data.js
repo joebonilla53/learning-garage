@@ -11,9 +11,23 @@
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
     { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' },
-    { id: 'street', label: 'Street racers (sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' }
+    { id: 'street', label: 'Street racers (sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' },
+    { id: 'farm', label: 'Farm friends', emoji: '🐮', color: '#c58a1e' },
+    { id: 'builders', label: 'Construction crew', emoji: '🏗️', color: '#e0a800' },
+    { id: 'bakery', label: 'Sweet bakery', emoji: '🧁', color: '#e05780' },
+    { id: 'sports', label: 'Sports stars', emoji: '⚽', color: '#2f9e44' },
+    { id: 'heroes', label: 'Super helpers', emoji: '🦸', color: '#5f3dc4' },
+    { id: 'pirates', label: 'Pirate treasure', emoji: '🦜', color: '#0c8599' },
+    { id: 'bugs', label: 'Bug garden', emoji: '🐞', color: '#e03131' },
+    // Bible-story themes: listed only when the family's edition has them (Lamplight) or a grown-up opted in.
+    { id: 'ark', label: 'Bible story: Noah’s Ark', emoji: '🕊️', color: '#ef6c00', bible: true },
+    { id: 'shepherd', label: 'Bible story: David & his sheep', emoji: '🐑', color: '#5c940d', bible: true },
+    { id: 'creation', label: 'Bible story: Creation days', emoji: '🐣', color: '#f08c00', bible: true },
+    { id: 'jonah', label: 'Bible story: Jonah & the big fish', emoji: '🐳', color: '#1971c2', bible: true }
   ];
-  var AVATARS = ['🚗', '🏎️', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨'];
+  // Themes a grown-up can pick: Bible-story ones only when on, and the child's current theme always.
+  function themeChoices(current, withBible) { return THEMES.filter(function (t) { return !t.bible || withBible || t.id === current; }); }
+  var AVATARS = ['🚗', '🏎️', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨', '🐮', '🏗️', '🧁', '🦸', '🦜', '🐞', '🐑', '🐳'];
   var AGE_BANDS = [
     { id: 'toddler', label: 'Toddler (2–3)' }, { id: 'prek', label: 'Pre-K (4)' },
     { id: 'k', label: 'Kindergarten (5–6)' }, { id: 'grade1', label: '1st grade (6–7)' }, { id: 'grade2', label: '2nd grade (7–8)' }
@@ -282,7 +296,7 @@
   }
 
   window.LGP = {
-    THEMES: THEMES, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
+    THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
     skills: skills, skillById: skillById, stage: stage, accuracy: accuracy, iso: iso, today: today,
     lastNDays: lastNDays, sumSkills: sumSkills, weekStats: weekStats, streak: streak,
     recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore
