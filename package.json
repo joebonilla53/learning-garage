@@ -3,7 +3,7 @@
   "private": true,
   "description": "Audio-first early learning app (static HTML). Node is used for the automated checks and the Android/iPad app builds.",
   "scripts": {
-    "test": "node tests/smoke.mjs && node tests/cloud.mjs && node tests/parents.mjs && node tests/tablet.mjs && node tests/editions.mjs && node tests/street.mjs && node tests/rewards.mjs && node tests/learn.mjs && node tests/modules.mjs && node tests/fun.mjs && node tests/themes.mjs && node tests/feedback.mjs",
+    "test": "node tests/smoke.mjs && node tests/cloud.mjs && node tests/parents.mjs && node tests/tablet.mjs && node tests/editions.mjs && node tests/street.mjs && node tests/rewards.mjs && node tests/learn.mjs && node tests/modules.mjs && node tests/fun.mjs && node tests/themes.mjs && node tests/feedback.mjs && node tests/share.mjs",
     "build:web": "node scripts/build-web.mjs",
     "cap:sync": "node scripts/build-web.mjs && npx cap sync && node scripts/native-config.mjs",
     "android:apk": "node scripts/build-web.mjs && npx cap sync android && cd android && ./gradlew assembleDebug",

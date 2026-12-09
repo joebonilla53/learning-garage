@@ -231,9 +231,13 @@
     var canAdd = store.mode !== 'device';
     var first = store.mode !== 'demo' && !E.chosen();
     paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (views.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
-      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + studyCard(), 'Family');
+      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + studyCard() + shareCard(), 'Family');
     wireEdition();
     if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
+  }
+
+  function shareCard() {
+    return '<section class="card row spread noprint" id="sharecard"><div><h2>Know a family who would like this?</h2><p class="muted small">Send them a link to ' + esc(E.current().brand) + '. Nothing about your children is shared.</p></div><button type="button" class="btn ghost" data-share="parents">Share</button></section>';
   }
 
   // ---------- Child ----------
