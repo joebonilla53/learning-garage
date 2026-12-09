@@ -197,7 +197,7 @@ await page.evaluate(() => { document.getElementById('celebrate').hidden = true; 
 await home();
 
 // 9. Grown-up gate, dashboard tabs, check-up
-await page.click('#home .parent-link');
+await page.click('#kidnav [data-go="gate"]');
 const [a, , b] = (await page.textContent('#gateQ')).split(' ');
 await page.click(`#gateOpts .opt:has(b:text-is("${+a + +b}"))`);
 check('dashboard opens after the gate', (await activeScreen()) === 'parent');
@@ -209,7 +209,7 @@ for (const t of tabs) {
   if (!txt || txt.length < 40 || /undefined|NaN/.test(txt)) tabErr.push(t);
   await shot('parent-' + t, true);
 }
-check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 9, tabErr.join(','));
+check('dashboard: all ' + tabs.length + ' tabs render without blanks, NaN or undefined', tabErr.length === 0 && tabs.length === 11, tabErr.join(','));
 await page.click('#parentBody .tabs [data-tab="numbers"]');
 await page.$$eval('#parentBody details', ds => ds.forEach(d => { d.open = true; }));
 check('dashboard shows per-item mastery', (await page.$$('#parentBody .items .it')).length > 50);
@@ -230,11 +230,12 @@ await page.evaluate(() => LGApp.openParent('settings'));
 await page.fill('#setName', 'Sam');
 await page.click('[data-act="name"]');
 await page.click('[data-theme="space"]');
+await page.click('[data-tab="children"]');
 await page.fill('#newKid', 'Ava');
 await page.click('[data-act="add"]');
-await page.click('.kidrow [data-switch]');
+await page.click('.kidcard [data-kact="play"]');
 check('theme and name apply per child', await page.evaluate(() => state.name === 'Sam' && state.theme === 'space' && document.body.dataset.theme === 'space'));
-await home();
+check('Play as in Grown-ups → Children hands the tablet to that child (MGMT-06)', (await activeScreen()) === 'home');
 check('name and theme show on home', (await page.textContent('#homeTitle')) === "Sam's Rocket Base");
 await shot('home-space');
 await page.click('#profileChip');
@@ -253,6 +254,68 @@ const merged = await page.evaluate(() => {
   return m.skills['letters.names'].items.A.s === 1 && m.skills['letters.names'].items.B.s === 2 && m.name === 'B' && m.stars === 5;
 });
 check('merging two copies keeps both children\'s work', merged);
+check('merging after a reset never brings old work back (MGMT-07)', await page.evaluate(() => {
+  const M = LGModel, old = M.freshProfile('A'); M.record(old, 'letters.names', 'A', true); old.stars = 40;
+  const reset = M.freshProfile('A'); reset.id = old.id; reset.resetAt = Date.now();
+  const m1 = M.merge(old, reset), m2 = M.merge(reset, old);
+  return m1.stars === 0 && m2.stars === 0 && !m1.skills['letters.names'] && m1.resetAt === reset.resetAt;
+}));
+
+// 11b. Kids' menu (NAV-04) and Grown-ups → Children (MGMT-06)
+await page.evaluate(() => LGApp.goHome(true));
+const navInfo = () => page.evaluate(() => {
+  const n = document.getElementById('kidnav'), bs = [...n.querySelectorAll('button')].filter(b => !b.hidden);
+  return { shown: !n.hidden && n.getBoundingClientRect().height > 0, n: bs.length, minH: Math.min(...bs.map(b => b.getBoundingClientRect().height)),
+    cur: (n.querySelector('[aria-current="page"]') || {}).dataset?.for, labels: bs.map(b => b.textContent.trim()) };
+});
+const onHome = await navInfo();
+check('kids\' menu: on home with Home, Play, Prizes, Players and Grown-ups, all 64px+ tall (NAV-04)', onHome.shown && onHome.n === 5 && onHome.minH >= 64 && onHome.cur === 'home'
+  && ['Home', 'Play', 'Players', 'Grown-ups'].every(l => onHome.labels.some(x => x.includes(l))), JSON.stringify(onHome));
+await page.click('#kidnav [data-go="profiles"]');
+const onProfiles = await navInfo();
+await page.click('#kidnav [data-go="garage"]').catch(() => page.click('#kidnav [data-go="shop"]'));
+const onGarage = await navInfo();
+await page.click('#kidnav [data-go="home"]');
+check('kids\' menu: stays on screen across pages and marks where you are (NAV-04)', onProfiles.shown && onProfiles.cur === 'profiles' && onGarage.shown && ['garage', 'shop'].includes(onGarage.cur) && (await activeScreen()) === 'home');
+await page.click('[data-go="drive"]');
+const inGame = await navInfo();
+await home();
+check('kids\' menu: hidden during a game so it can\'t be tapped by mistake (NAV-04)', !inGame.shown);
+// Who's playing → Grown-ups → Children, the path a parent looks for first.
+await page.click('#kidnav [data-go="profiles"]');
+await page.click('#profiles [data-go="gate:children"]');
+const [ga, , gb] = (await page.textContent('#gateQ')).split(' ');
+await page.click(`#gateOpts .opt:has(b:text-is("${+ga + +gb}"))`);
+const kidsTab = await page.evaluate(() => document.querySelector('#parentBody .tabs .on')?.dataset.tab);
+check('Who\'s playing links to Grown-ups → Children behind the grown-up check (MGMT-06)', kidsTab === 'children' && (await page.$$('#parentBody .kidcard')).length === 2 && !(await navInfo()).shown);
+await shot('parent-children', true);
+// Same-name profile is flagged; remove it with a confirm.
+await page.fill('#newKid', 'sam'); await page.click('[data-act="add"]');
+const dupCount = (await page.$$('#parentBody .kidcard.dup')).length;
+const dupId = await page.evaluate(() => state.id);
+await page.click(`.kidcard[data-kid="${dupId}"] [data-kact="remove"]`);
+const askedRemove = await page.isVisible('.confirm2');
+await page.click('.confirm2 [data-kact="cancel"]');
+const keptAfterCancel = await page.evaluate(id => !!LGApp.store.profiles[id], dupId);
+await page.click(`.kidcard[data-kid="${dupId}"] [data-kact="remove"]`);
+await page.click('.confirm2 [data-kact="remove-ok"]');
+check('Children: same names flagged; remove asks first, cancel keeps, confirm removes, even the child playing now (MGMT-06)',
+  dupCount === 2 && askedRemove && keptAfterCancel && await page.evaluate(id => !LGApp.store.profiles[id] && Object.keys(LGApp.store.profiles).length === 2 && state.id !== id, dupId));
+// Rename and reset.
+const samId = await page.evaluate(() => Object.values(LGApp.store.profiles).find(p => p.name === 'Sam').id);
+await page.click(`.kidcard[data-kid="${samId}"] [data-kact="rename"]`);
+await page.fill(`#rn-${samId}`, 'Sammy'); await page.click(`.kidcard[data-kid="${samId}"] [data-kact="rename-ok"]`);
+const samStars = await page.evaluate(id => LGApp.store.profiles[id].stars, samId);
+await page.click(`.kidcard[data-kid="${samId}"] [data-kact="reset"]`);
+await page.click('.confirm2 [data-kact="reset-ok"]'); await wait(200);
+check('Children: rename and reset (keeps name and theme, clears stars and skills) (MGMT-06)', samStars > 0 && await page.evaluate(id => {
+  const p = LGApp.store.profiles[id]; return p.name === 'Sammy' && p.theme === 'space' && p.stars === 0 && !Object.keys(p.skills).length && p.resetAt > 0;
+}, samId));
+await page.click('#parent .home-btn');
+check('grown-ups dashboard has a labeled way back to the kids\' home (NAV-05)', (await activeScreen()) === 'home');
+// Put the test family back the way the next steps expect.
+await page.evaluate(id => { LGApp.renameProfile(id, 'Sam'); LGApp.switchProfile(id); }, samId);
+await page.evaluate(() => { LGApp.state.skills['words.sight'] = { level: 2, recent: [], items: {} }; LGApp.save(); });
 
 // 12. Old link, persistence, offline cache
 await page.goto(base + 'counting-letters.html');
@@ -281,12 +344,16 @@ check('UI gate: answer buttons at least 100px', small === 0);
 await page.setViewportSize({ width: 390, height: 844 });
 const longTabs = [];
 await page.evaluate(() => LGApp.openParent('overview'));
-for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 'trends', 'checklist', 'settings']) {
+for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 'trends', 'checklist', 'children', 'settings']) {
   await page.evaluate(t => LGApp.openParent(t), t);
   const h = await page.evaluate(() => document.documentElement.scrollHeight);
   if (h > 2600) longTabs.push(t + '=' + h);
 }
 check('UI gate: dashboard tabs stay short on a phone', longTabs.length === 0, longTabs.join(', '));
+check('grown-ups dashboard links to the parent website and privacy page (NAV-02)', await page.evaluate(() => {
+  const l = [...document.querySelectorAll('#parent .pnav a')].map(x => x.getAttribute('href'));
+  return l.includes('parents/') && l.includes('parents/#/privacy') && [...document.querySelectorAll('#parent .pnav a')].every(x => x.getBoundingClientRect().height >= 44);
+}));
 await shot('parent-phone', true);
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 

@@ -120,7 +120,7 @@
   function lastPlayed(p) { return Object.keys(p.days).filter(d => dayTotals(p, d)[0]).sort().pop(); }
 
   // ---------- Tabs ----------
-  const TABS = [['overview', 'Overview'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['settings', 'Settings']];
+  const TABS = [['overview', 'Overview'], ['rewards', 'Rewards'], ['letters', 'Letters'], ['sounds', 'Sounds'], ['words', 'Words'], ['numbers', 'Numbers'], ['shapes', 'Shapes'], ['trends', 'Trends'], ['checklist', 'K checklist'], ['children', 'Children'], ['settings', 'Settings']];
 
   function overview(p, app) {
     const w = weekStats(p, 0), lw = weekStats(p, 1), today = M.dayKey();
@@ -128,7 +128,10 @@
     const totalItems = LG_SKILLS.reduce((a, s) => a + M.allItems(s).length, 0);
     const delta = (a, b, unit = '') => { const d = a - b; return d === 0 ? '<span class="delta">same as last week</span>' : '<span class="delta ' + (d > 0 ? 'up' : 'down') + '">' + (d > 0 ? '▲ ' : '▼ ') + Math.abs(d) + unit + ' vs last week</span>'; };
     const E = window.LGEdition;
-    let h = (app && E ? E.verseHtml('card2') : '') + '<div class="tiles">';
+    const waiting = (p.earned || []).filter(e => !e.given);
+    let h = (app && E ? E.verseHtml('card2') : '');
+    if (waiting.length) h += '<div class="card2 rewardnote"><b>🎁 ' + esc(p.name || 'Your child') + ' earned ' + (waiting.length === 1 ? 'a reward' : waiting.length + ' rewards') + ':</b> ' + waiting.map(e => esc(e.prize) + ' (' + e.at + ' ⭐)').join(', ') + '. <button class="pbtn ghost" data-tab="rewards">Open Rewards</button></div>';
+    h += '<div class="tiles">';
     h += '<div class="tile"><div class="k">Days played</div><div class="v">' + w.played + '<small> of 7</small></div>' + delta(w.played, lw.played) + '</div>';
     h += '<div class="tile"><div class="k">Learning time</div><div class="v">' + Math.round(w.secs / 60) + '<small> min</small></div>' + delta(Math.round(w.secs / 60), Math.round(lw.secs / 60), ' min') + '</div>';
     h += '<div class="tile"><div class="k">First-try accuracy</div><div class="v">' + pct(w.c, w.a) + '</div><span class="delta">' + w.a + ' answers this week</span></div>';
@@ -225,6 +228,31 @@
     return h;
   }
 
+  // Real-world rewards: every 100 stars the child earns a prize the grown-up picks.
+  function rewards(p, app) {
+    const earned = (p.earned || []).slice().sort((a, b) => a.at - b.at), waiting = earned.filter(e => !e.given), given = earned.filter(e => e.given);
+    const nx = M.nextReward(p), plan = M.rewardPlan(p);
+    let h = '<div class="card2"><h3>How rewards work</h3><p class="small">Every correct answer earns a star. Every <b>' + M.REWARD_STEP + ' stars</b> your child gets a big celebration on screen and is told to come and show you, and it lands here for you to hand over.' +
+      ' Around ' + M.REWARD_STEP + ' stars is roughly a week of daily play.</p>';
+    h += '<p><b>Next:</b> ' + esc(nx.prize) + ' at ' + nx.at + ' ⭐ (' + nx.left + ' to go)</p>' + meter((M.REWARD_STEP - nx.left) / M.REWARD_STEP, '#f9a825') + '</div>';
+    h += '<div class="card2"><h3>Waiting to be given</h3>' + (waiting.length ? waiting.map(e => '<div class="kidrow"><span>🎁 <b>' + esc(e.prize) + '</b> <span class="muted small">' + e.at + ' stars · ' + new Date(e.t).toLocaleDateString() + '</span></span>' +
+      (app ? '<button class="pbtn" data-given="' + e.at + '">Mark as given</button>' : '') + '</div>').join('') : '<p class="muted small">Nothing waiting. Nice job keeping up!</p>') + '</div>';
+    if (given.length) h += '<div class="card2"><h3>Given</h3>' + given.map(e => '<div class="kidrow"><span>✅ ' + esc(e.prize) + ' <span class="muted small">' + e.at + ' stars · given ' + new Date(e.given).toLocaleDateString() + '</span></span></div>').join('') + '</div>';
+    if (app) {
+      const tiers = Object.entries(plan.tiers).sort((a, b) => a[0] - b[0]);
+      h += '<div class="card2"><h3>Choose the prizes</h3><p class="small">Pick what your child wins. Bigger prizes at special numbers replace the usual one.</p>' +
+        '<label class="fld">Usual prize every ' + M.REWARD_STEP + ' stars<input id="rwEvery" maxlength="40" value="' + esc(plan.every) + '"></label>' +
+        '<div class="fld">Special prizes<div id="rwTiers">' + tiers.map(([at, pr]) => tierRow(at, pr)).join('') + '</div>' +
+        '<button class="pbtn ghost" data-act="rwAdd">Add a special prize</button></div>' +
+        '<div class="row"><button class="pbtn" data-act="rwSave">Save prizes</button><button class="pbtn ghost" data-act="rwDefault">Use suggested prizes</button></div><p id="rwMsg" class="small"></p></div>';
+    }
+    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every 10 stars still wins a theme prize.</li></ul></div>';
+    return h;
+  }
+  function tierRow(at, pr) {
+    return '<div class="row tier"><input class="rwAt" type="number" min="100" step="100" value="' + esc(at) + '" aria-label="Stars"> <span class="muted small">stars</span><input class="rwPrize" maxlength="40" value="' + esc(pr) + '" aria-label="Prize"><button class="pbtn ghost danger" data-act="rwDel">✕</button></div>';
+  }
+
   function settings(p, app) {
     if (!app) return '<p class="muted">Settings are changed on the child\'s tablet.</p>';
     const store = app.store, C = window.LGCloud;
@@ -234,11 +262,7 @@
     h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Sound effects<div class="seg"><button data-sound="1" class="' + (p.settings.sound !== false ? 'on' : '') + '">On</button><button data-sound="0" class="' + (p.settings.sound === false ? 'on' : '') + '">Off</button></div></div></div>';
-    h += '<div class="card2"><h3>Children on this tablet</h3><div class="kids">' + Object.values(store.profiles).map(k => {
-      const t = M.THEMES[k.theme] || M.THEMES.cars;
-      return '<div class="kidrow"><span>' + art(t.mascot) + ' ' + esc(k.name || 'Player') + (k.id === p.id ? ' <span class="muted small">(playing now)</span>' : '') + '</span>' +
-        (k.id === p.id ? '' : '<button class="pbtn ghost" data-switch="' + k.id + '">Switch</button><button class="pbtn ghost danger" data-remove="' + k.id + '">Remove</button>') + '</div>';
-    }).join('') + '</div><div class="row"><input id="newKid" maxlength="20" placeholder="Add a child: first name"><button class="pbtn" data-act="add">Add</button></div></div>';
+    h += '<div class="card2"><h3>Children on this tablet</h3><p class="small">' + Object.keys(store.profiles).length + ' on this tablet. Add, rename, reset or remove a child in the Children tab.</p><button class="pbtn ghost" data-tab="children">Manage children</button></div>';
     const E = window.LGEdition;
     if (E) {
       h += '<div class="card2"><h3>Edition</h3><p class="small">The look of the grown-ups screens and a few words on the home screen, for the whole family. Games and progress are the same in every edition.</p>' + E.pickerHtml();
@@ -246,32 +270,92 @@
       h += '</div>';
     }
     h += '<div class="card2"><h3>Parent account</h3><div id="cloudBox">' + cloudBox(p, C) + '</div></div>';
-    h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button><button class="pbtn ghost danger" data-act="reset">Reset this child\'s progress</button></div></div>';
+    h += '<div class="card2"><h3>Your data</h3><p class="small">Progress is saved on this tablet. No ads, no tracking, and nothing leaves the tablet unless you sign in to a parent account.</p><div class="row"><button class="pbtn ghost" data-act="export">Download progress (JSON)</button></div></div>';
     return h;
   }
+
+  // Children on this tablet: every profile with play-as, rename, reset and remove, each destructive step confirmed
+  // in place (MGMT-06). Same pattern as ABCmouse's Parent Section and Khan Academy Kids' parent area.
+  let confirmKid = null; // { id, act } while a confirm panel is open
+  const same = (a, b) => (a.name || '').trim().toLowerCase() === (b.name || '').trim().toLowerCase();
+  function childrenTab(p, app) {
+    const kids = Object.values(app.store.profiles), only = kids.length < 2;
+    const dupIds = kids.filter(k => k.name && kids.some(o => o !== k && same(o, k))).map(k => k.id);
+    let h = '<p class="muted">Every child who plays on this tablet. Tap <b>Play as</b> to hand the tablet to that child.</p>';
+    if (dupIds.length) h += '<div class="card2 warn2" role="status"><b>Two profiles have the same name.</b> If one was made by mistake, keep the one with more stars and remove the other.</div>';
+    h += kids.map(k => {
+      const t = M.THEMES[k.theme] || M.THEMES.cars, last = lastPlayed(k), started = Object.values(k.skills || {}).filter(s => Object.keys(s.items || {}).length).length;
+      const facts = [esc(t.label) + ' theme', k.stars + ' ⭐', started + ' skill' + (started === 1 ? '' : 's') + ' started', last ? 'last played ' + esc(last) : 'not played yet', k.created ? 'added ' + esc(k.created) : '', k.cloudId ? 'synced to the parent account' : ''].filter(Boolean);
+      let row = '<div class="card2 kidcard' + (dupIds.includes(k.id) ? ' dup' : '') + '" data-kid="' + k.id + '"><div class="sh"><span class="av">' + art(t.mascot) + '</span><div class="grow"><h3>' + esc(k.name || 'Player') +
+        (k.id === p.id ? ' <span class="badge b-ok">Playing now</span>' : '') + (dupIds.includes(k.id) ? ' <span class="badge b-mid">Same name</span>' : '') + '</h3><div class="muted small">' + facts.join(' · ') + '</div></div></div>';
+      const c = confirmKid && confirmKid.id === k.id ? confirmKid.act : null;
+      if (c === 'rename') {
+        row += '<div class="row"><label class="sr" for="rn-' + k.id + '">New name</label><input id="rn-' + k.id + '" class="rename" maxlength="20" value="' + esc(k.name) + '"><button class="pbtn" data-kact="rename-ok" data-id="' + k.id + '">Save name</button><button class="pbtn ghost" data-kact="cancel">Cancel</button></div>';
+      } else if (c === 'reset' || c === 'remove') {
+        const n = esc(k.name || 'this child');
+        row += '<div class="confirm2" role="alertdialog" aria-label="Confirm"><p><b>' + (c === 'reset' ? 'Reset ' + n + '\'s progress?' : 'Remove ' + n + ' from this tablet?') + '</b> ' +
+          (c === 'reset' ? 'Skills, stars, prizes and history start over. The name and theme stay.' : 'Their stars and progress on this tablet are erased.') +
+          (k.cloudId ? (c === 'reset' ? ' Their copy on your parent account is reset too.' : ' Their copy on your parent account stays; delete it on the parent website under Manage children.') : '') + ' This can\'t be undone.</p>' +
+          '<button class="pbtn danger-solid" data-kact="' + c + '-ok" data-id="' + k.id + '">' + (c === 'reset' ? 'Yes, reset' : 'Yes, remove') + '</button><button class="pbtn ghost" data-kact="cancel">Cancel</button><p class="small" id="kMsg"></p></div>';
+      } else {
+        row += '<div class="row">' + (k.id === p.id ? '' : '<button class="pbtn" data-kact="play" data-id="' + k.id + '">Play as ' + esc(k.name || 'Player') + '</button>') +
+          '<button class="pbtn ghost" data-kact="rename" data-id="' + k.id + '">Rename</button><button class="pbtn ghost" data-kact="reset" data-id="' + k.id + '">Reset progress</button>' +
+          (only ? '' : '<button class="pbtn ghost danger" data-kact="remove" data-id="' + k.id + '">Remove</button>') + '</div>';
+      }
+      return row + '</div>';
+    }).join('');
+    h += '<div class="card2"><h3>Add a child</h3><div class="row"><label class="sr" for="newKid">First name</label><input id="newKid" maxlength="20" placeholder="First name or nickname"><button class="pbtn" data-act="add">Add</button></div>' +
+      (only ? '<p class="muted small">You can remove a child once there are two or more. To start one child over, use Reset progress.</p>' : '') + '</div>';
+    h += '<div class="card2"><p class="small">Children on your parent account (all devices) are managed on the <a href="' + PARENT_URL + '#/children">parent website</a> under Manage children.</p></div>';
+    return h;
+  }
+  function wireChildren(el, app, again) {
+    el.querySelectorAll('[data-kact]').forEach(b => {
+      b.onclick = async () => {
+        const id = b.dataset.id, act = b.dataset.kact;
+        if (act === 'cancel') { confirmKid = null; return again(); }
+        if (act === 'play') { confirmKid = null; app.switchProfile(id); app.applyTheme(); return app.goHome(); }
+        if (act === 'rename' || act === 'reset' || act === 'remove') { confirmKid = { id, act }; again(); const f = el.querySelector('.rename, .confirm2 .pbtn'); if (f) f.focus(); return; }
+        if (act === 'rename-ok') { const v = el.querySelector('#rn-' + id).value.trim().slice(0, 20); if (v) app.renameProfile(id, v); confirmKid = null; return again(); }
+        if (act === 'reset-ok') { b.disabled = true; try { await app.resetProfile(id); } catch (e) { /* local reset still done */ } confirmKid = null; return again(); }
+        if (act === 'remove-ok') { app.removeProfile(id); confirmKid = null; app.applyTheme(); return again(); }
+      };
+    });
+  }
+  // Apple logo for the Sign in with Apple button (Apple's style: black button, white logo).
+  const APPLE_LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
   function cloudBox(p, C) {
     if (!C || !C.enabled || !C.enabled()) return '<p class="small">Parent accounts are not switched on yet. When they are, you can sign in here to see progress on the parent website from any phone or computer and keep it safe if the tablet is lost.</p><a class="pbtn ghost" href="' + PARENT_URL + '">Open the parent website</a>';
     const s = C.session();
     if (!s) {
-      const native = window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform();
-      if (native) return '<p class="small">Parent sign-in works in the web version of Learning Garage for now. Open <a href="' + PARENT_URL + '">the parent website</a> to see progress.</p>';
-      return '<p class="small">Sign in with your Google account to back up progress and see it on the parent website. New here? Signing in creates your free parent account.</p><button class="pbtn" data-act="signin">Sign in with Google</button><p id="cMsg" class="small"></p>';
+      const Cap = window.Capacitor, native = Cap && Cap.isNativePlatform && Cap.isNativePlatform();
+      const cfg = window.LG_CONFIG || {};
+      // In the phone/tablet apps, Google sign-in needs the app's OAuth client IDs (docs/STORE-RELEASE.md P2, A4).
+      const googleOk = !native || (cfg.googleWebClientId && (Cap.getPlatform() !== 'ios' || cfg.googleIosClientId));
+      const appleOk = !!(C.appleAvailable && C.appleAvailable());
+      const apple = appleOk ? '<button class="pbtn apple" data-act="signin-apple">' + APPLE_LOGO + ' Sign in with Apple</button>' : '';
+      if (native && !googleOk && appleOk) return '<p class="small">Sign in to back up progress and see it on the parent website. New here? Signing in creates your free parent account.</p>' + apple + '<p id="cMsg" class="small"></p>';
+      if (native && !googleOk) return '<p class="small">Parent sign-in works in the web version of Learning Garage for now. Open <a href="' + PARENT_URL + '">the parent website</a> to see progress.</p>';
+      return '<p class="small">Sign in with your Google account to back up progress and see it on the parent website. New here? Signing in creates your free parent account.</p><button class="pbtn" data-act="signin">Sign in with Google</button> ' + apple + '<p id="cMsg" class="small"></p>';
     }
     let h = '<p class="small">Signed in' + (s.user && s.user.email ? ' as <b>' + esc(s.user.email) + '</b>' : '') + '. ' + (p.cloudId ? 'This child is linked and syncs automatically.' : 'Link this child to a child on your account:') + '</p>';
     if (!p.cloudId) h += '<div id="cKids" class="kids"><p class="muted small">Loading…</p></div><button class="pbtn ghost" data-act="cnew">Add this child to my account</button>';
     else h += '<button class="pbtn ghost" data-act="csync">Sync now</button> <button class="pbtn ghost" data-act="cunlink">Unlink</button>';
-    return h + ' <button class="pbtn ghost" data-act="signout">Sign out</button><p id="cMsg" class="small"></p>';
+    return h + ' <button class="pbtn ghost" data-act="signout">Sign out</button> <button class="pbtn ghost danger" data-act="cdelete">Delete my account</button><p id="cMsg" class="small"></p>';
   }
 
   function render(el, p, opts = {}) {
     const tab = opts.tab || 'overview', app = opts.app;
     const t = M.THEMES[p.theme] || M.THEMES.cars;
-    let h = '<div class="dash"><div class="dhead"><span class="av">' + art(t.mascot) + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div></div>';
-    h += '<nav class="tabs">' + TABS.filter(x => app || x[0] !== 'settings').map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
+    let h = '<div class="dash"><div class="dhead"><span class="av">' + art(t.mascot) + '</span><div><h2>' + esc(p.name || 'Your child') + '</h2><div class="muted small">Kindergarten (ages 5 to 6) · ' + esc(t.label) + ' theme</div></div>' +
+      (app ? '<button class="pbtn ghost dmanage" data-tab="children">' + (Object.keys(app.store.profiles).length > 1 ? 'Switch or manage children' : 'Manage children') + '</button>' : '') + '</div>';
+    h += '<nav class="tabs">' + TABS.filter(x => app || (x[0] !== 'settings' && x[0] !== 'children')).map(([id, l]) => '<button data-tab="' + id + '" class="' + (id === tab ? 'on' : '') + '">' + l + '</button>').join('') + '</nav><div class="tabbody">';
     if (tab === 'overview') h += overview(p, app);
     else if (tab === 'trends') h += trends(p);
+    else if (tab === 'rewards') h += rewards(p, app);
     else if (tab === 'checklist') h += checklist(p);
     else if (tab === 'settings') h += settings(p, app);
+    else if (tab === 'children') h += childrenTab(p, app);
     else h += strandTab(p, tab);
     h += '</div></div>';
     el.innerHTML = h;
@@ -280,11 +364,26 @@
     if (!app) return;
     wire(el, app, again);
     if (tab === 'settings') loadCloudKids(el, app, again);
+    if (tab === 'children') wireChildren(el, app, again);
   }
 
   function wire(el, app, again) {
     const on = (sel, fn) => el.querySelectorAll(sel).forEach(b => { b.onclick = () => fn(b); });
     on('[data-act="checkup"]', () => app.startCheckup());
+    on('[data-given]', b => { M.markGiven(app.state, +b.dataset.given); app.save(); app.sync(true); again(); });
+    on('[data-act="rwAdd"]', () => { el.querySelector('#rwTiers').insertAdjacentHTML('beforeend', tierRow('', '')); on('[data-act="rwDel"]', d => d.closest('.tier').remove()); });
+    on('[data-act="rwDel"]', d => d.closest('.tier').remove());
+    on('[data-act="rwSave"]', () => {
+      const tiers = {};
+      el.querySelectorAll('#rwTiers .tier').forEach(r => {
+        const at = Math.round(+r.querySelector('.rwAt').value / M.REWARD_STEP) * M.REWARD_STEP, pr = r.querySelector('.rwPrize').value.trim().slice(0, 40);
+        if (at >= M.REWARD_STEP && pr) tiers[String(at)] = pr;
+      });
+      app.state.settings.rewards = { every: el.querySelector('#rwEvery').value.trim().slice(0, 40) || M.DEFAULT_REWARDS.every, tiers };
+      app.updateProfile({}); again();
+      const msg = el.querySelector('#rwMsg'); if (msg) msg.textContent = 'Saved.';
+    });
+    on('[data-act="rwDefault"]', () => { delete app.state.settings.rewards; app.updateProfile({}); again(); });
     on('[data-act="name"]', () => { app.updateProfile({ name: el.querySelector('#setName').value.trim().slice(0, 20) }); again(); });
     on('[data-theme]', b => { app.updateProfile({ theme: b.dataset.theme }); again(); });
     on('[data-len]', b => { app.state.settings.driveLen = b.dataset.len; app.updateProfile({}); again(); });
@@ -292,10 +391,7 @@
     on('button[data-edition]', b => { window.LGEdition.set(b.dataset.edition); app.applyTheme(); again(); });
     on('[data-verse]', b => { window.LGEdition.setVerse(b.dataset.verse === '1'); again(); });
     on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
-    on('[data-switch]', b => { app.switchProfile(b.dataset.switch); app.applyTheme(); again(); });
-    on('[data-remove]', b => { if (b.dataset.armed) { app.removeProfile(b.dataset.remove); again(); } else { b.dataset.armed = 1; b.textContent = 'Tap again to remove'; } });
-    on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again(); });
-    on('[data-act="reset"]', b => { if (b.dataset.armed) { app.resetProfile(); again('overview'); } else { b.dataset.armed = 1; b.textContent = 'Tap again to erase this child\'s progress'; } });
+    on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again('children'); });
     on('[data-act="export"]', () => {
       const blob = new Blob([JSON.stringify(app.state, null, 1)], { type: 'application/json' });
       const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'learning-garage-progress-' + M.dayKey() + '.json'; a.click();
@@ -304,7 +400,13 @@
     const C = window.LGCloud, msg = t => { const m = el.querySelector('#cMsg'); if (m) m.textContent = t; };
     const run = async (fn, okText) => { try { msg('Working…'); await fn(); msg(okText || ''); again(); } catch (e) { msg(e.message || 'Something went wrong.'); } };
     on('[data-act="signin"]', () => run(() => C.signInWithGoogle()));
+    on('[data-act="signin-apple"]', () => run(() => C.signInWithApple()));
     on('[data-act="signout"]', () => run(() => C.signOut()));
+    // App Store rule 5.1.1(v): an app that lets parents create an account must let them delete it in the app too.
+    on('[data-act="cdelete"]', b => {
+      if (!b.dataset.armed) { b.dataset.armed = 1; b.textContent = 'Tap again to delete your account, every child on it and all synced progress'; return; }
+      run(async () => { await C.deleteMyAccount(); delete app.state.cloudId; app.save(); }, 'Your account was deleted.');
+    });
     on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
     on('[data-act="cnew"]', () => run(async () => {

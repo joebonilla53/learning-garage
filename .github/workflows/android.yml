@@ -3,6 +3,8 @@ name: android
 # Every run: an installable APK as a build artifact. Pushes to main: also published as a GitHub Release,
 # so the tablet can download it from .../releases/latest/download/learning-garage.apk
 # If the ANDROID_UPLOAD_* secrets are set, the AAB for Google Play is signed with that private upload key.
+# If PLAY_SERVICE_ACCOUNT_JSON is set too, each main push also sends that AAB to the Play Console internal testing track
+# as a draft release (docs/STORE-RELEASE.md, step P6). The very first AAB must be uploaded by hand in Play Console.
 on:
   pull_request:
   push:
@@ -17,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    env:
+      PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,7 +32,7 @@ jobs:
           java-version: 21
       # The runner image already has the Android SDK (ANDROID_HOME); Gradle fetches any missing platform.
       - run: npm install
-      - run: npm run build:web && npx cap sync android
+      - run: npm run build:web && npx cap sync android && node scripts/native-config.mjs
       - name: Upload key (optional, for Google Play)
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
@@ -62,5 +66,14 @@ jobs:
         run: |
           gh release create "android-1.0.${{ github.run_number }}" dist/learning-garage.apk \
             --repo "${{ github.repository }}" --target "${{ github.sha }}" --latest \
-            --title "Learning Garage for Android tablets 1.0.${{ github.run_number }}" \
-            --notes "Install on an Android or Fire tablet: open https://github.com/${{ github.repository }}/releases/latest/download/learning-garage.apk on the tablet, then allow installing from the browser when asked. Installing a newer one keeps progress. Built from ${{ github.sha }}."
+            --title "Learning Garage for Android 1.0.${{ github.run_number }}" \
+            --notes "Install on an Android phone, Android tablet or Fire tablet: open https://github.com/${{ github.repository }}/releases/latest/download/learning-garage.apk on the device, then allow installing from the browser when asked. Installing a newer one keeps progress. Built from ${{ github.sha }}."
+      - name: Send the AAB to Google Play internal testing (main only, when the Play secrets are set)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && env.PLAY_JSON != '' && env.UPLOAD_KEYSTORE_PATH != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: info.leadthewaylogistics.learninggarage
+          releaseFiles: dist/learning-garage-play.aab
+          track: internal
+          status: ${{ vars.PLAY_RELEASE_STATUS || 'draft' }}

@@ -53,6 +53,8 @@ Go to <https://console.firebase.google.com> and sign in with **bonillajoe@gmail.
 3. Choose **Start in production mode** → **Create**.
 4. Open the **Rules** tab, replace everything with the contents of [`firebase/firestore.rules`](../firebase/firestore.rules), and click **Publish**.
 
+**When the rules change** (for example family sharing, December 2026), paste the new `firebase/firestore.rules` into the Rules tab and **Publish** again, before or right after the change goes live.
+
 ## 7. Check it works
 1. Open <https://learn.leadthewaylogistics.info/parents/> (after the config change is live, about a minute after it lands on `main`).
 2. The welcome card should say **Sign in with Google**. Tick the parent/guardian box and sign in.
@@ -69,7 +71,8 @@ GitHub may flag the `apiKey` in `shared/config.js`. A Firebase web API key is me
 4. In GitHub, close the secret-scanning alert as "used in tests"/"false positive" once restricted.
 
 ## Notes
-- **Data layout**: `parents/{uid}` (family preferences), `parents/{uid}/children/{childId}` (profile, settings, app state),
+- **Family sharing**: Account → Family sharing → enter the other parent's Google email → Invite. When they sign in on the parent website with that Google account, they see and manage the same children. The owner can remove them; they can stop sharing. Stored as `invites/{email}` (pending) and `members` on the family document.
+- **Data layout**: `parents/{uid}` (family preferences, members, pending invites), `parents/{uid}/children/{childId}` (profile, settings, app state),
   and under each child `skill_progress/{skillId}` and `daily_activity/{YYYY-MM-DD}`. Only the signed-in parent can reach their own documents.
 - **Deleting an account** (Parent site → Account) removes every child, all progress and the Google sign-in for this app. Google may ask you to pick your account again first.
 - **Android/iPad apps**: the native apps can't use Google sign-in yet (it needs a native Firebase plugin); they show a link to the parent website instead. The web version on the tablet (Add to Home screen) signs in normally.

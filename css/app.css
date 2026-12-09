@@ -138,6 +138,9 @@ h1 { font-size: 2.3rem; text-align:center; margin: 4px 0 10px; font-weight: 900;
 body[data-screen="parent"] { background: #f4f6fa; color: #1a2233; }
 body[data-screen="parent"] .home-btn { background: #e3e8f0; color: #1a2233; }
 .ptitle { font-weight: 800; font-size: 1.2rem; }
+.pnav { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.pnav a { color: #1a2233; text-decoration: none; font-weight: 700; padding: 10px 12px; min-height: 44px; display: inline-flex; align-items: center; border-radius: 12px; }
+.pnav a:hover { background: #e3e8f0; }
 .dash { font-family: -apple-system, "Segoe UI", Roboto, Arial, sans-serif; font-size: 16px; line-height: 1.45; }
 .dhead { display:flex; align-items:center; gap: 14px; margin: 4px 0 12px; }
 .dhead .av { font-size: 2.6rem; background:#fff; border-radius: 50%; width: 64px; height: 64px; display:flex; align-items:center; justify-content:center; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
@@ -168,6 +171,7 @@ body[data-screen="parent"] .home-btn { background: #e3e8f0; color: #1a2233; }
 .pbtn { display:inline-block; background:#1a56c4; color:#fff; border:none; border-radius: 10px; padding: 12px 18px; font-size: 1rem; font-weight: 700; cursor:pointer; text-decoration:none; min-height: 44px; margin: 4px 4px 4px 0; }
 .pbtn.ghost { background:#eef2f8; color:#1a56c4; }
 .pbtn.danger { color: #b3261e; }
+.pbtn.apple { background:#000; color:#fff; display:inline-flex; align-items:center; gap:6px; }
 .sh { display:grid; grid-template-columns: 44px 1fr 60px; gap: 10px; align-items:start; margin-bottom: 8px; }
 .sh .ico { font-size: 1.8rem; }
 .chips { display:flex; flex-wrap:wrap; gap: 6px; margin: 8px 0; }
@@ -286,3 +290,57 @@ body[data-theme="street"] .celebrate .big { font-size: 7rem; }
 .part.locked .pp { color: #ffd54f; }
 .part.wrong { animation: shake .4s; border-color: #ff5252; }
 @media (min-width: 700px) and (min-height: 1000px) { .part { font-size: 4.2rem; } .part .pn, .part .pp { font-size: 1.1rem; } .shop-car { font-size: 10rem; } }
+
+/* ---------- Every 100 stars: real-world reward party ---------- */
+.next-reward { text-align:center; font-size: 1.05rem; font-weight: 700; margin: -4px 0 6px; color: rgba(255,255,255,.9); }
+.next-reward b { color: #ffd54f; }
+.confetti.big { z-index: 45; font-size: 2.6rem; animation-duration: 1.2s; }
+.milestone { position: fixed; inset: 0; z-index: 40; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding: 24px;
+  background: radial-gradient(circle at 50% 38%, #8a5a12, #5a1f10 32%, #0a081e 72%); animation: fadein .3s; }
+.milestone[hidden] { display:none; }
+.milestone .mstar { font-size: 6rem; animation: spinin 1.2s ease-out, pulse 1.6s 1.2s ease-in-out infinite; line-height: 1; }
+.milestone .mnum { font-size: 8rem; font-weight: 900; line-height: .95; color: #fff; text-shadow: 0 0 20px #ffd54f, 0 6px 0 rgba(0,0,0,.35); animation: zoom 1s; }
+.milestone .mlabel { font-size: 2.4rem; font-weight: 900; letter-spacing: 6px; color: #ffd54f; }
+.milestone .mbadge { margin: 14px 0 6px; font-size: 1.6rem; font-weight: 900; background: rgba(0,0,0,.35); border: 2px solid #ffd54f; border-radius: 30px; padding: 8px 22px; }
+.milestone .mwon { font-size: 1.4rem; margin-top: 10px; }
+.milestone .mprize { font-size: 2.6rem; font-weight: 900; color: #fff; background: linear-gradient(135deg, #ff6d00, #d50000); border-radius: 22px; padding: 10px 26px; margin: 8px 0; box-shadow: 0 0 30px rgba(255,109,0,.6); }
+.milestone .mcash { font-size: 1.5rem; font-weight: 900; color: #7CFF6B; text-shadow: 0 0 10px rgba(124,255,107,.6); }
+.milestone .mhint { font-size: 1.5rem; margin: 8px 0 10px; }
+.milestone .btn { max-width: 360px; }
+.milestone .btn:disabled { opacity: .45; }
+@keyframes spinin { from { transform: scale(0) rotate(-540deg); } to { transform: none; } }
+.rewardnote { background: #fff8e1; border: 2px solid #ffd54f; }
+.tier .rwAt { width: 90px; }
+.tier .rwPrize { flex: 1; min-width: 160px; }
+/* Kids' menu (NAV-04): a bottom bar with big icon buttons, the way Khan Academy Kids and Duolingo keep the main places one tap away.
+   Hidden during a game and in the grown-ups area. Every button is at least 64px tall for small fingers. */
+.kidnav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; display: flex; justify-content: center; gap: 4px;
+  padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); background: rgba(10, 16, 32, .92); backdrop-filter: blur(6px); box-shadow: 0 -2px 10px rgba(0,0,0,.25); }
+.kidnav[hidden] { display: none; }
+.kidnav button { flex: 1; max-width: 140px; min-height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  background: none; border: none; border-radius: 16px; color: #fff; cursor: pointer; font: inherit; padding: 4px 2px; }
+.kidnav button[hidden] { display: none; }
+.kidnav .ico { font-size: 1.8rem; line-height: 1; }
+.kidnav .lbl { font-size: .85rem; font-weight: 700; opacity: .9; white-space: nowrap; }
+.kidnav button[aria-current="page"] { background: rgba(255,255,255,.18); box-shadow: inset 0 -3px 0 var(--accent, #ffd23f); }
+.kidnav button:active { transform: scale(.96); }
+.kidnav .grown .lbl { opacity: .7; }
+body.with-nav .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom)); }
+.parent-link.dark { color: #fff; }
+.home-btn.exit { width: auto; padding: 0 16px; font-size: 1.1rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+.home-btn.exit span[aria-hidden] { font-size: 1.6rem; }
+
+/* Grown-ups > Children (MGMT-06) */
+.dhead .dmanage { margin-left: auto; }
+.kidcard .sh { display: flex; align-items: center; gap: 12px; }
+.kidcard .av { font-size: 2.2rem; width: 52px; height: 52px; display: flex; align-items: center; justify-content: center; background: #f4f6fa; border-radius: 50%; flex: none; }
+.kidcard .grow { flex: 1; min-width: 0; }
+.kidcard h3 { margin: 0 0 2px; }
+.kidcard .row { margin-top: 10px; }
+.kidcard.dup { outline: 2px solid #f0c75a; }
+.kidcard input.rename { flex: 1; min-width: 160px; min-height: 44px; font-size: 1rem; padding: 8px 10px; border: 1px solid #c9d2e0; border-radius: 10px; }
+.confirm2 { margin-top: 10px; background: #fff4f3; border: 1px solid #f2b8b1; border-radius: 12px; padding: 10px 12px; }
+.confirm2 p { margin: 0 0 8px; }
+.pbtn.danger-solid { background: #b3261e; color: #fff; }
+.warn2 { background: #fff6e0; border: 1px solid #f0d58a; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
