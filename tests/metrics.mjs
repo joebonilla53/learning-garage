@@ -206,6 +206,15 @@ for (const dev of [true, false]) {
     const txt = await page.evaluate(() => document.querySelector('main').textContent);
     check('dashboard page: the developer sees users, time, modules and sources', /Users \(installs\)/.test(txt) && /Retention/.test(txt) && /Letters/.test(txt) && /share-copy/.test(txt) && /street/.test(txt), txt.slice(0, 120));
     check('dashboard page: CSV download is offered and the page has no errors', await page.evaluate(() => !document.getElementById('csv').disabled) && !errors.length, errors.join(' | '));
+    // Firestore caps one query at 10,000 documents: the dashboard reads more than that in pages.
+    const many = await page.evaluate(async () => {
+      const d = new Date(), day = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const st = JSON.parse(localStorage.getItem('__fakeFb'));
+      for (let k = 0; k < 10050; k++) st.docs['usage/m' + String(k).padStart(5, '0')] = { i: 'i' + (k % 40), s: 's', n: 1, area: 'kids', day, first: day, secs: 1, ev: {} };
+      localStorage.setItem('__fakeFb', JSON.stringify(st));
+      return (await LGCloud.getUsage(day)).length;
+    });
+    check('dashboard page: reads more than 10,000 beats in pages (Firestore query limit)', many === 10052, String(many));
     check('dashboard page: is hidden from search engines', await page.evaluate(() => /noindex/.test(document.querySelector('meta[name=robots]').content)));
   } else {
     await page.waitForSelector('text=Not allowed', { timeout: 6000 }).catch(() => {});

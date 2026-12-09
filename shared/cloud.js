@@ -390,8 +390,18 @@
   async function getUsage(sinceDay, max) {
     var s = await load();
     if (!s.auth.currentUser) throw CloudError('Please sign in', 401, 'signed_out');
-    var q = s.F.query(s.F.collection(s.db, 'usage'), s.F.where('day', '>=', sinceDay), s.F.orderBy('day'), s.F.limit(max || 50000));
-    return (await guard(s.F.getDocs(q))).docs.map(function (d) { return d.data(); });
+    // Firestore allows at most 10,000 per query, so read in pages of 10,000 (ordered by day, then document id).
+    var col = s.F.collection(s.db, 'usage'), out = [], last = null, PAGE = 10000, cap = max || 200000;
+    while (out.length < cap) {
+      var parts = [col, s.F.where('day', '>=', sinceDay), s.F.orderBy('day'), s.F.orderBy(s.F.documentId())];
+      if (last) parts.push(s.F.startAfter(last));
+      parts.push(s.F.limit(PAGE));
+      var page = (await guard(s.F.getDocs(s.F.query.apply(null, parts)))).docs;
+      page.forEach(function (d) { out.push(d.data()); });
+      if (page.length < PAGE) break;
+      last = page[page.length - 1];
+    }
+    return out;
   }
   // Deletes every child and all progress, the parent's document, then the sign-in itself.
   // A parent who joined someone else's family only leaves it: the family's children stay for the other parent.
