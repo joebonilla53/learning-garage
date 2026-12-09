@@ -59,12 +59,41 @@
       const el = $('#strand-' + s.id + ' .meter > div');
       if (el) el.style.width = Math.round(M.strandMastery(state, s.id) * 100) + '%';
     });
+    renderMissions();
     const sight = state.skills['words.sight'];
     $('#raceBadge').hidden = !(sight && raceReady());
     $('#rest').hidden = !quietNow();
     show('home');
     if (!silent) A.speak('Hi ' + kid() + '! What do you want to play?');
     sync();
+  }
+  // Pit Crew missions on the home screen: three chips; tap one to hear it, tap a strand mission to go play it.
+  function renderMissions() {
+    const box = $('#missions'); if (!box) return;
+    const list = M.missionsFor(state);
+    box.innerHTML = '<span class="mlabel2">' + (theme().tuneShop || state.theme === 'cars' ? '🧰 Pit Crew jobs' : '🎯 Missions') + '</span>' + list.map(m =>
+      '<button class="mission' + (m.paid || m.met ? ' done' : '') + '" data-mission="' + m.id + '" aria-label="' + esc(m.text) + '"><span class="mi">' + (m.paid || m.met ? '✅' : m.icon) + '</span>' +
+      '<span class="mbar"><i style="width:' + Math.round(m.have / m.need * 100) + '%"></i></span></button>').join('');
+    $$('#missions .mission').forEach(b => { b.onclick = () => {
+      const m = M.missionsFor(state).find(x => x.id === b.dataset.mission);
+      A.sfx.tap();
+      if (m.paid) return A.speak('Done! ' + m.text + '. Great job!');
+      A.speak(m.text + '. ' + (m.need > 1 ? 'You have ' + m.have + ' of ' + m.need + '.' : '') + ' Each job gives ' + M.MISSION_STARS + ' bonus stars!');
+      if (m.strand) later(() => openStrand(m.strand), 2600);
+      if (m.id === 'drive') later(startDrive, 2200);
+    }; });
+  }
+  // Pays finished missions and shows the celebration. Returns true when it showed one.
+  function checkMissions(then) {
+    const r = M.claimMissions(state);
+    if (!r) return then && then();
+    save(); refreshStars();
+    const m = r.paid[0];
+    celebrate(r.all ? '🏆' : m.icon, r.all ? 'All jobs done!' : 'Job done!', (r.all ? 'Pit Crew chief! ' : m.text + '! ') + '+' + r.stars + ' ⭐', () => {
+      if (r.prizes.length) return prize(r.prizes[0], then);
+      if (then) then();
+    });
+    return true;
   }
   function raceReady() {
     const st = M.skillState(state, 'words.sight');
@@ -100,7 +129,10 @@
   const KID_LABEL = { 'letters.names': 'Letter names', 'letters.lowercase': 'Little letters', 'letters.sounds': 'Letter sounds', 'sounds.rhyme': 'Rhyme time',
     'sounds.first': 'First sounds', 'sounds.syllables': 'Clap it', 'sounds.blend': 'Word mixer', 'words.sight': 'Sight words', 'words.cvc': 'Read it!',
     'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
-    'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns' };
+    'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns',
+    'shapes.puzzle': 'Puzzle pieces', 'feelings.faces': 'Feeling faces', 'feelings.stories': 'How would you feel?', 'feelings.kind': 'Kind choices',
+    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Push and ramps',
+    'music.beat': 'Echo beats', 'music.sounds': 'Sound detective' };
   const kidLabel = s => KID_LABEL[s.id] || s.label;
 
   // ---------- Sessions ----------
@@ -123,7 +155,8 @@
     const len = driveLength(), today = M.dayKey(), playedToday = (state.days[today] || { sk: {} }).sk;
     const focus = (state.cloudSettings && state.cloudSettings.focus_areas) || [];
     const strands = ['letters', 'sounds', 'words', 'numbers'];
-    const per = {}; strands.forEach(s => { per[s] = Math.floor((len - 2) / 4); });
+    // Two "explore" stops (Feelings, Wonder or Music) keep every drive fresh; the core four share the rest.
+    const per = {}; strands.forEach(s => { per[s] = Math.max(1, Math.floor((len - 4) / 4)); });
     focus.forEach(f => { const s = LG_SKILL[f] ? LG_SKILL[f].strand : f; if (per[s] !== undefined) per[s] += 2; });
     const plan = [];
     strands.forEach(sid => {
@@ -144,7 +177,14 @@
       const skills = n >= 5 && chosen[1] ? [chosen[0], chosen[1]] : [chosen[0]];
       for (let k = 0; k < n; k++) plan.push({ skill: skills[k % skills.length].id });
     });
-    // Order: letters, sounds, words, numbers; then reviews.
+    const explore = LG_STRANDS.filter(s => s.explore).map(s => s.id);
+    const leastPlayed = explore.map(sid => [sid, LG_SKILLS.filter(k => k.strand === sid).reduce((a, k) => a + (state.skills[k.id] ? Object.keys(state.skills[k.id].items).length : 0), 0) + Math.random() * 3])
+      .sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    leastPlayed.slice(0, 2).forEach(sid => {
+      const cands = LG_SKILLS.filter(s => s.strand === sid && M.isReady(state, s.id) && M.skillMastery(state, s.id) < 0.95);
+      if (cands.length) plan.push({ skill: pick(cands).id, explore: true });
+    });
+    // Order: letters, sounds, words, numbers, explore stops; then reviews.
     const due = [];
     LG_SKILLS.forEach(s => { const st = state.skills[s.id]; if (!st) return; Object.entries(st.items).forEach(([k, it]) => { if (it.b >= 2 && M.isDue(it, today)) due.push({ skill: s.id, item: k, review: true }); }); });
     shuffle(due).slice(0, len - plan.length).forEach(d => plan.push(d));
@@ -173,8 +213,10 @@
     const plan = [];
     LG_STRANDS.forEach(strand => {
       let skills = LG_SKILLS.filter(s => s.strand === strand.id && state.skills[s.id] && Object.keys(state.skills[s.id].items).length);
+      // Explore areas (Feelings, Wonder, Music) join the check-up with 2 questions once the child has played them.
+      if (strand.explore && !skills.length) return;
       if (!skills.length) skills = LG_SKILLS.filter(s => s.strand === strand.id && M.isReady(state, s.id)).slice(0, 1);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < (strand.explore ? 2 : 4); k++) {
         const s = skills[k % skills.length], st = M.skillState(state, s.id);
         plan.push({ skill: s.id, item: pick(M.itemsUpTo(s, st.level)) });
       }
@@ -186,6 +228,7 @@
   }
 
   function setRoad() {
+    showCombo(session && session.combo || 0);
     const road = $('#road');
     const planned = session && session.plan;
     road.classList.toggle('hidden-road', !planned);
@@ -220,6 +263,7 @@
     $('#levelLabel').textContent = label + (session.plan ? ' · ' + (session.i + 1) + ' of ' + session.plan.length : '');
     $('#skillIcon').textContent = skill.icon;
     if (q.mode === 'count') return renderCount();
+    if (q.mode === 'beat') return renderBeat();
     vis.innerHTML = q.visual || '';
     const showOpts = () => {
       q.options.forEach(o => {
@@ -242,9 +286,12 @@
   }
   function sayQ() {
     if (q.sayParts) A.speakParts(q.sayParts); else A.speak(q.say);
+    // Listening games: the sound plays once the question has been said (device voices differ, so allow for length).
+    if (q.sound) { const mine = q; setTimeout(() => { if (q === mine) mine.sound(); }, 900 + q.say.length * 55); }
   }
   function replay() {
     if (!q) return;
+    if (q.mode === 'beat') return playBeat();
     if (q.mode === 'flash' && !q.locked) { $('#visual').innerHTML = q.visual; $('#opts').innerHTML = ''; render(); return; }
     sayQ();
   }
@@ -278,14 +325,63 @@
     }, 700);
   }
 
+  // Echo beats: the drum plays a short beat, then the child taps it back on the big drum.
+  function renderBeat() {
+    const vis = $('#visual');
+    vis.innerHTML = '<div class="beatline">' + q.pattern.split('').map(c => '<i class="' + (c === 'x' ? 'hit' : 'rest') + '"></i>').join('') + '</div>' +
+      '<button class="drum" id="drum" aria-label="Drum">' + q.drum + '</button><div class="taps" id="taps"></div>';
+    $('#opts').innerHTML = '';
+    $('#drum').onpointerdown = e => { e.preventDefault(); tapDrum(); };
+    A.speak(q.say);
+    later(playBeat, 2600);
+  }
+  function playBeat() {
+    if (!q || q.mode !== 'beat' || q.locked) return;
+    q.listening = false; q.taps = [];
+    const times = G.beatTimes(q.pattern), drum = $('#drum'), dots = $$('#visual .beatline i.hit');
+    $('#taps').innerHTML = '';
+    $('#prompt').textContent = 'Listen…';
+    times.forEach((t, i) => setTimeout(() => {
+      if (!drum.isConnected) return;
+      A.sfx.drum(); drum.classList.remove('boom'); void drum.offsetWidth; drum.classList.add('boom');
+      if (dots[i]) dots[i].classList.add('lit');
+    }, t));
+    const end = times[times.length - 1] + 700;
+    q.beatTimer = setTimeout(() => {
+      if (!drum.isConnected || q.locked) return;
+      dots.forEach(d => d.classList.remove('lit'));
+      q.listening = true; $('#prompt').textContent = 'Your turn! Tap the drum.';
+      A.speak('Your turn!');
+    }, end);
+  }
+  function tapDrum(at) {
+    if (!q || q.mode !== 'beat' || q.locked || !q.listening) return;
+    const now = at != null ? at : performance.now();
+    q.taps.push(now);
+    A.sfx.drum();
+    const drum = $('#drum'); drum.classList.remove('boom'); void drum.offsetWidth; drum.classList.add('boom');
+    $('#taps').insertAdjacentHTML('beforeend', '<i></i>');
+    clearTimeout(q.tapTimer);
+    // Done when the child has tapped as many beats as the drum played, or stops for a moment.
+    const judge = () => {
+      if (!q.listening) return;
+      q.listening = false;
+      const ok = G.beatMatches(q.pattern, q.taps);
+      answer(ok ? q.answer : 'miss', $('#drum'));
+    };
+    if (q.taps.length >= q.hits) q.tapTimer = setTimeout(judge, 350); else q.tapTimer = setTimeout(judge, 1800);
+  }
+
   function answer(key, btn) {
     if (!q || q.locked) return;
     const ok = key === q.answer;
     const first = q.tries === 0;
     q.tries++;
+    let boost = null;
     if (first) {
       session.n++; if (ok) session.c++;
       const r = M.record(state, q.skill, q.item, ok, { noLevel: assessing() });
+      if (!assessing()) { boost = M.nitro(state, session, ok); showCombo(boost.combo); }
       const res = session.results[q.skill] || (session.results[q.skill] = [0, 0]);
       res[0]++; if (ok) res[1]++;
       if (r.levelUp) session.levelUp = q.skill;
@@ -305,7 +401,9 @@
       btn.classList.add('correct');
       A.sfx.right();
       confetti(btn);
-      const prizes = M.addStars(state, 1), milestones = M.takeMilestones(); refreshStars();
+      solvedLook(btn);
+      const prizes = M.addStars(state, 1 + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
+      if (boost && boost.bonus) nitroBurst();
       fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : 'Yes!');
       fb.className = 'feedback good';
       A.speak((q.tries === 1 && Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
@@ -320,16 +418,20 @@
         if (session && session.levelUp) {
           const sk = LG_SKILL[session.levelUp], lvl = state.skills[session.levelUp].level;
           session.levelUp = null;
-          return celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[lvl - 1].name, nextQuestion);
+          return celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[lvl - 1].name, () => checkMissions(nextQuestion));
         }
-        nextQuestion();
+        checkMissions(nextQuestion);
       };
-      later(after, q.parts ? 2600 : 1800);
+      later(after, q.parts ? 2600 : q.solved || boost && boost.bonus ? 2600 : 1800);
     } else {
       btn.classList.add('wrong');
       A.sfx.wrong();
       setTimeout(() => btn.classList.remove('wrong'), 900);
-      if (q.mode === 'count') {
+      if (q.mode === 'beat') {
+        fb.textContent = 'Listen again!';
+        A.speak(q.tries >= 2 ? 'Tap along with the drum this time.' : q.hint);
+        later(playBeat, 1800);
+      } else if (q.mode === 'count') {
         fb.textContent = "Let's count again!";
         A.speak(q.hint);
         setTimeout(() => { $('#opts').innerHTML = ''; $('#prompt').textContent = q.prompt; renderCount(); }, 1300);
@@ -345,6 +447,27 @@
       }
       save();
     }
+  }
+  // Nitro combo badge in the play bar: first-try answers in a row. Every 5 pays a bonus star (a few per session).
+  function showCombo(n) {
+    const el = $('#combo'); if (!el) return;
+    el.hidden = n < 2;
+    el.textContent = '🔥 x' + n;
+    el.classList.toggle('hot', n >= 3);
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+  function nitroBurst() {
+    A.sfx.nitro();
+    const o = $('#nitro'); if (!o) return;
+    o.hidden = false; o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
+    setTimeout(() => { o.hidden = true; }, 1500);
+    setTimeout(() => A.speak(pick(['Nitro boost! Bonus star!', 'Five in a row! Bonus star!', 'Turbo! Bonus star!'])), 1200);
+  }
+  // Wonder and puzzle games show what happened: the thing splashes in, the car rolls, the piece drops into the hole.
+  function solvedLook(btn) {
+    if (q.solvedVisual) $('#visual').innerHTML = q.solvedVisual;
+    if (q.skill === 'wonder.float') { const t = $('#visual .tank'); if (t) { t.classList.add(q.solved); A.sfx.splash(); } }
+    if (q.solved === 'go') { const sc = btn.querySelector('.mscene'); if (sc) sc.classList.add('go'); A.sfx.vroom(); }
   }
   function clapParts() {
     const spans = $$('#visual .syl span');
@@ -393,7 +516,9 @@
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
     show('finish');
     const milestones = M.takeMilestones();
-    if (prizes.length || milestones.length) setTimeout(() => showMilestones(milestones, () => { if (prizes.length) prize(prizes[0]); }), 1800);
+    const jobs = () => checkMissions();
+    if (prizes.length || milestones.length) setTimeout(() => showMilestones(milestones, () => { if (prizes.length) prize(prizes[0], jobs); else jobs(); }), 1800);
+    else setTimeout(jobs, 1800);
     sync(true);
   }
 
@@ -676,7 +801,7 @@
 
   // ---------- Wire up ----------
   const API = {
-    openShop,
+    openShop, tapDrum, startPractice,
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
     renameProfile(id, name) {
@@ -725,6 +850,7 @@
     else if (go === 'profiles') openProfiles();
     else if (go.startsWith('strand:')) openStrand(go.slice(7));
     else if (go === 'replay') replay();
+    else if (go === 'sound') { if (q && q.sound) q.sound(); }
   });
 
   applyCloudChild(); applyTheme(); refreshStars();
@@ -732,6 +858,8 @@
   pullCloud();
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
-    '#letters': () => startPractice('letters.sounds'), '#test': startRace, '#race': startRace, '#grownups': () => openGate('children') };
+    '#letters': () => startPractice('letters.sounds'),
+    '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#race': startRace, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();

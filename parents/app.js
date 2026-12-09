@@ -282,7 +282,7 @@
     var counts = { mastered: 0, practising: 0, learning: 0, new: 0 };
     list.forEach(function (s) { counts[LGP.stage(v.skills[s.id]).id]++; });
     var domains = ['all'].concat(list.map(function (s) { return s.domain; }).filter(function (d, i, a) { return a.indexOf(d) === i; }));
-    var dl = { all: 'All', literacy: 'Reading & sounds', math: 'Math', other: 'Other' };
+    var dl = { all: 'All', literacy: 'Reading & sounds', math: 'Math', sel: 'Feelings', science: 'Wonder (science)', arts: 'Music', other: 'Other' };
     var strands = {}, openFirst = 0;
     list.forEach(function (s) { (strands[s.domain + '|' + s.strand] = strands[s.domain + '|' + s.strand] || []).push(s); });
     return '<div class="row" style="margin-bottom:1rem"><span class="badge mastered">★ ' + counts.mastered + ' mastered</span><span class="badge practising">◐ ' + counts.practising + ' practising</span><span class="badge learning">◔ ' + counts.learning + ' learning</span><span class="badge new">○ ' + counts.new + ' not started</span></div>' +

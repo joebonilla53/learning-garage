@@ -1,9 +1,9 @@
 # Research basis: what ages 5 to 6 should know, and how the app teaches it
 
-Scope: kindergarten (ages 5 to 6). Priority: letters, numbers, sight words. Written 2026-12-06 for the S2 curriculum build.
+Scope: kindergarten (ages 5 to 6). Priority: letters, numbers, sight words. Written 2026-12-06 for the S2 curriculum build. The Feelings, Wonder, Music and Puzzle modules and the game layer (Dec 2026) are covered in `docs/GAME-MODULES.md`.
 
 ## 1. What to teach (Common Core State Standards, kindergarten)
-The app's 19 skills map to the kindergarten standards most states use. Full map: `shared/skills.js` (each skill lists its standard).
+The app's core 19 reading and math skills map to the kindergarten standards most states use. Full map: `shared/skills.js` (each skill lists its standard).
 
 | Area | Standard | Skill in the app |
 |---|---|---|

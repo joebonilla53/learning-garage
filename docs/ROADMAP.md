@@ -29,3 +29,7 @@ Each age band reuses the same shell (spoken prompts, stars, levels, check-in) wi
 - Tune Shop replaces "My prizes" in this theme. Every star = $100 street cash (cash = stars x 100 - spent, so device and cloud copies merge cleanly). Spend on paint, wheels, wings, neon, vinyl, stance. Won prize cars can be driven.
 - Cars use generic descriptive names (turbo coupe, GT racer, rotary racer...), not maker or film names, to stay clear of trademarks.
 - Checks: tests/street.mjs (STREET-01..06).
+
+## Game modules (Dec 2026)
+- New areas Feelings, Wonder (science) and Music, a Puzzle pieces game, Nitro combos and daily Pit Crew jobs. Research and design: `docs/GAME-MODULES.md`.
+- Next: recorded voice for stories and beats, co-play cards, drag-to-fit puzzles, a free-play beat maker, Spanish audio.
