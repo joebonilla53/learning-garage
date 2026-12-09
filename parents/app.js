@@ -24,11 +24,13 @@
     return '<section class="card" id="edcard"><h2>' + (first ? 'Choose your edition' : 'Edition') + '</h2><p class="muted small">' +
       (first ? 'Pick the look your family prefers. You can change it any time in Account. ' : '') +
       'Every edition has the same lessons, progress and reports; only the colors and a few words change.</p>' + E.pickerHtml() +
-      (!first && E.current().verse ? '<label class="check"><input type="checkbox" id="verseOn"' + (E.verseOn() ? ' checked' : '') + '> Show a daily verse on the family page</label>' : '') + '</section>';
+      (!first && E.current().verse ? '<label class="check"><input type="checkbox" id="verseOn"' + (E.verseOn() ? ' checked' : '') + '> Show a daily verse on the family page</label>' : '') +
+      (!first && !E.current().bibleStories ? '<label class="check"><input type="checkbox" id="bibleOn"' + (E.bibleOptIn() ? ' checked' : '') + '> Offer the Bible-story themes and Story time in the kids’ app (Noah’s Ark, David and his sheep, Creation, Jonah)</label>' : '') + '</section>';
   }
   function wireEdition() {
     $$('button[data-edition]').forEach(function (b) { b.onclick = function () { E.set(b.dataset.edition); toast(E.current().label + ' edition'); render(); }; });
     var v = $('#verseOn'); if (v) v.onchange = function () { E.setVerse(v.checked); };
+    var bo = $('#bibleOn'); if (bo) bo.onchange = function () { E.setBibleStories(bo.checked); toast(bo.checked ? 'Bible-story themes on' : 'Bible-story themes off'); };
   }
 
   // ---------- Mode ----------
@@ -46,11 +48,24 @@
   }
   function banner() {
     var b = $('#banner'), m = store && store.mode;
-    $('#topnav').hidden = !m;
+    navState();
     if (m === 'demo') { b.hidden = false; b.innerHTML = 'You are looking at a demo with sample children. Nothing is saved. <a href="#/exit">Leave the demo</a>'; }
-    else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signup">Create a free account</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
+    else if (m === 'device') { b.hidden = false; b.innerHTML = 'Showing progress saved on this device only. ' + (LGCloud.enabled() ? '<a href="#/signin">Sign in with Google</a> to sync across devices and add more children.' : 'Parent accounts and sync turn on once the family account service is set up.'); }
     else b.hidden = true;
   }
+
+  // ---------- Main menu (always shown; on phones it folds behind a Menu button) ----------
+  function navState() {
+    var m = store && store.mode;
+    $$('#topnav [data-when]').forEach(function (a) {
+      a.hidden = a.dataset.when === 'mode' ? !m : !(LGCloud.enabled() && m !== 'cloud');
+    });
+    $('#topnav [data-nav="home"]').setAttribute('href', m ? '#/family' : '#/');
+  }
+  function setMenu(open) { document.body.classList.toggle('menu-open', open); $('#menuBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  $('#menuBtn').onclick = function () { setMenu(!document.body.classList.contains('menu-open')); };
+  $('#topnav').addEventListener('click', function (e) { if (e.target.closest('a')) setMenu(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') setMenu(false); });
 
   // ---------- Modals ----------
   function modal(html, onOpen) {
@@ -90,23 +105,24 @@
     var r = parts[0];
     if (r === 'exit') { setMode(null); return go('#/'); }
     if (!store) { var m = pickMode(); if (m) setMode(m); }
-    $$('.topnav a').forEach(function (a) { a.setAttribute('aria-current', a.dataset.nav === r ? 'page' : 'false'); });
+    var cur = (r === '' || r === 'welcome' || (store && (r === 'family' || r === 'child' || r === 'report'))) ? 'home' : r === 'add' ? 'children' : r;
+    $$('.topnav a').forEach(function (a) { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    navState();
     var open = { '': 1, welcome: 1, signin: 1, signup: 1, forgot: 1, reset: 1, privacy: 1 };
     if (!store && !open[r]) r = '';
-    if (store && (r === '' || r === 'welcome' || r === 'signin')) r = 'family';
+    if (store && (r === '' || r === 'welcome' || (r === 'signin' && store.mode === 'cloud'))) r = 'family';
     try {
-      if (r === '' || r === 'welcome') return welcome();
-      if (r === 'signin') return signIn();
-      if (r === 'signup') return signUp();
-      if (r === 'forgot') return forgot();
-      if (r === 'reset') return resetPassword();
-      if (r === 'privacy') return privacy();
-      if (r === 'family') return family();
-      if (r === 'add') return childSettings(null);
-      if (r === 'child') return child(parts[1], parts[2] || 'overview');
-      if (r === 'report') return report(parts[1]);
-      if (r === 'account') return account();
-      return family();
+      if (r === '' || r === 'welcome') return await welcome();
+      if (r === 'signin') return await signIn();
+      if (r === 'signup' || r === 'forgot' || r === 'reset') return await go('#/signin'); // old email links
+      if (r === 'privacy') return await privacy();
+      if (r === 'family') return await family();
+      if (r === 'add') return await childSettings(null);
+      if (r === 'children') return await manageChildren();
+      if (r === 'child') return await child(parts[1], parts[2] || 'overview');
+      if (r === 'report') return await report(parts[1]);
+      if (r === 'account') return await account();
+      return await family();
     } catch (e) { showError(e); }
   }
   function showError(e) {
@@ -114,6 +130,21 @@
     main.innerHTML = '<div class="card empty"><div class="big" aria-hidden="true">⚠️</div><h1>Something went wrong</h1><p>' + esc(e && e.message || e) + '</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
   }
   function paint(html, title) { main.innerHTML = html; setTitle(title); main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  // A page never sits on "Loading…" forever: after 15 seconds it says so and offers to try again.
+  var LOADING = '<p class="muted" id="loading">Loading…</p>';
+  function watchLoading() {
+    setTimeout(function () {
+      var l = $('#loading'); if (!l) return;
+      l.outerHTML = '<div class="card empty"><h1>This is taking too long</h1><p>Check the internet connection, then try again.</p><button class="btn primary" onclick="location.reload()">Try again</button></div>';
+    }, 15000);
+  }
+  // One child's progress failing to load must not blank the whole page: show the profile with no progress instead.
+  function safeView(k) {
+    return store.loadView(k.id).catch(function (e) {
+      if (e && (e.code === 'signed_out' || e.status === 401)) throw e;
+      return { child: LGP.withDefaults(k), skills: {}, days: [], failed: true };
+    });
+  }
 
   // ---------- Welcome & auth ----------
   function welcome() {
@@ -126,83 +157,70 @@
       '<ul class="features">' +
       '<li><span aria-hidden="true">📊</span><span><b>Mastery by skill</b>, measured by what your child remembers over days, not minutes on a screen.</span></li>' +
       '<li><span aria-hidden="true">🧭</span><span><b>Clear next steps</b> with the reason for each one.</span></li>' +
-      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, fairies, space, animals, dinosaurs or ocean.</span></li>' +
+      '<li><span aria-hidden="true">🎨</span><span><b>A theme for each child</b>: cars, street racers with a Tune Shop, princess castle, space, animals, dinosaurs, ocean, farm, construction, bakery, sports, super helpers, treasure island or bugs.</span></li>' +
       '<li><span aria-hidden="true">⏱️</span><span><b>Your rules</b>: session length, days per week, focus areas and goals.</span></li>' +
       '<li><span aria-hidden="true">🧩</span><span><b>Offline play ideas</b> for the skills that need it most.</span></li>' +
       '<li><span aria-hidden="true">🔒</span><span><b>Private by design</b>: no ads, no birthdates, no photos, delete everything any time.</span></li></ul></div>') +
       '<div class="card stack">' +
-      (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in</a><a class="btn ghost block" href="#/signup">Create a free account</a>'
+      (cloud ? '<h2>Welcome</h2><a class="btn primary block" href="#/signin">Sign in with Google</a><p class="muted small">New here? Signing in with your Google account creates your free parent account.</p>'
              : '<h2>Get started</h2><p class="muted small">Parent accounts and sync across devices turn on once the family account service is set up. Until then you can use this page on the family tablet.</p>') +
       '<button class="btn ghost block" id="useDevice">Use on this device</button>' +
       '<button class="btn link block" id="demo">See a demo with sample children</button></div></section>', 'Welcome');
     $('#demo').onclick = function () { setMode('demo'); go('#/family'); };
     $('#useDevice').onclick = function () { grownUpGate(function () { setMode('device'); go('#/family'); }); };
   }
-  function authForm(opts) {
-    paint('<div class="auth card"><h1>' + opts.title + '</h1>' + (opts.intro ? '<p class="muted">' + opts.intro + '</p>' : '') +
-      '<div id="msg" aria-live="polite"></div><form novalidate>' + opts.fields + '<button class="btn primary block" id="submit">' + opts.button + '</button></form>' +
-      '<div class="alt">' + (opts.alt || '') + '</div></div>', opts.title);
-    var form = $('form', main);
-    form.onsubmit = async function (e) {
-      e.preventDefault();
-      var btn = $('#submit'), msg = $('#msg');
-      msg.innerHTML = '';
-      var bad = $$('input[required]', form).filter(function (i) { return !i.value || (i.type === 'email' && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(i.value)); })[0];
-      if (bad) { msg.innerHTML = '<p class="error">Please enter a valid ' + esc(bad.dataset.name || bad.name) + '.</p>'; bad.focus(); return; }
-      btn.disabled = true;
-      try { await opts.submit(form, msg); } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
-      btn.disabled = false;
-    };
-  }
   function needCloud() {
     if (LGCloud.enabled()) return false;
     paint('<div class="auth card"><h1>Accounts are not set up yet</h1><p>Parent accounts need the family account service, which hasn’t been connected yet. You can still use this page on the family tablet, or look at the demo.</p><a class="btn primary block" href="#/">Back</a></div>', 'Accounts');
     return true;
   }
-  var emailField = '<div class="field"><label for="email">Email</label><input id="email" name="email" type="email" autocomplete="email" data-name="email" required></div>';
+  // Google's "G" mark for the sign-in button (Google sign-in branding guidelines: white button, colored G, "Sign in with Google").
+  var GOOGLE_G = '<svg class="g" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>';
+  var APPLE_LOGO = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="currentColor"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>';
+  // One screen for new and returning parents: Google (or Apple) decides whether the account is new.
   function signIn() {
     if (needCloud()) return;
-    authForm({ title: 'Sign in', button: 'Sign in',
-      fields: emailField + '<div class="field"><label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" data-name="password" required></div>',
-      alt: '<a href="#/forgot">Forgot password?</a> · <a href="#/signup">Create an account</a>',
-      submit: async function (f) { await LGCloud.signIn(f.email.value.trim(), f.password.value); setMode('cloud'); go('#/family'); } });
+    paint('<div class="auth card"><h1>Sign in</h1><p class="muted">For parents and guardians. Use your Google account; we never see your Google password. Children never get an account or an email.</p>' +
+      '<div id="msg" aria-live="polite"></div>' +
+      '<label class="check"><input type="checkbox" id="adult"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>' +
+      '<button class="btn google block" id="google">' + GOOGLE_G + '<span>Sign in with Google</span></button>' +
+      (LGCloud.appleAvailable && LGCloud.appleAvailable() ? '<button class="btn apple block" id="apple">' + APPLE_LOGO + '<span>Sign in with Apple</span></button>' : '') + '</div>', 'Sign in');
+    var start = async function () {
+      var btn = this, msg = $('#msg');
+      msg.innerHTML = '';
+      if (!$('#adult').checked) { msg.innerHTML = '<p class="error">Please confirm you are a parent or guardian.</p>'; $('#adult').focus(); return; }
+      btn.disabled = true;
+      try {
+        var s = await (btn.id === 'apple' ? LGCloud.signInWithApple() : LGCloud.signInWithGoogle());
+        if (s) { setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
+      } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
+      btn.disabled = false;
+    };
+    $('#google').onclick = start;
+    if ($('#apple')) $('#apple').onclick = start;
   }
-  function signUp() {
-    if (needCloud()) return;
-    authForm({ title: 'Create your parent account', intro: 'For parents and guardians. Children never get an account or an email.', button: 'Create account',
-      fields: emailField + '<div class="field"><label for="password">Password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" minlength="8" data-name="password" required></div>' +
-        '<label class="check"><input type="checkbox" name="adult" required data-name="confirmation that you are a parent or guardian over 18"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>',
-      alt: 'Already have an account? <a href="#/signin">Sign in</a>',
-      submit: async function (f, msg) {
-        if (!f.adult.checked) { msg.innerHTML = '<p class="error">Please confirm you are a parent or guardian.</p>'; return; }
-        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
-        var r = await LGCloud.signUp(f.email.value.trim(), f.password.value);
-        if (r.needsConfirmation) { msg.innerHTML = '<p class="notice">Check your email and tap the link to confirm your account. Then come back and sign in.</p>'; f.reset(); return; }
-        setMode('cloud'); go('#/add');
-      } });
-  }
-  function forgot() {
-    if (needCloud()) return;
-    authForm({ title: 'Reset your password', intro: 'We’ll email you a link to choose a new password.', button: 'Send reset link', fields: emailField,
-      alt: '<a href="#/signin">Back to sign in</a>',
-      submit: async function (f, msg) { await LGCloud.sendPasswordReset(f.email.value.trim()); msg.innerHTML = '<p class="notice">If that email has an account, a reset link is on its way.</p>'; } });
-  }
-  function resetPassword() {
-    if (needCloud()) return;
-    if (!LGCloud.session()) return go('#/forgot');
-    authForm({ title: 'Choose a new password', button: 'Save password',
-      fields: '<div class="field"><label for="password">New password <span class="hint">(at least 8 characters)</span></label><input id="password" name="password" type="password" autocomplete="new-password" data-name="password" required></div>',
-      submit: async function (f, msg) {
-        if (f.password.value.length < 8) { msg.innerHTML = '<p class="error">Use a password of at least 8 characters.</p>'; return; }
-        await LGCloud.updatePassword(f.password.value); setMode('cloud'); toast('Password saved'); go('#/family');
-      } });
+
+  // ---------- The grown-up's own study (learn/) ----------
+  // learn/ keeps a small summary on this device (lgStudySummary). Only shown to the person on this device; it is not
+  // part of the family data, so other parents never see it.
+  function studyCard() {
+    var sum = null; try { sum = JSON.parse(localStorage.getItem('lgStudySummary')); } catch (e) {}
+    var ids = sum ? Object.keys(sum) : [];
+    var label = { ready: 'Likely ready', close: 'Getting close', build: 'Keep building' };
+    var rows = ids.map(function (k) {
+      var x = sum[k];
+      var detail = x.subjects ? x.subjects.map(function (s) { return esc(s.name.split(' ')[0]) + ' ' + s.score; }).join(' · ') : 'Estimated ' + x.score + ' / ' + x.max + ' (pass ' + x.pass + ') · ' + esc(label[x.band] || '');
+      return '<li><a href="../learn/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + detail + '</span></li>';
+    }).join('');
+    return '<section class="card study"><h2>Your own study</h2>' + (rows ? '<ul>' + rows + '</ul>' : '<p>Studying for Security+ or the GED? Learning Garage Study has lessons, practice questions, timed practice exams, and a readiness score, just for grown-ups.</p>') +
+      '<a class="btn" href="../learn/index.html">' + (rows ? 'Open Learning Garage Study' : 'Start studying') + '</a></section>';
   }
 
   // ---------- Family ----------
   async function family() {
-    paint('<p class="muted">Loading…</p>', 'Family');
+    paint(LOADING, 'Family'); watchLoading();
     var kids = await store.listChildren();
-    var views = await Promise.all(kids.map(function (k) { return store.loadView(k.id); }));
+    var views = await Promise.all(kids.map(function (k) { return safeView(k); }));
     var cards = views.filter(Boolean).map(function (v) {
       var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme);
       return '<a class="card kid" style="--theme:' + t.color + '" href="#/child/' + encodeURIComponent(c.id) + '/overview">' +
@@ -212,8 +230,8 @@
     }).join('');
     var canAdd = store.mode !== 'device';
     var first = store.mode !== 'demo' && !E.chosen();
-    paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
-      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>'), 'Family');
+    paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (views.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
+      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + studyCard(), 'Family');
     wireEdition();
     if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
   }
@@ -223,7 +241,7 @@
   async function child(id, tab) {
     id = decodeURIComponent(id || '');
     if (tab === 'settings') return childSettings(id);
-    paint('<p class="muted">Loading…</p>', 'Child');
+    paint(LOADING, 'Child'); watchLoading();
     var v = await store.loadView(id);
     if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
     var body = tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
@@ -232,7 +250,8 @@
   }
   function childHeader(c, tab) {
     var t = theme(c.theme);
-    return '<div class="childhead"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(t.emoji + ' ' + t.label + ' theme · ' + c.settings.session_minutes + '-minute sessions') + '</div></div>' +
+    return crumbs([['#/family', 'Family'], tab === 'overview' ? [null, nameOf(c)] : ['#/child/' + encodeURIComponent(c.id || '') + '/overview', nameOf(c)]].concat(tab === 'overview' ? [] : [[null, (TABS.filter(function (t) { return t[0] === tab; })[0] || ['', 'Weekly report'])[1]]])) +
+      '<div class="childhead"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(t.emoji + ' ' + t.label + ' theme · ' + c.settings.session_minutes + '-minute sessions') + '</div></div>' +
       (c.id ? '<a class="btn ghost noprint" style="margin-left:auto" href="#/report/' + encodeURIComponent(c.id) + '">Weekly report</a>' : '') + '</div>' +
       (c.id ? '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + TABS.map(function (x) { return '<a href="#/child/' + encodeURIComponent(c.id) + '/' + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>' : '');
   }
@@ -281,7 +300,7 @@
     var counts = { mastered: 0, practising: 0, learning: 0, new: 0 };
     list.forEach(function (s) { counts[LGP.stage(v.skills[s.id]).id]++; });
     var domains = ['all'].concat(list.map(function (s) { return s.domain; }).filter(function (d, i, a) { return a.indexOf(d) === i; }));
-    var dl = { all: 'All', literacy: 'Reading & sounds', math: 'Math', other: 'Other' };
+    var dl = { all: 'All', literacy: 'Reading & sounds', math: 'Math', sel: 'Feelings', science: 'Wonder (science)', arts: 'Music', other: 'Other' };
     var strands = {}, openFirst = 0;
     list.forEach(function (s) { (strands[s.domain + '|' + s.strand] = strands[s.domain + '|' + s.strand] || []).push(s); });
     return '<div class="row" style="margin-bottom:1rem"><span class="badge mastered">★ ' + counts.mastered + ' mastered</span><span class="badge practising">◐ ' + counts.practising + ' practising</span><span class="badge learning">◔ ' + counts.learning + ' learning</span><span class="badge new">○ ' + counts.new + ' not started</span></div>' +
@@ -413,7 +432,7 @@
       '<div class="field"><label id="avl">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="avl">' + LGP.AVATARS.map(function (a) { return '<button type="button" class="av" role="radio" data-av="' + a + '" aria-checked="' + (a === editing.avatar) + '" aria-label="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
       '<div class="field"><label for="band">Age group</label><select id="band">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</select></div></section>' +
       '<section class="card" data-group="profile"><h2>Theme</h2><p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
-      LGP.THEMES.map(function (t) { return '<button type="button" class="theme" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
+      LGP.themeChoices(editing.theme, E.bibleStories()).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div></section>' +
       '<section class="card" data-group="learning"><h2>Sessions</h2>' +
       '<div class="field"><label>Session length</label>' + seg('session_minutes', [5, 10, 15, 20], s.session_minutes, function (x) { return x + ' min'; }) + '<p class="hint" style="margin-top:.4rem">The app ends each session with a finish line after this long. 10 minutes suits most 5-year-olds.</p></div>' +
       '<div class="field"><label>Days per week goal</label>' + seg('daily_goal_days', [3, 4, 5, 6, 7], s.daily_goal_days) + '</div>' +
@@ -423,8 +442,8 @@
       skillOpts.map(function (x) { return '<button type="button" class="chip" data-fa="' + x.id + '" aria-pressed="' + ((s.focus_areas || []).indexOf(x.id) >= 0) + '">' + esc(x.label) + '</button>'; }).join('') + '</div></section>' +
       '<section class="card" data-group="goals"><h2>Goals</h2><p class="muted small">Set a date to master a skill. Next steps warn you early if a goal is at risk.</p><div id="goals"></div>' +
       '<div class="row" style="margin-top:.75rem"><div style="flex:2;min-width:180px"><label for="gskill" class="hint">Skill</label><select id="gskill">' + skillOpts.map(function (x) { return '<option value="' + x.id + '">' + esc(x.label) + '</option>'; }).join('') + '</select></div><div style="flex:1;min-width:140px"><label for="gdate" class="hint">By</label><input id="gdate" type="date" value="' + LGP.iso(Date.now() + 28 * 86400000) + '"></div><button type="button" class="btn ghost" id="addGoal" style="align-self:flex-end">Add goal</button></div></section>' +
-      (id ? '<section class="card" data-group="learning"><h2>' + (store.mode === 'device' ? 'Reset this device' : 'Remove child') + '</h2><p class="muted small">' + (store.mode === 'device' ? 'Clears this child’s progress and settings from this device.' : 'Deletes this profile and all of its progress for good.') + '</p><button type="button" class="btn danger" id="delChild">' + (store.mode === 'device' ? 'Reset progress on this device' : 'Delete ' + esc(nameOf(c))) + '</button></section>' : '') +
-      '</div><div class="savebar"><a class="btn ghost" href="' + (id ? '#/child/' + encodeURIComponent(id) + '/overview' : '#/family') + '">Cancel</a><button class="btn primary" id="save">' + (id ? 'Save changes' : 'Add child') + '</button></div></form>';
+      '</div><div class="savebar"><a class="btn ghost" href="' + (id ? '#/child/' + encodeURIComponent(id) + '/overview' : '#/family') + '">Cancel</a><button class="btn primary" id="save">' + (id ? 'Save changes' : 'Add child') + '</button></div></form>' +
+      (id ? '<section class="card danger-zone" style="margin-top:1rem"><h2>Reset or delete</h2>' + profileActions(c) + '</section>' : '');
     paint(html, id ? nameOf(c) + ' · Settings' : 'Add a child');
     drawGoals();
     var showGroup = function (g) {
@@ -451,12 +470,7 @@
       editing.settings.goals = (editing.settings.goals || []).filter(function (g) { return g.skill_id !== sid; }).concat([{ skill_id: sid, target: 'mastered', by: by }]);
       drawGoals(); toast('Goal added. Save to keep it.');
     };
-    var del = $('#delChild');
-    if (del) del.onclick = function () {
-      confirmBox(store.mode === 'device' ? 'Reset this device?' : 'Delete ' + nameOf(c) + '?', store.mode === 'device' ? 'Progress and settings on this device will be cleared. This can’t be undone.' : 'This deletes the profile and all of its progress from every device. This can’t be undone.', store.mode === 'device' ? 'Reset' : 'Delete', async function () {
-        await store.deleteChild(c.id); toast(store.mode === 'device' ? 'This device was reset' : 'Profile deleted'); go('#/family');
-      });
-    };
+    wireProfileActions(function () { go('#/children'); }, function () { go('#/child/' + encodeURIComponent(id) + '/overview'); });
     $('#settingsForm').onsubmit = async function (e) {
       e.preventDefault();
       editing.display_name = $('#dname').value.trim().slice(0, 24);
@@ -497,17 +511,86 @@
   }
 
   // ---------- Account & privacy ----------
+  // ---------- Manage children: one place to see, edit, reset and delete every child profile ----------
+  // Pattern from ABCmouse (Parent Section > Settings > child > Delete Profile, then confirm) and Khan Academy
+  // ("Your children" > child > settings): a list of every child, each with edit, reset and delete, and a confirm step.
+  function crumbs(list) {
+    return '<nav class="crumbs noprint" aria-label="Breadcrumb"><ol>' + list.map(function (x) {
+      return '<li>' + (x[0] ? '<a href="' + x[0] + '">' + esc(x[1]) + '</a>' : '<span aria-current="page">' + esc(x[1]) + '</span>') + '</li>';
+    }).join('') + '</ol></nav>';
+  }
+  function sameName(a, b) { return (a.display_name || '').trim().toLowerCase() === (b.display_name || '').trim().toLowerCase(); }
+  function hasDup(kids) { return kids.some(function (k, i) { return k.display_name && kids.some(function (o, j) { return j !== i && sameName(k, o); }); }); }
+  function dupNote(kids) {
+    if (!hasDup(kids)) return '';
+    return '<div class="card warnbox" role="status"><b>Two profiles have the same name.</b> If one was made by mistake, <a href="#/children">open Manage children</a> to compare them and delete the extra one.</div>';
+  }
+  function profileActions(c) {
+    if (store.mode === 'device') return '<p class="muted small">Children on this tablet are reset or removed in the kids’ app: open it, tap Grown-ups, then Children.</p><a class="btn ghost" href="../index.html#grownups">Open Grown-ups in the kids’ app</a>';
+    return '<div class="actions">' +
+      '<div class="action"><div><b>Reset progress</b><p class="muted small">Starts ' + esc(nameOf(c)) + ' over from the beginning: skills, stars, prizes and history. Name, theme and settings stay.</p></div><button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button></div>' +
+      ('<div class="action"><div><b>Delete profile</b><p class="muted small">Removes ' + esc(nameOf(c)) + ' and all of their progress from every device. This can’t be undone.</p></div><button type="button" class="btn danger" data-delete="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Delete ' + esc(nameOf(c)) + '</button></div>') +
+      '</div>';
+  }
+  function wireProfileActions(afterDelete, afterReset) {
+    $$('[data-reset]').forEach(function (b) {
+      b.onclick = function () {
+        var n = b.dataset.name;
+        confirmBox('Reset ' + n + '’s progress?', 'Skills, stars, prizes and history go back to the start on every device. The profile, theme and settings stay. This can’t be undone.', 'Reset progress', async function () {
+          try { await store.resetChild(b.dataset.reset); toast(n + ' starts fresh'); afterReset(); } catch (e) { toast(e.message); }
+        });
+      };
+    });
+    $$('[data-delete]').forEach(function (b) {
+      b.onclick = function () {
+        var n = b.dataset.name;
+        confirmBox('Delete ' + n + '?', 'This deletes the profile and all of its progress from every device. This can’t be undone.', 'Delete ' + n, async function () {
+          try { await store.deleteChild(b.dataset.delete); toast(n + ' was deleted'); afterDelete(); } catch (e) { toast(e.message); }
+        });
+      };
+    });
+  }
+  async function manageChildren() {
+    paint(LOADING, 'Manage children'); watchLoading();
+    var kids = await store.listChildren();
+    var views = (await Promise.all(kids.map(function (k) { return safeView(k); }))).filter(Boolean);
+    var active = LGCloud.activeChild();
+    var all = views.map(function (v) { return v.child; });
+    var rows = views.map(function (v) {
+      var c = v.child, t = theme(c.theme), mins = v.days.reduce(function (a, d) { return a + (d.minutes | 0); }, 0);
+      var last = v.days.filter(function (d) { return (d.minutes | 0) || (d.sessions | 0); }).map(function (d) { return d.day; }).sort().pop();
+      var started = Object.keys(v.skills).filter(function (k) { return v.skills[k].attempts; }).length;
+      var dup = c.display_name && all.some(function (o) { return o !== c && sameName(o, c); });
+      var band = (LGP.AGE_BANDS.filter(function (b) { return b.id === c.age_band; })[0] || {}).label;
+      var facts = [t.emoji + ' ' + t.label, band, c.created_at ? 'added ' + fmtDay(String(c.created_at).slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : '',
+        last ? 'last played ' + fmtDay(last) : 'not played yet', mins + ' min in the last 60 days', started + ' skill' + (started === 1 ? '' : 's') + ' started'].filter(Boolean);
+      return '<li class="card mkid' + (dup ? ' dup' : '') + '"><div class="row"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div class="grow"><h2>' + esc(nameOf(c)) + '</h2>' +
+        (dup ? '<span class="badge learning">Same name as another profile</span> ' : '') + (active && active.id === c.id ? '<span class="badge practising">Linked on this device</span>' : '') +
+        '<p class="muted small">' + facts.map(esc).join(' · ') + '</p></div></div>' +
+        '<div class="row mbtns"><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/overview">View progress</a><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/settings">Edit name & settings</a>' +
+        (store.mode === 'device' ? '' : '<button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button><button type="button" class="btn danger" data-delete="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Delete</button>') + '</div></li>';
+    }).join('');
+    paint(crumbs([['#/family', 'Family'], [null, 'Manage children']]) +
+      '<div class="row spread"><h1>Manage children</h1>' + (store.mode !== 'device' ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
+      '<p class="muted">Edit a name or theme, start a child over, or delete a profile you don’t need. Reset and delete ask you to confirm first.</p>' +
+      (hasDup(all) ? '<div class="card warnbox" role="status"><b>Made the same child twice?</b> Compare the profiles marked “Same name”. Keep the one with more minutes and skills started, and delete the other.</div>' : '') +
+      (rows ? '<ul class="mkids">' + rows + '</ul>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>No children yet</h2><a class="btn primary" href="#/add">Add a child</a></div>') +
+      (store.mode === 'device' ? '<div class="card">' + profileActions({}) + '</div>' : ''), 'Manage children');
+    wireProfileActions(function () { render(); }, function () { render(); });
+  }
   async function account() {
     var cloud = store.mode === 'cloud', user = cloud ? await LGCloud.currentUser().catch(function () { return null; }) : null;
     paint('<h1>Account</h1><div class="grid two">' +
       '<section class="card"><h2>' + (cloud ? 'Signed in' : store.mode === 'demo' ? 'Demo' : 'This device') + '</h2>' +
-      (cloud ? '<p>' + esc(user && user.email) + '</p><div class="row"><a class="btn ghost" href="#/reset">Change password</a><button class="btn ghost" id="signout">Sign out</button></div>'
-             : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signup">Create an account</a>' : '')) +
+      (cloud ? '<p>' + esc(user && user.email) + '</p><p class="muted small">Signed in with Google. Your password and security settings are managed in your Google account.</p><div class="row"><button class="btn ghost" id="signout">Sign out</button></div>'
+             : '<p class="muted">' + (store.mode === 'demo' ? 'Sample data only. Nothing is saved.' : 'Progress shown here is saved on this device only.') + '</p><button class="btn ghost" id="leave">' + (store.mode === 'demo' ? 'Leave the demo' : 'Close parent view') + '</button>' + (LGCloud.enabled() && store.mode === 'device' ? ' <a class="btn primary" href="#/signin">Sign in with Google</a>' : '')) +
       (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
       (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
+      (cloud ? '<section class="card" id="famcard" style="margin-top:1rem"><h2>Family sharing</h2><p class="muted small">Loading…</p></section>' : '') +
       '<div style="margin-top:1rem">' + editionCard(false) + '</div>', 'Account');
     wireEdition();
+    if (cloud) familyCard();
     var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
     $('#export').onclick = async function () {
@@ -520,27 +603,72 @@
       toast('Download started');
     };
     var da = $('#delAcct');
-    if (da) da.onclick = function () {
-      confirmBox('Delete your account?', 'This permanently deletes your account, every child profile and all progress. This can’t be undone.', 'Delete everything', async function () {
+    if (da) da.onclick = async function () {
+      var fam = await LGCloud.getFamily().catch(function () { return { owner: true }; });
+      var shared = fam.owner && fam.parents && fam.parents.length > 1;
+      confirmBox('Delete your account?', fam.owner
+        ? 'This permanently deletes your account, every child profile and all progress' + (shared ? ', for every parent you share the family with' : '') + '. This can’t be undone.'
+        : 'This removes your sign-in. The children and their progress stay with ' + (fam.ownerEmail || 'the parent who shared them') + '.', fam.owner ? 'Delete everything' : 'Delete my account', async function () {
         await LGCloud.deleteMyAccount(); setMode(null); toast('Your account was deleted'); go('#/');
+      });
+    };
+  }
+  // Lets a second parent (for example the other parent) see and manage the same children with their own Google account.
+  async function familyCard() {
+    var box = $('#famcard');
+    if (!box) return;
+    var f;
+    try { f = await LGCloud.getFamily(); } catch (e) { box.innerHTML = '<h2>Family sharing</h2><p class="error">' + esc(e.message) + '</p>'; return; }
+    var list = '<ul class="people">' + f.parents.map(function (p) {
+      return '<li><span>' + esc(p.email || 'A parent') + (p.you ? ' <span class="muted">(you)</span>' : '') + (p.owner ? ' <span class="muted">· set up the family</span>' : '') + '</span>' +
+        (f.owner && !p.owner ? '<button class="btn ghost" data-remove="' + esc(p.uid) + '" data-label="' + esc(p.email) + '">Remove</button>' : '') + '</li>';
+    }).join('') + f.invites.map(function (e) {
+      return '<li><span>' + esc(e) + ' <span class="muted">· invited, joins when they sign in</span></span>' + (f.owner ? '<button class="btn ghost" data-remove="' + esc(e) + '" data-label="' + esc(e) + '">Cancel</button>' : '') + '</li>';
+    }).join('') + '</ul>';
+    box.innerHTML = '<h2>Family sharing</h2>' + (f.owner
+      ? '<p class="muted small">Add another parent or guardian. They sign in on this website with Google using the email you enter here, and then see and manage the same children and progress.</p>' + list +
+        '<div id="famMsg" aria-live="polite"></div><div class="field"><label for="famEmail">Their Google email</label><div class="row"><input id="famEmail" type="email" autocomplete="off" placeholder="name@gmail.com"><button class="btn primary" id="famInvite">Invite</button></div></div>'
+      : '<p class="muted small">You share this family with ' + esc(f.ownerEmail || 'another parent') + '. You both see and manage the same children and progress.</p>' + list +
+        '<div id="famMsg" aria-live="polite"></div><button class="btn ghost" id="famLeave">Stop sharing this family</button>');
+    var msg = $('#famMsg');
+    var inv = $('#famInvite');
+    if (inv) inv.onclick = async function () {
+      var email = $('#famEmail').value.trim();
+      inv.disabled = true; msg.innerHTML = '';
+      try { await LGCloud.inviteParent(email); toast('Invited ' + email.toLowerCase()); familyCard(); }
+      catch (e) { msg.innerHTML = '<p class="error">' + esc(e.message) + '</p>'; inv.disabled = false; }
+    };
+    $$('#famcard [data-remove]').forEach(function (b) {
+      b.onclick = function () {
+        confirmBox('Remove ' + b.dataset.label + '?', 'They will no longer see your children or their progress. You can invite them again later.', 'Remove', async function () {
+          await LGCloud.removeParent(b.dataset.remove); toast('Removed'); familyCard();
+        });
+      };
+    });
+    var lv = $('#famLeave');
+    if (lv) lv.onclick = function () {
+      confirmBox('Stop sharing this family?', 'You will no longer see these children. Their progress stays with ' + (f.ownerEmail || 'the other parent') + '.', 'Stop sharing', async function () {
+        await LGCloud.leaveFamily(); toast('You left the family'); go('#/family');
       });
     };
   }
   function privacy() {
     paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
       '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no tracking and no third-party analytics.</p>' +
-      '<h2>What we store</h2><ul><li><b>Parent account:</b> your email and a password (stored hashed by our account provider, Supabase).</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
+      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
       '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts or device identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
       '<h2>Without an account</h2><p>If you don’t create an account, everything stays in the browser on your device and nothing is sent anywhere.</p>' +
-      '<h2>Who can see it</h2><p>Only you, when signed in. Database rules make every row readable only by the parent who owns it.</p>' +
+      '<h2>Who can see it</h2><p>Only you, when signed in, and any other parent or guardian you invite under Account → Family sharing. Database rules make your family’s data readable only by those Google accounts. You can remove someone at any time.</p>' +
       '<h2>Your choices</h2><ul><li>Download all your data from Account → Download my data.</li><li>Delete a child from the child’s Settings, or delete your whole account from Account. Deletion removes all progress.</li></ul>' +
       '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why only parents have accounts.</p>' +
       '<a class="btn ghost" href="#/">Back</a></div>', 'Privacy');
   }
 
   // ---------- Start ----------
-  var redirect = LGCloud.consumeAuthRedirect();
-  if (redirect) { setMode('cloud'); if (redirect === 'recovery') location.hash = '#/reset'; else if (!location.hash || location.hash === '#') location.hash = '#/family'; }
+  // Firebase restores a sign-in in the background (and finishes a redirect sign-in); show the family once it does.
+  if (LGCloud.enabled()) LGCloud.ready().then(function (sess) {
+    if (sess && (!store || store.mode !== 'cloud') && sessionStorage.getItem(MODE_KEY) !== 'demo') { setMode('cloud'); var r = location.hash.replace(/^#\/?/, ''); if (!r || r === 'signin' || r === 'welcome') go('#/family'); else render(); }
+  });
   window.addEventListener('hashchange', render);
   render();
 })();

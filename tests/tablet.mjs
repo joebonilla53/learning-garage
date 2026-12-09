@@ -53,12 +53,15 @@ const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath
 }
 
 // TAB-02: kid screens fit common tablets in portrait without long scrolling; answer buttons stay big
-const tablets = { 'iPad 9.7in': [768, 1024], 'iPad 10th gen': [820, 1180], 'Fire HD 10': [800, 1280], 'Galaxy Tab A': [800, 1280] };
+// PHN-01 (docs/STORE-RELEASE.md): the same screens fit phones, since the apps ship to iPhone and Android phones too.
+const tablets = { 'iPad 9.7in': [768, 1024], 'iPad 10th gen': [820, 1180], 'Fire HD 10': [800, 1280], 'Galaxy Tab A': [800, 1280],
+  'PHN-01 iPhone SE': [375, 667], 'PHN-01 iPhone 15': [393, 852], 'PHN-01 Pixel 8': [412, 915], 'PHN-01 small Android': [360, 640] };
 for (const [name, [width, height]] of Object.entries(tablets)) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: true });
   await page.goto(base + 'index.html');
   const tooTall = [];
-  for (const label of ['Letters', 'Sounds', 'Words', 'Numbers']) {
+  // Numbers lists ten games, so on a phone it is a menu that scrolls; the other screens must fit.
+  for (const label of width < 500 ? ['Letters', 'Sounds', 'Words'] : ['Letters', 'Sounds', 'Words', 'Numbers']) {
     await page.click(`#home button:has-text("${label}")`);
     await page.waitForTimeout(300);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
@@ -106,13 +109,52 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
   await page.close();
 }
 
+// NAT-01 (docs/STORE-RELEASE.md): Grown-ups → Settings offers Google sign-in in the Android app (its OAuth client is in
+// shared/config.js), and the iPhone app says "use the parent website" until its iOS client ID is added.
+for (const plat of ['android', 'ios']) {
+  const page = await browser.newPage({ viewport: { width: 412, height: 915 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://www.gstatic.com/**', r => r.abort());
+  await page.addInitScript(p => {
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => p,
+      nativePromise: () => Promise.resolve({}), addListener: () => ({ remove() {} }) };
+  }, plat);
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => LGApp.openParent('settings'));
+  await page.waitForTimeout(300);
+  const ios = await page.evaluate(() => (window.LG_CONFIG || {}).googleIosClientId);
+  const btn = await page.locator('[data-act="signin"]').count();
+  const want = plat === 'android' || !!ios;
+  check(`NAT-01 ${plat} app ${want ? 'shows Sign in with Google' : 'points to the parent website'} in Grown-ups`, want ? btn === 1 : btn === 0 && await page.locator('text=parent website').count() > 0);
+  check(`NAT-01 ${plat} no errors in Grown-ups`, errors.length === 0, errors.slice(0, 2).join(' | '));
+  await page.close();
+}
+
+// APL-01: with Apple switched on, the iPhone app offers Sign in with Apple even before Google's iOS client ID is added.
+{
+  const page = await browser.newPage({ viewport: { width: 393, height: 852 } });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.route('https://www.gstatic.com/**', r => r.abort());
+  await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript',
+    body: "window.LG_CONFIG = { firebase: { apiKey: 'k', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:1:web:x' }, googleWebClientId: 'w.apps.googleusercontent.com', googleIosClientId: '', appleSignIn: true };" }));
+  await page.addInitScript(() => { window.Capacitor = { isNativePlatform: () => true, getPlatform: () => 'ios', nativePromise: () => Promise.resolve({}), addListener: () => ({ remove() {} }) }; });
+  await page.goto(base + 'index.html');
+  await page.evaluate(() => LGApp.openParent('settings'));
+  await page.waitForTimeout(300);
+  check('APL-01 iPhone app shows Sign in with Apple (and no Google button without its iOS ID)', await page.locator('[data-act="signin-apple"]').count() === 1 && await page.locator('[data-act="signin"]').count() === 0);
+  check('APL-01 no errors in Grown-ups with Apple on', errors.length === 0, errors.slice(0, 2).join(' | '));
+  await page.close();
+}
+
 await browser.close();
 server.close();
 
 // TAB-04: the native app bundle (www/) holds the kid app and nothing private or parent-only
 execFileSync(process.execPath, [join(root, 'scripts', 'build-web.mjs')], { stdio: 'ignore' });
 const www = await readdir(join(root, 'www'));
-const banned = www.filter(f => ['parents', 'docs', 'supabase', 'tests', 'node_modules', 'android', 'ios', 'resources', 'package.json', 'scripts'].includes(f));
+const banned = www.filter(f => ['parents', 'docs', 'firebase', 'tests', 'node_modules', 'android', 'ios', 'resources', 'package.json', 'scripts'].includes(f));
 const html = await readFile(join(root, 'www', 'index.html'), 'utf8');
 const refs = [...html.matchAll(/(?:src|href)="([^"#:]+)"/g)].map(m => m[1]);
 const broken = [];

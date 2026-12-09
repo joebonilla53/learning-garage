@@ -1,5 +1,7 @@
 # Tablet apps: Android, Fire and iPad
 
+> Phones (iPhone, Android phones) and the Google Play / App Store steps are in [STORE-RELEASE.md](STORE-RELEASE.md). J-T4 and J-T5 below are superseded by its P and A steps.
+
 Lane: learning-garage · tablet packaging · owner: Joe (decisions), Claude (build) · v1.0, 2026-12-06
 
 One codebase, three ways onto a tablet:
@@ -20,7 +22,7 @@ The native apps are a Capacitor wrapper around the same web files (`scripts/buil
 | TAB-01 | Installs with a proper icon on Android (192/512 PNG + maskable) and iPad (apple-touch-icon), full screen, offline | Claude | `tests/tablet.mjs` TAB-01 | Done |
 | TAB-02 | Kid screens fit iPad (768x1024, 820x1180), Fire HD 10 and Galaxy Tab in portrait; home fits a landscape tablet | Claude | TAB-02 | Done |
 | TAB-03 | Inside the Android/iPad app, speech uses the tablet's text-to-speech engine (the Android WebView has no Web Speech); Android Back goes home, never closes mid-game | Claude | TAB-03 (simulated bridge) | Done |
-| TAB-04 | The app bundle holds only the kid app: no parents/, docs/, supabase/, tooling | Claude | TAB-04 | Done |
+| TAB-04 | The app bundle holds only the kid app: no parents/, docs/, firebase/, tooling | Claude | TAB-04 | Done |
 | TAB-05 | Android APK and Play AAB build on every PR; each main push publishes an APK release that installs over the old one (progress kept) | Claude | `.github/workflows/android.yml` | Done |
 | TAB-06 | iPad project compiles on every PR | Claude | `.github/workflows/ios.yml` | Done |
 | TAB-07 | Speech works in iPad Safari (unlocked on the first tap) | Claude | Manual on iPad (J-T2) | Built, waiting on device check |

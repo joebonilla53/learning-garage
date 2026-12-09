@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Learning Garage Study</title>
+<meta name="description" content="Adult study: CompTIA Security+, A+ and Network+, GED, U.S. citizenship civics, CDL permit, personal finance, digital skills and AI, and English for work, with lessons, practice questions, spaced review, timed practice exams, and a readiness dashboard.">
+<meta name="theme-color" content="#14213d">
+<link rel="icon" href="../icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar" role="banner">
+  <button type="button" class="menubtn" id="menuBtn" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr">Courses menu</span></button>
+  <a class="brand" href="#/">
+    <svg class="mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><rect x="1" y="1" width="30" height="30" rx="6" fill="#f6f2ea"/><path d="M9 9v14h6M17 9h6M17 9v14h6v-7h-3" fill="none" stroke="#14213d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    <span class="bname">Learning Garage</span><span class="bsub"><span class="sr"> </span>Study</span>
+  </a>
+  <nav class="topnav" aria-label="Main">
+    <a href="#/" data-nav="home">Courses</a>
+    <a href="#/about" data-nav="about">How it works</a>
+    <a href="../parents/index.html" data-nav="parents">Family dashboard</a>
+  </nav>
+</header>
+<div id="sync" class="sync" role="status" aria-live="polite"></div>
+<div class="shell">
+  <aside class="side" id="side"></aside>
+  <div class="scrim" id="scrim" aria-hidden="true"></div>
+  <main id="main" tabindex="-1"></main>
+</div>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<footer class="foot">
+  <span>No ads. Your study data is yours.</span>
+  <a href="#/about">How it works</a><span aria-hidden="true">·</span><a href="../parents/index.html#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="#" data-feedback>Report a problem or idea</a>
+</footer>
+<script src="../shared/config.js"></script>
+<script src="../shared/cloud.js"></script>
+<script src="../shared/feedback.js" data-app="learn" data-floating></script>
+<script src="engine.js"></script>
+<script src="courses/secplus.js"></script>
+<script src="courses/aplus.js"></script>
+<script src="courses/netplus.js"></script>
+<script src="courses/ged.js"></script>
+<script src="courses/civics.js"></script>
+<script src="courses/cdl.js"></script>
+<script src="courses/finance.js"></script>
+<script src="courses/digital.js"></script>
+<script src="courses/english.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

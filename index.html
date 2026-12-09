@@ -24,11 +24,13 @@
 <section id="home" class="screen active">
   <div class="topbar">
     <button class="chip" id="profileChip" data-go="profiles"></button>
-    <span class="starbox">⭐ <span class="starCount">0</span> · 🏆 <span class="prizeCount">0</span></span>
+    <span class="starbox">⭐ <span class="starCount">0</span> · 🏆 <span class="prizeCount">0</span><span class="cashbox" hidden> · <span class="cashCount">$0</span></span></span>
   </div>
-  <div class="mascot">🚙</div>
+  <button class="mascot poke" id="homeMascot" aria-label="Say hi">🚙</button>
   <h1 id="homeTitle">Learning Garage</h1>
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
+  <p class="next-reward" id="nextReward"></p>
+  <div class="missions" id="missions" aria-label="Today's missions"></div>
   <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
@@ -36,11 +38,18 @@
     <button class="strand s-words" id="strand-words" data-go="strand:words"><span class="ico">📖</span>Words<span class="meter"><div></div></span></button>
     <button class="strand s-numbers" id="strand-numbers" data-go="strand:numbers"><span class="ico">🔢</span>Numbers<span class="meter"><div></div></span></button>
   </div>
-  <div class="row3">
-    <button class="btn small" data-go="garage"><span class="ico">🏆</span> My prizes</button>
-    <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
+  <div class="strands explore">
+    <button class="strand s-feelings" id="strand-feelings" data-go="strand:feelings"><span class="ico">💛</span>Feelings<span class="meter"><div></div></span></button>
+    <button class="strand s-wonder" id="strand-wonder" data-go="strand:wonder"><span class="ico">🔬</span>Wonder<span class="meter"><div></div></span></button>
+    <button class="strand s-music" id="strand-music" data-go="strand:music"><span class="ico">🥁</span>Music<span class="meter"><div></div></span></button>
   </div>
-  <button class="parent-link" data-go="gate">Grown-ups</button>
+  <div class="row3">
+    <button class="btn small" id="prizeBtn" data-go="garage"><span class="ico">🏆</span> My prizes</button>
+    <button class="btn small shop" id="shopBtn" data-go="shop" hidden><span class="ico">🔧</span> Tune Shop</button>
+    <button class="btn small race" data-go="race"><span class="ico">🏁</span> Word Race <span id="raceBadge" class="badge-dot" hidden>Ready!</span></button>
+    <button class="btn small wash" id="washBtn" data-go="wash"><span class="ico">🫧</span> <span id="washLabel">Car Wash</span></button>
+    <button class="btn small storytime" id="storyBtn" data-go="stories" hidden><span class="ico">📖</span> Story time</button>
+  </div>
   <div id="rest" class="rest" hidden><div class="mascot">😴</div><p data-ed-text="rest">Learning time is over for today. See you tomorrow!</p><button class="parent-link" data-go="gate">Grown-ups</button></div>
 </section>
 
@@ -55,8 +64,8 @@
 <section id="play" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button>
     <div class="road hidden-road" id="road"><div></div><span class="mover">🚗</span></div>
-    <span class="starbox">⭐ <span class="starCount">0</span></span></div>
-  <div class="qhead"><span id="skillIcon"></span><span id="prompt" class="prompt"></span></div>
+    <span class="combo" id="combo" hidden>🔥 x0</span><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <div class="qhead"><button class="buddy" id="buddy" aria-label="Your buddy: hear it again"><span class="bart"></span><span class="bubble" aria-hidden="true"></span></button><span id="skillIcon"></span><span id="prompt" class="prompt"></span></div>
   <button class="replay" data-go="replay" aria-label="Hear it again">🔊 Hear it</button>
   <div id="visual" class="visual"></div>
   <div id="feedback" class="feedback"></div>
@@ -68,8 +77,10 @@
 <section id="finish" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <div class="mascot big" id="finishIcon">🏁</div>
+  <div class="lap" id="lap" aria-hidden="true"><span class="flag">🏁</span><span class="lapcar"></span></div>
   <h1 id="finishTitle">Finish line!</h1>
   <div class="score" id="finishScore"></div>
+  <div class="recap" id="recap"><p class="effort" id="recapEffort"></p><div class="chips" id="recapChips"></div></div>
   <button class="btn race" id="finishRace" data-go="race" hidden><span class="ico">🏁</span> Word Race is ready!</button>
   <button class="btn green" data-go="home"><span class="ico">🏠</span> Home</button>
 </section>
@@ -82,12 +93,49 @@
   <div class="prizes" id="garageGrid"></div>
 </section>
 
+<!-- CAR WASH: free play, no stars and no score (docs/FUN-UPGRADES.md FUN-05) -->
+<section id="wash" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1 id="washTitle">Car Wash</h1>
+  <p class="progress" id="washNote">Rub the mud off!</p>
+  <div class="washbay" id="washBay"><div class="washcar" id="washCar"></div><div class="spots" id="washSpots"></div><div class="shine"></div></div>
+  <button class="btn green" id="washAgain" hidden><span class="ico">🫧</span> Again!</button>
+</section>
+
+<!-- STORY TIME: tap-along Bible stories (Bible-story themes, docs/THEMES.md). Free play: no stars, no score. -->
+<section id="stories" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Story time</h1>
+  <div class="storylist" id="storyList"></div>
+</section>
+<section id="story" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="stories" aria-label="All stories">📚</button><span class="dots" id="storyDots"></span><button class="home-btn" data-go="home" aria-label="Home">🏠</button></div>
+  <div class="storypage" id="storyPage">
+    <div class="shero" id="storyHero"></div>
+    <p class="stext" id="storyText"></p>
+    <p class="sprompt" id="storyPrompt"></p>
+    <div class="sitems" id="storyItems"></div>
+    <p class="sdone" id="storyDone" aria-live="polite"></p>
+    <div class="snav"><button class="shear" id="storyHear" aria-label="Hear it again">🔊</button><button class="btn green" id="storyNext" hidden><span class="ico">▶</span> Next</button></div>
+  </div>
+</section>
+
+<!-- TUNE SHOP (Street racers theme) -->
+<section id="shop" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox cash">💵 <span class="cashCount">$0</span></span></div>
+  <h1>Tune Shop</h1>
+  <div class="shop-car" id="shopCar"></div>
+  <div class="shop-tabs" id="shopTabs"></div>
+  <p class="progress" id="shopNote"></p>
+  <div class="shop-grid" id="shopGrid"></div>
+</section>
+
 <!-- WHO IS PLAYING -->
 <section id="profiles" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span></span></div>
   <h1>Who is playing?</h1>
   <div id="profileList"></div>
-  <p class="progress">Grown-ups can add a child in Grown-ups → Settings.</p>
+  <button class="parent-link dark" data-go="gate:children">Grown-ups: add, rename or remove a child</button>
 </section>
 
 <!-- GROWN-UP GATE -->
@@ -101,19 +149,44 @@
 
 <!-- GROWN-UPS DASHBOARD -->
 <section id="parent" class="screen parent">
-  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Back to the kids' screen">🏠</button><span class="ptitle">Grown-ups dashboard</span></div>
+  <div class="topbar"><button class="home-btn exit" data-go="home" aria-label="Back to the kids' screen"><span aria-hidden="true">🏠</span> <span class="lbl">Kids' home</span></button><span class="ptitle">Grown-ups dashboard</span>
+    <nav class="pnav" aria-label="Grown-ups"><a href="https://learn.leadthewaylogistics.info/parents/" data-site="parents/">Parent website</a><a href="https://learn.leadthewaylogistics.info/parents/#/privacy" data-site="parents/#/privacy">Privacy</a><a href="learn/index.html">Adult study</a><a href="#" data-feedback data-feedback-area="Kids' app">Feedback</a></nav></div>
   <div id="parentBody"></div>
 </section>
 
+<div id="milestone" class="milestone" hidden role="dialog" aria-label="Big reward">
+  <div class="mstar">⭐</div><div class="mnum">100</div><div class="mlabel">STARS!</div>
+  <div class="mbadge"></div>
+  <p class="mwon">You earned a real prize:</p>
+  <p class="mprize"></p>
+  <p class="mcash" hidden></p>
+  <p class="mhint">Go show a grown-up! 🎁</p>
+  <button class="btn green" id="mOk"><span class="ico">🙌</span> Yay!</button>
+</div>
+<!-- KIDS' MENU: always on screen except during a game and in the grown-ups area (NAV-04). Icons first, for pre-readers. -->
+<nav id="kidnav" class="kidnav" aria-label="Main">
+  <button data-go="home" data-for="home"><span class="ico" aria-hidden="true">🏠</span><span class="lbl">Home</span></button>
+  <button data-go="drive" data-for="drive"><span class="ico" aria-hidden="true">🚦</span><span class="lbl">Play</span></button>
+  <button data-go="garage" data-for="garage" id="navPrizes"><span class="ico" aria-hidden="true">🏆</span><span class="lbl">Prizes</span></button>
+  <button data-go="shop" data-for="shop" id="navShop" hidden><span class="ico" aria-hidden="true">🔧</span><span class="lbl">Shop</span></button>
+  <button data-go="profiles" data-for="profiles"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Players</span></button>
+  <button data-go="gate" data-for="gate" class="grown"><span class="ico" aria-hidden="true">🔒</span><span class="lbl">Grown-ups</span></button>
+</nav>
+
+<div id="nitro" class="nitro" hidden aria-hidden="true"><span>🔥</span><b>NITRO!</b><small>+1 ⭐</small></div>
 <div id="celebrate" class="celebrate" hidden><div class="big">🏆</div><h2></h2><p></p></div>
 
 <script src="shared/config.js" onerror="void 0"></script>
 <script src="shared/cloud.js" onerror="void 0"></script>
+<script src="shared/feedback.js" data-app="kids" onerror="void 0"></script>
 <script src="shared/editions.js"></script>
 <script src="shared/skills.js"></script>
+<script src="js/cars.js"></script>
 <script src="js/model.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
+<script src="js/fun.js"></script>
+<script src="js/stories.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>
 </body>

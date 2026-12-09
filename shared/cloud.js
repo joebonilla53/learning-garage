@@ -1,164 +1,504 @@
-// LGCloud: tiny zero-dependency client for the Learning Garage backend (Supabase Auth + PostgREST over fetch).
+// LGCloud: the Learning Garage backend client, on Google Firebase (Firebase Auth with Google Sign-In + Cloud Firestore).
 // Shared by the kid app (/) and the parent site (/parents/). Classic script: exposes window.LGCloud.
-// Contract agreed between the app and parent-site work (see docs/PARENT-SITE-PLAN.md, section "Shared data model").
+// The Firebase JS SDK is loaded from Google's CDN (gstatic.com) only when shared/config.js has a Firebase config and
+// someone signs in, so with a blank config nothing is downloaded and everything stays on this device.
+// Data contract (docs/PARENT-SITE-PLAN.md, "Shared data model"), stored per parent so security rules stay simple:
+//   parents/{uid}                                    { prefs, members: [uid], invites: [email], member_emails: {uid: email}, family }
+//   parents/{uid}/children/{childId}                 { display_name, avatar, theme, age_band, settings, progress, created_at }
+//   parents/{uid}/children/{childId}/skill_progress/{skillId}   { child_id, skill_id, attempts, correct, mastery, level, updated_at }
+//   parents/{uid}/children/{childId}/daily_activity/{YYYY-MM-DD} { child_id, day, minutes, stars, sessions, skills }
+//   invites/{email}                                  { family: owner uid, created_at }  (pending invite, read by that email)
+//   learners/{uid}/courses/{courseId}                { state: JSON text, updated_at }  (an adult's own study in learn/, never shared)
+//   tickets/{ref}                                    feedback and bug reports (anyone files; only ticket-desk admins read)
+// Family sharing: the parent who set up the family owns parents/{uid}. They invite another parent by Google email
+// (invites); when that parent signs in with Google they join (members) and their own parents/{theirUid}.family points
+// at the owner, so both see and update the same children. Rules: firebase/firestore.rules.
 (function () {
   'use strict';
-  var SESSION_KEY = 'lgCloudSession';
+  var SDK_VERSION = '13.4.0';
+  var SESSION_KEY = 'lgCloudSession';     // small mirror of the signed-in user, so screens can decide without waiting
   var QUEUE_KEY = 'lgCloudQueue';
   var ACTIVE_CHILD_KEY = 'lgActiveChild';
   var SUMMARY_KEY = 'lgProgressSummary';
+  var WRITE_TIMEOUT_MS = 20000;
   var cfg = function () { return window.LG_CONFIG || {}; };
-  var base = function () { return String(cfg().supabaseUrl || '').replace(/\/+$/, ''); };
-  var key = function () { return cfg().supabaseAnonKey || ''; };
+  var fb = function () { return cfg().firebase || {}; };
+  var sdkBase = function () { return String(cfg().firebaseSdkUrl || 'https://www.gstatic.com/firebasejs/' + SDK_VERSION + '/').replace(/\/?$/, '/'); };
 
-  function enabled() { return !!(base() && key()); }
+  function enabled() { var c = fb(); return !!(c.apiKey && c.projectId && c.appId); }
   function read(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
   function write(k, v) { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); }
 
-  function CloudError(message, status, code) { var e = new Error(message); e.status = status || 0; e.code = code || ''; return e; }
+  function CloudError(message, status, code) { var e = new Error(message); e.status = status || 0; e.code = code || ''; e.lg = true; return e; }
+  // Turns Firebase errors into plain words and the status numbers the screens already understand.
+  function wrap(e) {
+    if (e && e.lg) return e;
+    var code = String(e && e.code || '').replace(/^firestore\//, '');
+    if (code === 'unavailable' || code === 'deadline-exceeded' || code === 'auth/network-request-failed' || code === 'offline')
+      return CloudError('No connection. Changes are saved and will sync later.', 0, 'offline');
+    if (code === 'unauthenticated' || code === 'auth/user-token-expired' || code === 'auth/user-disabled' || code === 'signed_out')
+      return CloudError('Please sign in', 401, 'signed_out');
+    if (code === 'permission-denied') return CloudError('The account service refused that change.', 403, code);
+    if (code === 'not-found') return CloudError('That was not found. It may have been deleted.', 404, code);
+    if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request' || code === 'auth/user-cancelled')
+      return CloudError('Sign-in was cancelled. Tap the button to try again.', 0, code);
+    if (code === 'auth/unauthorized-domain')
+      return CloudError('Google sign-in is not allowed on this web address yet. Add it in Firebase under Authentication → Settings → Authorized domains.', 0, code);
+    if (code === 'auth/operation-not-allowed')
+      return CloudError('Google sign-in is not turned on yet. Turn it on in Firebase under Authentication → Sign-in method.', 0, code);
+    if (code === 'auth/too-many-requests' || code === 'resource-exhausted') return CloudError('Too many tries. Please wait a minute and try again.', 429, code);
+    return CloudError((e && e.message) || 'Something went wrong.', e && e.status || 0, code);
+  }
 
-  async function http(path, opts) {
-    opts = opts || {};
-    if (!enabled()) throw CloudError('Cloud sync is not set up yet', 0, 'not_configured');
-    var headers = Object.assign({ apikey: key(), 'Content-Type': 'application/json' }, opts.headers || {});
-    if (opts.auth !== false) {
-      var s = await validSession();
-      if (!s) throw CloudError('Please sign in', 401, 'signed_out');
-      headers.Authorization = 'Bearer ' + s.access_token;
+  // ---------- Loading Firebase (lazy) ----------
+  var sdk = null;
+  function load() {
+    if (!enabled()) return Promise.reject(CloudError('Cloud sync is not set up yet', 0, 'not_configured'));
+    if (!sdk) {
+      var b = sdkBase();
+      sdk = Promise.all([import(b + 'firebase-app.js'), import(b + 'firebase-auth.js'), import(b + 'firebase-firestore.js')]).then(async function (m) {
+        var A = m[0], Au = m[1], F = m[2];
+        var app = A.initializeApp(fb());
+        // Inside the iPhone/Android app there are no pop-ups or redirects: keep the sign-in in IndexedDB and sign in
+        // with the phone's own Google account chooser instead (nativeGoogleCredential below).
+        var auth = isNative() ? Au.initializeAuth(app, { persistence: [Au.indexedDBLocalPersistence] }) : Au.getAuth(app);
+        var db = F.initializeFirestore(app, { ignoreUndefinedProperties: true });
+        if (!isNative()) { try { await Au.getRedirectResult(auth); } catch (e) { /* a failed redirect sign-in just leaves the parent signed out */ } }
+        await new Promise(function (resolve) {
+          var first = true;
+          Au.onAuthStateChanged(auth, function (u) { mirror(u); if (first) { first = false; resolve(); } });
+        });
+        if (auth.currentUser) setTimeout(flush, 0);
+        return { A: A, Au: Au, F: F, app: app, auth: auth, db: db };
+      }).catch(function (e) {
+        sdk = null;
+        throw CloudError('Could not reach the account service. Check the internet connection and try again.', 0, 'offline');
+      });
     }
-    var res;
+    return sdk;
+  }
+  // Resolves once Firebase knows whether someone is signed in (or right away when the cloud is not set up).
+  function ready() { return enabled() ? load().then(function () { return session(); }, function () { return session(); }) : Promise.resolve(null); }
+
+  // ---------- Auth (Google Sign-In) ----------
+  function mirror(u) {
+    var before = JSON.stringify(read(SESSION_KEY));
+    write(SESSION_KEY, u ? { user: { id: u.uid, email: u.email || '', name: u.displayName || '' } } : null);
+    if (JSON.stringify(read(SESSION_KEY)) !== before) emit();
+  }
+  function session() { return enabled() ? read(SESSION_KEY) : null; }
+  function provider(s) { var p = new s.Au.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; }
+  // ---------- Native apps (Capacitor, iPhone/iPad/Android) ----------
+  // The web pop-up can't run inside the app, so the app asks the phone for a Google ID token
+  // (@capgo/capacitor-social-login: Credential Manager on Android, Google Sign-In on iOS) and hands it to Firebase.
+  function cap() { return window.Capacitor; }
+  function isNative() { var C = cap(); return !!(C && C.isNativePlatform && C.isNativePlatform()); }
+  function platform() { return isNative() ? cap().getPlatform() : 'web'; }
+  var nativeInit = null;
+  function nativeGoogleReady() {
+    var c = cfg(), opts = { mode: 'online' };
+    if (!c.googleWebClientId) return Promise.reject(CloudError('Google sign-in is not switched on in the app yet. You can sign in on the parent website for now.', 0, 'native_not_configured'));
+    if (platform() === 'ios') {
+      if (!c.googleIosClientId) return Promise.reject(CloudError('Google sign-in is not switched on in the iPhone app yet. You can sign in on the parent website for now.', 0, 'native_not_configured'));
+      opts.iOSClientId = c.googleIosClientId; opts.iOSServerClientId = c.googleWebClientId;
+    } else {
+      opts.webClientId = c.googleWebClientId;
+      opts.skipAuthOnlyAuthorizationAfterSignIn = true;   // only the ID token is needed; avoids a known hang on stock BridgeActivity
+    }
+    var init = { google: opts };
+    if (appleEnabled() && platform() === 'ios') init.apple = { redirectUrl: '' };   // iOS uses the system Apple sheet, no redirect
+    if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', init).catch(function (e) { nativeInit = null; throw e; });
+    return nativeInit;
+  }
+  async function nativeGoogleCredential(s) {
+    await nativeGoogleReady();
+    var r;
+    try { r = await cap().nativePromise('SocialLogin', 'login', { provider: 'google', options: {} }); }
+    catch (e) {
+      var msg = String(e && (e.message || e.code) || e);
+      if (/cancel/i.test(msg)) throw CloudError('Sign-in was cancelled. Tap the button to try again.', 0, 'auth/user-cancelled');
+      throw CloudError('Google sign-in did not finish (' + msg + ').', 0, 'native_failed');
+    }
+    var token = r && r.result && r.result.idToken;
+    if (!token) throw CloudError('Google sign-in did not return an account. Please try again.', 0, 'native_failed');
+    return s.Au.GoogleAuthProvider.credential(token);
+  }
+
+  // ---------- Sign in with Apple ----------
+  // App Store rule 4.8: an app offering Google sign-in must also offer a private option, so parents can use Apple too.
+  // Off until Firebase has the Apple provider set up (config appleSignIn: true, docs/STORE-RELEASE.md A5).
+  // iPhone/iPad app: the system Apple sheet (plugin) + Firebase credential with a one-time nonce.
+  // Web (parent site, web app): Firebase's Apple pop-up. The Android app has no Apple button (Google is native there).
+  function appleEnabled() { return enabled() && !!cfg().appleSignIn; }
+  function appleAvailable() { return appleEnabled() && (!isNative() || platform() === 'ios'); }
+  function appleProvider(s) { var p = new s.Au.OAuthProvider('apple.com'); p.addScope('email'); p.addScope('name'); return p; }
+  function randomNonce() { var a = new Uint8Array(32); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }
+  async function sha256hex(text) {
+    var d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.prototype.map.call(new Uint8Array(d), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+  }
+  // Returns { cred, code }: the Firebase credential, and Apple's authorization code (used to revoke access on delete).
+  async function nativeAppleCredential(s) {
+    if (!appleAvailable()) throw CloudError('Sign in with Apple is not switched on yet.', 0, 'apple_not_configured');
+    await nativeGoogleReady().catch(function () {
+      if (!nativeInit) nativeInit = cap().nativePromise('SocialLogin', 'initialize', { apple: { redirectUrl: '' } }).catch(function (e) { nativeInit = null; throw e; });
+      return nativeInit;
+    });
+    var raw = randomNonce(), r;
+    try { r = await cap().nativePromise('SocialLogin', 'login', { provider: 'apple', options: { nonce: await sha256hex(raw) } }); }
+    catch (e) {
+      var msg = String(e && (e.message || e.code) || e);
+      if (/cancel|1001/i.test(msg)) throw CloudError('Sign-in was cancelled. Tap the button to try again.', 0, 'auth/user-cancelled');
+      throw CloudError('Sign in with Apple did not finish (' + msg + ').', 0, 'native_failed');
+    }
+    var res = r && r.result || {};
+    if (!res.idToken) throw CloudError('Sign in with Apple did not return an account. Please try again.', 0, 'native_failed');
+    return { cred: appleProvider(s).credential({ idToken: res.idToken, rawNonce: raw }), code: res.authorizationCode || (res.accessToken && res.accessToken.token) || '' };
+  }
+  async function signInWithApple() {
+    var s = await load();
+    if (!appleAvailable()) throw CloudError('Sign in with Apple is not switched on yet.', 0, 'apple_not_configured');
     try {
-      res = await fetch(base() + path, { method: opts.method || 'GET', headers: headers, body: opts.body == null ? undefined : JSON.stringify(opts.body) });
-    } catch (e) { throw CloudError('No connection. Changes are saved and will sync later.', 0, 'offline'); }
-    var text = await res.text();
-    var data = null;
-    try { data = text ? JSON.parse(text) : null; } catch (e) { data = text; }
-    if (!res.ok) {
-      var msg = (data && (data.error_description || data.msg || data.message || data.error)) || ('Request failed (' + res.status + ')');
-      throw CloudError(friendly(msg), res.status, (data && (data.error_code || data.code)) || '');
+      if (isNative()) {
+        var n = await nativeAppleCredential(s);
+        var res = await s.Au.signInWithCredential(s.auth, n.cred);
+        mirror(res.user); flush(); return session();
+      }
+      var r = await s.Au.signInWithPopup(s.auth, appleProvider(s));
+      mirror(r.user); flush(); return session();
+    } catch (e) {
+      if (!isNative() && e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+        await s.Au.signInWithRedirect(s.auth, appleProvider(s));
+        return null;
+      }
+      throw wrap(e);
     }
-    return data;
   }
+  function usedApple(u) { return !!(u && (u.providerData || []).some(function (p) { return p && p.providerId === 'apple.com'; })); }
 
-  function friendly(msg) {
-    var m = String(msg);
-    if (/invalid login credentials/i.test(m)) return 'That email and password do not match.';
-    if (/email not confirmed/i.test(m)) return 'Please confirm your email first. Check your inbox for the link.';
-    if (/already registered|already exists/i.test(m)) return 'An account with that email already exists. Try signing in.';
-    if (/password should be at least/i.test(m)) return 'Use a password of at least 8 characters.';
-    if (/rate limit/i.test(m)) return 'Too many tries. Please wait a minute and try again.';
-    return m;
-  }
-
-  // ---------- Auth ----------
-  function saveSession(d) {
-    if (!d || !d.access_token) return null;
-    var s = { access_token: d.access_token, refresh_token: d.refresh_token,
-      expires_at: d.expires_at || Math.floor(Date.now() / 1000) + (d.expires_in || 3600),
-      user: d.user ? { id: d.user.id, email: d.user.email } : null };
-    write(SESSION_KEY, s);
-    emit();
-    return s;
-  }
-  function session() { return read(SESSION_KEY); }
-  var refreshing = null;
-  async function validSession() {
-    var s = session();
-    if (!s) return null;
-    if (s.expires_at - 60 > Date.now() / 1000) return s;
-    if (!refreshing) {
-      refreshing = http('/auth/v1/token?grant_type=refresh_token', { method: 'POST', auth: false, body: { refresh_token: s.refresh_token } })
-        .then(saveSession)
-        .catch(function (e) { if (e.status === 400 || e.status === 401) { write(SESSION_KEY, null); emit(); return null; } return s; })
-        .finally(function () { refreshing = null; });
+  // Opens Google's account chooser. Falls back to a full-page redirect where pop-ups are blocked (some tablet browsers).
+  async function signInWithGoogle() {
+    var s = await load();
+    if (isNative()) {
+      try {
+        var res = await s.Au.signInWithCredential(s.auth, await nativeGoogleCredential(s));
+        mirror(res.user); flush(); return session();
+      } catch (e) { throw wrap(e); }
     }
-    return refreshing;
-  }
-  function redirectTo() { return location.origin + location.pathname.replace(/[^/]*$/, ''); }
-  async function signUp(email, password) {
-    var d = await http('/auth/v1/signup?redirect_to=' + encodeURIComponent(redirectTo()), { method: 'POST', auth: false, body: { email: email, password: password } });
-    var s = saveSession(d);
-    return { session: s, needsConfirmation: !s };
-  }
-  async function signIn(email, password) {
-    return saveSession(await http('/auth/v1/token?grant_type=password', { method: 'POST', auth: false, body: { email: email, password: password } }));
+    try {
+      var r = await s.Au.signInWithPopup(s.auth, provider(s));
+      mirror(r.user);
+      flush();
+      return session();
+    } catch (e) {
+      if (e && (e.code === 'auth/popup-blocked' || e.code === 'auth/operation-not-supported-in-this-environment')) {
+        await s.Au.signInWithRedirect(s.auth, provider(s));
+        return null;
+      }
+      throw wrap(e);
+    }
   }
   async function signOut() {
-    try { if (session()) await http('/auth/v1/logout', { method: 'POST' }); } catch (e) { /* signing out locally is what matters */ }
+    try { if (sdk) { var s = await load(); await s.Au.signOut(s.auth); } } catch (e) { /* signing out locally is what matters */ }
+    if (isNative() && nativeInit) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'google' }); } catch (e) { /* the phone keeps its own Google account either way */ } }
+    if (isNative() && nativeInit && appleAvailable()) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'apple' }); } catch (e) { /* nothing to undo */ } }
+    fam = null;
     write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); emit();
   }
-  async function sendPasswordReset(email) {
-    await http('/auth/v1/recover?redirect_to=' + encodeURIComponent(redirectTo()), { method: 'POST', auth: false, body: { email: email } });
+  async function currentUser() { var s = session(); return s ? s.user : null; }
+
+  // Everything below needs a signed-in parent. Paths start at the family's document (c.root): the parent's own
+  // uid, or the uid of the parent who shared their family with them.
+  async function ctx() {
+    var s = await load();
+    var u = s.auth.currentUser;
+    if (!u) { mirror(null); throw CloudError('Please sign in', 401, 'signed_out'); }
+    var c = { s: s, F: s.F, db: s.db, uid: u.uid, user: u, email: String(u.email || '').toLowerCase() };
+    c.root = await familyRoot(c);
+    return c;
   }
-  async function updatePassword(password) {
-    await http('/auth/v1/user', { method: 'PUT', body: { password: password } });
+  function parentDoc(c) { return c.F.doc(c.db, 'parents', c.root); }
+  function myDoc(c) { return c.F.doc(c.db, 'parents', c.uid); }
+  function kidsCol(c) { return c.F.collection(c.db, 'parents', c.root, 'children'); }
+  function kidDoc(c, id) { return c.F.doc(c.db, 'parents', c.root, 'children', String(id)); }
+  function sub(c, id, name) { return c.F.collection(c.db, 'parents', c.root, 'children', String(id), name); }
+  function row(d) { return Object.assign({}, d.data(), { id: d.id }); }
+  async function guard(p) { try { return await p; } catch (e) { throw wrap(e); } }
+  function without(list, x) { return (list || []).filter(function (y) { return y !== x; }); }
+  function minus(map, k) { var r = Object.assign({}, map || {}); delete r[k]; return r; }
+
+  // ---------- Family sharing ----------
+  var fam = null; // { uid, root } for the signed-in parent, worked out once per sign-in
+  async function familyRoot(c) {
+    if (fam && fam.uid === c.uid) return fam.root;
+    var F = c.F, root = c.uid;
+    var mine = await guard(F.getDoc(myDoc(c)));
+    var link = mine.exists() && mine.data().family;
+    if (link && link !== c.uid) {
+      try {
+        var f = await F.getDoc(F.doc(c.db, 'parents', link));
+        if (f.exists() && (f.data().members || []).indexOf(c.uid) >= 0) root = link;
+      } catch (e) { if (wrap(e).code === 'offline') throw wrap(e); }
+      if (root === c.uid) await guard(F.setDoc(myDoc(c), { family: '' }, { merge: true })); // removed from that family
+    } else if (c.email) {
+      // A parent invited by email joins the first time they sign in with that Google account.
+      var invRef = F.doc(c.db, 'invites', c.email), inv = null;
+      // Rules published before family sharing don't allow reading invites. Treat that as "no invite" so the
+      // parent's own children still load; inviting needs the new rules (docs/FIREBASE-SETUP.md).
+      try { inv = await F.getDoc(invRef); } catch (e) { if (wrap(e).code !== 'permission-denied') throw wrap(e); }
+      inv = inv || { exists: function () { return false; } };
+      var from = inv.exists() && inv.data().family;
+      if (from && from !== c.uid) {
+        var fd = null;
+        try { fd = await F.getDoc(F.doc(c.db, 'parents', from)); } catch (e) { if (wrap(e).code === 'offline') throw wrap(e); }
+        var d = fd && fd.exists() ? fd.data() : null;
+        if (d && (d.invites || []).indexOf(c.email) >= 0) {
+          var emails = Object.assign({}, d.member_emails || {});
+          emails[c.uid] = c.email;
+          await guard(F.updateDoc(fd.ref, { members: without(d.members, c.uid).concat([c.uid]), invites: without(d.invites, c.email), member_emails: emails }));
+          await guard(F.setDoc(myDoc(c), { family: from }, { merge: true }));
+          root = from;
+          write(ACTIVE_CHILD_KEY, null);
+        }
+        await F.deleteDoc(invRef).catch(function () {}); // used, or cancelled by the family
+      }
+    }
+    fam = { uid: c.uid, root: root };
+    return root;
   }
-  // Handles the links Supabase emails (confirm sign-up, reset password): #access_token=...&refresh_token=...&type=...
-  function consumeAuthRedirect() {
-    if (!/access_token=/.test(location.hash)) return null;
-    var p = new URLSearchParams(location.hash.slice(1));
-    saveSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'),
-      expires_in: +p.get('expires_in') || 3600, user: null });
-    history.replaceState(null, '', location.pathname + location.search);
-    return p.get('type') || 'signin';
+  // Who can see this family: { owner: bool, ownerEmail, parents: [{uid, email, you}], invites: [email] }.
+  async function getFamily() {
+    var c = await ctx();
+    var d = await guard(c.F.getDoc(parentDoc(c)));
+    var data = d.exists() ? d.data() : {}, emails = data.member_emails || {};
+    var ownerEmail = c.root === c.uid ? c.email : (emails[c.root] || '');
+    var parents = [{ uid: c.root, email: ownerEmail, you: c.root === c.uid, owner: true }].concat((data.members || []).map(function (u) {
+      return { uid: u, email: emails[u] || '', you: u === c.uid, owner: false };
+    }));
+    return { owner: c.root === c.uid, ownerEmail: ownerEmail, parents: parents, invites: data.invites || [] };
   }
-  // Family-wide preferences (for example the edition) live in the account's own metadata, so the database schema
-  // stays the same for every edition.
-  async function getAccountPrefs() { var u = await http('/auth/v1/user'); return (u && u.user_metadata) || {}; }
-  async function saveAccountPrefs(prefs) { await http('/auth/v1/user', { method: 'PUT', body: { data: prefs } }); }
-  async function currentUser() {
-    var s = session();
-    if (!s) return null;
-    if (s.user && s.user.email) return s.user;
-    var u = await http('/auth/v1/user');
-    s = session(); s.user = { id: u.id, email: u.email }; write(SESSION_KEY, s);
-    return s.user;
+  // Lets another parent see and update every child in this family once they sign in with this Google email.
+  async function inviteParent(email) {
+    var c = await ctx();
+    email = String(email || '').trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw CloudError('Please enter a valid email address.', 400, 'bad_email');
+    if (c.root !== c.uid) throw CloudError('Only the parent who set up the family can invite others.', 403, 'not_owner');
+    if (email === c.email) throw CloudError('That is your own email.', 400, 'self');
+    var d = await guard(c.F.getDoc(parentDoc(c))), data = d.exists() ? d.data() : {};
+    var emails = data.member_emails || {};
+    if (Object.keys(emails).some(function (k) { return emails[k] === email && k !== c.uid; })) throw CloudError('That parent already shares this family.', 409, 'exists');
+    var invites = without(data.invites, email).concat([email]);
+    emails = Object.assign({}, emails); emails[c.uid] = c.email;
+    // invites/{email} lets that parent find this family when they sign in (one pending invite per email).
+    try { await c.F.setDoc(c.F.doc(c.db, 'invites', email), { family: c.uid, created_at: new Date().toISOString() }); }
+    catch (e) { var w = wrap(e); if (w.status === 403) throw CloudError('That email already has an invite from another family.', 409, 'invited_elsewhere'); throw w; }
+    await guard(c.F.setDoc(parentDoc(c), { invites: invites, members: data.members || [], member_emails: emails }, { merge: true }));
+  }
+  // Owner: cancels an invite (by email) or removes a parent (by uid).
+  async function removeParent(who) {
+    var c = await ctx();
+    if (c.root !== c.uid) throw CloudError('Only the parent who set up the family can remove others.', 403, 'not_owner');
+    var d = await guard(c.F.getDoc(parentDoc(c))), data = d.exists() ? d.data() : {};
+    await guard(c.F.updateDoc(parentDoc(c), { invites: without(data.invites, who), members: without(data.members, who), member_emails: minus(data.member_emails, who) }));
+    if ((data.invites || []).indexOf(who) >= 0) await c.F.deleteDoc(c.F.doc(c.db, 'invites', who)).catch(function () {});
+  }
+  // A parent who joined someone else's family stops sharing it (the children stay with the family).
+  async function leaveFamily() {
+    var c = await ctx();
+    if (c.root === c.uid) throw CloudError('You set up this family, so you can\'t leave it.', 400, 'owner');
+    var d = await guard(c.F.getDoc(parentDoc(c))), data = d.exists() ? d.data() : {};
+    await guard(c.F.updateDoc(parentDoc(c), { members: without(data.members, c.uid), member_emails: minus(data.member_emails, c.uid) }));
+    await guard(c.F.setDoc(myDoc(c), { family: '' }, { merge: true }));
+    fam = null; write(ACTIVE_CHILD_KEY, null); emit();
+  }
+
+  // Family-wide preferences (for example the edition) live on the family's document.
+  async function getAccountPrefs() {
+    var c = await ctx();
+    var d = await guard(c.F.getDoc(parentDoc(c)));
+    return (d.exists() && d.data().prefs) || {};
+  }
+  async function saveAccountPrefs(prefs) {
+    var c = await ctx();
+    await guard(c.F.setDoc(parentDoc(c), { prefs: prefs || {} }, { merge: true }));
   }
 
   // ---------- Children ----------
   var CHILD_FIELDS = ['display_name', 'avatar', 'theme', 'age_band', 'settings', 'progress'];
   function pick(o) { var r = {}; CHILD_FIELDS.forEach(function (f) { if (o[f] !== undefined) r[f] = o[f]; }); return r; }
-  function listChildren() { return http('/rest/v1/children?select=*&order=created_at.asc'); }
-  async function getChild(id) { var r = await http('/rest/v1/children?select=*&id=eq.' + encodeURIComponent(id)); return r && r[0] || null; }
+  async function listChildren() {
+    var c = await ctx();
+    var q = await guard(c.F.getDocs(c.F.query(kidsCol(c), c.F.orderBy('created_at'))));
+    return q.docs.map(row);
+  }
+  async function getChild(id) {
+    var c = await ctx();
+    var d = await guard(c.F.getDoc(kidDoc(c, id)));
+    return d.exists() ? row(d) : null;
+  }
   async function saveChild(child) {
-    var pref = { Prefer: 'return=representation' };
-    if (child.id) return (await http('/rest/v1/children?id=eq.' + encodeURIComponent(child.id), { method: 'PATCH', headers: pref, body: pick(child) }))[0];
-    return (await http('/rest/v1/children', { method: 'POST', headers: pref, body: pick(child) }))[0];
+    var c = await ctx(), ref;
+    if (child.id) {
+      ref = kidDoc(c, child.id);
+      await guard(c.F.updateDoc(ref, pick(child))); // replaces each field given (settings as a whole), keeps the rest
+    } else {
+      ref = c.F.doc(kidsCol(c));
+      await guard(c.F.setDoc(ref, Object.assign({ display_name: '', avatar: '🚗', theme: 'cars', age_band: 'k', settings: {}, progress: {} },
+        pick(child), { created_at: new Date().toISOString() })));
+    }
+    return row(await guard(c.F.getDoc(ref)));
   }
-  function deleteChild(id) { return http('/rest/v1/children?id=eq.' + encodeURIComponent(id), { method: 'DELETE' }); }
-  function getSkillProgress(childId) { return http('/rest/v1/skill_progress?select=*&child_id=eq.' + encodeURIComponent(childId)); }
-  function getDailyActivity(childId, sinceDay) {
-    return http('/rest/v1/daily_activity?select=*&order=day.asc&child_id=eq.' + encodeURIComponent(childId) + (sinceDay ? '&day=gte.' + sinceDay : ''));
+  async function deleteChild(id) {
+    var c = await ctx();
+    var refs = [];
+    for (var name of ['skill_progress', 'daily_activity']) (await guard(c.F.getDocs(sub(c, id, name)))).docs.forEach(function (d) { refs.push(d.ref); });
+    refs.push(kidDoc(c, id));
+    for (var i = 0; i < refs.length; i += 400) {
+      var b = c.F.writeBatch(c.db);
+      refs.slice(i, i + 400).forEach(function (r) { b.delete(r); });
+      await guard(b.commit());
+    }
   }
-  function deleteMyAccount() { return http('/rest/v1/rpc/lg_delete_my_account', { method: 'POST', body: {} }).then(function () { write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); emit(); }); }
+  // Erases a child's progress but keeps the profile (name, theme, settings). The reset time goes in settings, which
+  // only grown-ups write, so a tablet that still holds the old progress sees it on its next sync and starts fresh too.
+  async function resetChildProgress(id) {
+    var c = await ctx(), refs = [];
+    for (var name of ['skill_progress', 'daily_activity']) (await guard(c.F.getDocs(sub(c, id, name)))).docs.forEach(function (d) { refs.push(d.ref); });
+    for (var i = 0; i < refs.length; i += 400) {
+      var b = c.F.writeBatch(c.db);
+      refs.slice(i, i + 400).forEach(function (r) { b.delete(r); });
+      await guard(b.commit());
+    }
+    var cur = await getChild(id), at = Date.now();
+    var settings = Object.assign({}, (cur && cur.settings) || {}, { progress_reset_at: at });
+    await guard(c.F.updateDoc(kidDoc(c, id), { progress: { resetAt: at }, settings: settings }));
+    var q = (read(QUEUE_KEY) || []).filter(function (x) { return x.childId !== id; }); write(QUEUE_KEY, q); // drop old progress still waiting to go out
+    var all = read(SUMMARY_KEY) || {}; if (all[id]) { delete all[id]; write(SUMMARY_KEY, all); }
+    return at;
+  }
+  async function getSkillProgress(childId) {
+    var c = await ctx();
+    return (await guard(c.F.getDocs(sub(c, childId, 'skill_progress')))).docs.map(function (d) { return d.data(); });
+  }
+  async function getDailyActivity(childId, sinceDay) {
+    var c = await ctx(), col = sub(c, childId, 'daily_activity');
+    var q = sinceDay ? c.F.query(col, c.F.where('day', '>=', sinceDay), c.F.orderBy('day')) : c.F.query(col, c.F.orderBy('day'));
+    return (await guard(c.F.getDocs(q))).docs.map(function (d) { return d.data(); });
+  }
+  // Deletes every child and all progress, the parent's document, then the sign-in itself.
+  // A parent who joined someone else's family only leaves it: the family's children stay for the other parent.
+  // Google may ask the parent to pick their account again first (Firebase needs a recent sign-in to delete one).
+  async function deleteMyAccount() {
+    var c = await ctx();
+    if (c.root !== c.uid) { await leaveFamily(); c = await ctx(); }
+    else {
+      var kids = await listChildren();
+      for (var i = 0; i < kids.length; i++) await deleteChild(kids[i].id);
+    }
+    try { await deleteStudy(); } catch (e) { if (wrap(e).code === 'offline') throw wrap(e); } // rules from before learn/ deny it: nothing was saved
+    await guard(c.F.deleteDoc(myDoc(c)));
+    fam = null;
+    var apple = usedApple(c.user);
+    // Apple requires apps to revoke Sign in with Apple access when an account is deleted. That needs a fresh Apple
+    // authorization code, so in the iPhone app an Apple account always confirms with Apple once before deleting.
+    if (apple && isNative() && c.s.Au.revokeAccessToken) {
+      var n = await nativeAppleCredential(c.s);
+      await guard(c.s.Au.reauthenticateWithCredential(c.user, n.cred));
+      if (n.code) { try { await c.s.Au.revokeAccessToken(c.s.auth, n.code); } catch (e) { /* deleting the account still goes ahead */ } }
+    }
+    try { await c.s.Au.deleteUser(c.s.auth.currentUser || c.user); } catch (e) {
+      if (e && e.code === 'auth/requires-recent-login') {
+        var u = c.s.auth.currentUser || c.user;
+        if (apple) {
+          if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(u, (await nativeAppleCredential(c.s)).cred));
+          else await guard(c.s.Au.reauthenticateWithPopup(u, appleProvider(c.s)));
+        }
+        else if (isNative()) await guard(c.s.Au.reauthenticateWithCredential(u, await nativeGoogleCredential(c.s)));
+        else await guard(c.s.Au.reauthenticateWithPopup(u, provider(c.s)));
+        await guard(c.s.Au.deleteUser(c.s.auth.currentUser));
+      } else throw wrap(e);
+    }
+    write(SESSION_KEY, null); write(ACTIVE_CHILD_KEY, null); write(QUEUE_KEY, null); emit();
+  }
+
+  // ---------- Adult study (learn/) ----------
+  // The signed-in adult's own course progress. It sits under learners/{uid}, outside the family, so a parent's
+  // Security+ or GED study is never shown to the other parent or mixed into a child's data.
+  async function userCtx() {
+    var s = await load();
+    var u = s.auth.currentUser;
+    if (!u) { mirror(null); throw CloudError('Please sign in', 401, 'signed_out'); }
+    return { s: s, F: s.F, db: s.db, uid: u.uid, user: u };
+  }
+  function courseDoc(c, id) { return c.F.doc(c.db, 'learners', c.uid, 'courses', String(id)); }
+  async function getStudy(courseId) {
+    var c = await userCtx();
+    var d = await guard(c.F.getDoc(courseDoc(c, courseId)));
+    if (!d.exists()) return null;
+    try { return JSON.parse(d.data().state); } catch (e) { return null; }
+  }
+  async function saveStudy(courseId, state) {
+    var c = await userCtx();
+    await timeout(c.F.setDoc(courseDoc(c, courseId), { state: JSON.stringify(state), updated_at: new Date().toISOString() })).catch(function (e) { throw wrap(e); });
+  }
+  async function deleteStudy() {
+    var c = await userCtx();
+    var rows = (await guard(c.F.getDocs(c.F.collection(c.db, 'learners', c.uid, 'courses')))).docs;
+    for (var i = 0; i < rows.length; i++) await guard(c.F.deleteDoc(rows[i].ref));
+  }
+
+  // ---------- Feedback tickets (shared/feedback.js sends them; desk/ is the developer's ticket desk) ----------
+  //   tickets/{ref}  { ref, type, summary, details, app, page, contact, reporter_uid, context, status, priority, created_at, ... }
+  // Anyone may file a ticket, signed in or not (rules check its shape). Only the ticket desk's admins can read or change them.
+  async function submitTicket(t) {
+    var s = await load();
+    var u = s.auth.currentUser;
+    var data = Object.assign({}, t, { reporter_uid: u ? u.uid : null });
+    await timeout(s.F.setDoc(s.F.doc(s.db, 'tickets', String(t.ref)), data)).catch(function (e) { throw wrap(e); });
+    return data;
+  }
+  async function listTickets() {
+    var c = await userCtx();
+    var q = c.F.query(c.F.collection(c.db, 'tickets'), c.F.orderBy('created_at', 'desc'));
+    return (await guard(c.F.getDocs(q))).docs.map(row);
+  }
+  async function updateTicket(ref, changes) {
+    var c = await userCtx();
+    await timeout(c.F.updateDoc(c.F.doc(c.db, 'tickets', String(ref)), changes)).catch(function (e) { throw wrap(e); });
+  }
 
   // ---------- Progress sync (kid app -> cloud) ----------
   // payload: { skills: { skillId: {attempts, correct, mastery, level} },
   //            day: { date:'YYYY-MM-DD', minutes, stars, sessions, skills: { skillId: {attempts, correct} } },
   //            progress: { ...full app state for this child, optional } }
   // Values are running totals (not deltas), so re-sending is always safe. Queued when offline.
+  // childId 'device' means the child is not linked to an account yet: kept on this device only.
   async function pushProgress(childId, payload) {
     recordLocal(childId, payload);
-    if (!enabled()) return { sent: 0, pending: 0, local: true };
+    if (!enabled() || !childId || childId === 'device') return { sent: 0, pending: 0, local: true };
     var q = (read(QUEUE_KEY) || []).filter(function (x) { return x.childId !== childId; });
     q.push({ childId: childId, payload: payload, at: Date.now() });
     write(QUEUE_KEY, q);
     return flush();
   }
+  function timeout(p) {
+    return Promise.race([p, new Promise(function (_, rej) { setTimeout(function () { rej(CloudError('offline', 0, 'offline')); }, WRITE_TIMEOUT_MS); })]);
+  }
   async function sendOne(item) {
-    var id = item.childId, p = item.payload || {};
-    var up = { Prefer: 'resolution=merge-duplicates,return=minimal' };
-    var rows = Object.keys(p.skills || {}).map(function (sid) {
+    if (navigator.onLine === false) throw CloudError('offline', 0, 'offline');
+    var c = await ctx(), id = item.childId, p = item.payload || {}, F = c.F;
+    var b = F.writeBatch(c.db), now = new Date().toISOString();
+    Object.keys(p.skills || {}).forEach(function (sid) {
       var s = p.skills[sid];
-      return { child_id: id, skill_id: sid, attempts: s.attempts | 0, correct: s.correct | 0,
-        mastery: Math.max(0, Math.min(1, +s.mastery || 0)), level: s.level | 0 || 1, updated_at: new Date().toISOString() };
+      b.set(F.doc(sub(c, id, 'skill_progress'), sid), { child_id: id, skill_id: sid, attempts: s.attempts | 0, correct: s.correct | 0,
+        mastery: Math.max(0, Math.min(1, +s.mastery || 0)), level: s.level | 0 || 1, updated_at: now });
     });
-    if (rows.length) await http('/rest/v1/skill_progress?on_conflict=child_id,skill_id', { method: 'POST', headers: up, body: rows });
     if (p.day && p.day.date) {
-      await http('/rest/v1/daily_activity?on_conflict=child_id,day', { method: 'POST', headers: up,
-        body: [{ child_id: id, day: p.day.date, minutes: p.day.minutes | 0, stars: p.day.stars | 0, sessions: p.day.sessions | 0, skills: p.day.skills || {} }] });
+      b.set(F.doc(sub(c, id, 'daily_activity'), p.day.date), { child_id: id, day: p.day.date, minutes: p.day.minutes | 0,
+        stars: p.day.stars | 0, sessions: p.day.sessions | 0, skills: p.day.skills || {} });
     }
-    if (p.progress) await http('/rest/v1/children?id=eq.' + encodeURIComponent(id), { method: 'PATCH', body: { progress: p.progress } });
+    if (p.progress) b.update(kidDoc(c, id), { progress: p.progress });
+    await timeout(b.commit()).catch(function (e) { throw wrap(e); });
   }
   // Keeps the latest summary on this device too, so the parent site can show progress with no cloud at all
   // ("This device" mode). Stored under localStorage lgProgressSummary: { childId: { skills, days: { 'YYYY-MM-DD': day }, at } }.
@@ -185,7 +525,7 @@
       var q = read(QUEUE_KEY) || [], sent = 0;
       while (q.length) {
         try { await sendOne(q[0]); } catch (e) {
-          if (e.code === 'offline' || e.status === 0 || e.status >= 500 || e.status === 401) break;
+          if (e.code === 'offline' || e.status === 0 || e.status >= 500 || e.status === 401 || e.status === 429) break;
           console.warn('LGCloud: dropped a progress update the server refused', e.message);
         }
         q.shift(); sent++; write(QUEUE_KEY, q);
@@ -205,12 +545,17 @@
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) {} }); }
 
   window.LGCloud = {
-    enabled: enabled, session: session, currentUser: currentUser, onChange: onChange,
-    signUp: signUp, signIn: signIn, signOut: signOut, sendPasswordReset: sendPasswordReset,
-    updatePassword: updatePassword, consumeAuthRedirect: consumeAuthRedirect, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
-    listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild,
+    provider: 'firebase', sdkVersion: SDK_VERSION,
+    enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange,
+    signInWithGoogle: signInWithGoogle, signInWithApple: signInWithApple, appleAvailable: appleAvailable, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
+    getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
+    listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
+    getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
+    submitTicket: submitTicket, listTickets: listTickets, updateTicket: updateTicket,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild
   };
+  // A parent who signed in before: reconnect in the background so queued progress goes out.
+  if (enabled() && read(SESSION_KEY)) load().catch(function () {});
 })();

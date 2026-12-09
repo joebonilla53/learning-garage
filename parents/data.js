@@ -6,13 +6,28 @@
   var DAY = 86400000;
   var THEMES = [
     { id: 'cars', label: 'Cars & trucks', emoji: '🚗', color: '#e2483d' },
-    { id: 'fairies', label: 'Fairies & magic', emoji: '🧚', color: '#b04fc7' },
+    { id: 'fairies', label: 'Princess castle', emoji: '👑', color: '#b04fc7' },
     { id: 'space', label: 'Space', emoji: '🚀', color: '#3b5bdb' },
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
-    { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' }
+    { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' },
+    { id: 'street', label: 'Street racers (sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' },
+    { id: 'farm', label: 'Farm friends', emoji: '🐮', color: '#c58a1e' },
+    { id: 'builders', label: 'Construction crew', emoji: '🏗️', color: '#e0a800' },
+    { id: 'bakery', label: 'Sweet bakery', emoji: '🧁', color: '#e05780' },
+    { id: 'sports', label: 'Sports stars', emoji: '⚽', color: '#2f9e44' },
+    { id: 'heroes', label: 'Super helpers', emoji: '🦸', color: '#5f3dc4' },
+    { id: 'pirates', label: 'Treasure island', emoji: '🦜', color: '#0c8599' },
+    { id: 'bugs', label: 'Bug garden', emoji: '🐞', color: '#e03131' },
+    // Bible-story themes: listed only when the family's edition has them (Lamplight) or a grown-up opted in.
+    { id: 'ark', label: 'Bible story: Noah’s Ark', emoji: '🕊️', color: '#ef6c00', bible: true },
+    { id: 'shepherd', label: 'Bible story: David & his sheep', emoji: '🐑', color: '#5c940d', bible: true },
+    { id: 'creation', label: 'Bible story: Creation days', emoji: '🐣', color: '#f08c00', bible: true },
+    { id: 'jonah', label: 'Bible story: Jonah & the big fish', emoji: '🐳', color: '#1971c2', bible: true }
   ];
-  var AVATARS = ['🚗', '🚒', '🦄', '🧚', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨'];
+  // Themes a grown-up can pick: Bible-story ones only when on, and the child's current theme always.
+  function themeChoices(current, withBible) { return THEMES.filter(function (t) { return !t.bible || withBible || t.id === current; }); }
+  var AVATARS = ['🚗', '🏎️', '🚒', '👑', '🐴', '🚀', '👩‍🚀', '🦁', '🐶', '🦕', '🐢', '🐠', '🐙', '🌟', '🌈', '⚽', '🎨', '🐮', '🏗️', '🧁', '🦸', '🦜', '🐞', '🐑', '🐳'];
   var AGE_BANDS = [
     { id: 'toddler', label: 'Toddler (2–3)' }, { id: 'prek', label: 'Pre-K (4)' },
     { id: 'k', label: 'Kindergarten (5–6)' }, { id: 'grade1', label: '1st grade (6–7)' }, { id: 'grade2', label: '2nd grade (7–8)' }
@@ -187,7 +202,7 @@
   function demoData() {
     if (DEMO) return DEMO;
     var a = { id: 'demo-1', display_name: 'Alex', avatar: '🚗', theme: 'cars', age_band: 'k', settings: { session_minutes: 10, daily_goal_days: 5, focus_areas: ['letters.sounds'], goals: [{ skill_id: 'words.sight', target: 'mastered', by: iso(Date.now() + 18 * DAY) }] } };
-    var b = { id: 'demo-2', display_name: 'Sam', avatar: '🦄', theme: 'fairies', age_band: 'prek', settings: { session_minutes: 5, daily_goal_days: 4, focus_areas: [], goals: [] } };
+    var b = { id: 'demo-2', display_name: 'Sam', avatar: '👑', theme: 'fairies', age_band: 'prek', settings: { session_minutes: 5, daily_goal_days: 4, focus_areas: [], goals: [] } };
     DEMO = { 'demo-1': demoView(a, 7, 0.65), 'demo-2': demoView(b, 31, 0.35) };
     return DEMO;
   }
@@ -244,7 +259,8 @@
           else d[c.id].child = c;
           return c;
         },
-        deleteChild: async function (id) { delete demoData()[id]; }
+        deleteChild: async function (id) { delete demoData()[id]; },
+        resetChild: async function (id) { var d = demoData()[id]; if (d) { d.skills = {}; d.days = []; } }
       };
     }
     if (mode === 'device') {
@@ -274,12 +290,13 @@
         if (active && active.id === saved.id) LGCloud.setActiveChild(saved); // keep this tablet's copy of theme/settings current
         return saved;
       },
-      deleteChild: async function (id) { await LGCloud.deleteChild(id); var a = LGCloud.activeChild(); if (a && a.id === id) LGCloud.setActiveChild(null); }
+      deleteChild: async function (id) { await LGCloud.deleteChild(id); var a = LGCloud.activeChild(); if (a && a.id === id) LGCloud.setActiveChild(null); },
+      resetChild: async function (id) { await LGCloud.resetChildProgress(id); }
     };
   }
 
   window.LGP = {
-    THEMES: THEMES, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
+    THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
     skills: skills, skillById: skillById, stage: stage, accuracy: accuracy, iso: iso, today: today,
     lastNDays: lastNDays, sumSkills: sumSkills, weekStats: weekStats, streak: streak,
     recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore

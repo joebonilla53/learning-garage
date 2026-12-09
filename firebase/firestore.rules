@@ -1,0 +1,136 @@
+rules_version = '2';
+// Learning Garage security rules for Cloud Firestore.
+// Paste this whole file into Firebase console -> Firestore Database -> Rules, then Publish.
+// Family documents live under parents/{uid}: the family of the parent with that uid. That parent (the owner) and the
+// parents they invited by Google email (listed in members once they sign in) can read and change it; nobody else can.
+// Child documents may only hold the fields the app uses, so nothing extra (birthdate, photo, email) can be stored.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+    function familyDoc(uid) {
+      return /databases/$(database)/documents/parents/$(uid);
+    }
+    // A parent the owner invited who has signed in and joined.
+    function isMember(uid) {
+      return signedIn() && exists(familyDoc(uid)) && request.auth.uid in get(familyDoc(uid)).data.get('members', []);
+    }
+    function canUse(uid) {
+      return isOwner(uid) || isMember(uid);
+    }
+    function myEmail() {
+      return request.auth.token.email.lower();
+    }
+    // Invited by this Google email (Google accounts always have a verified email).
+    function isInvited(data) {
+      return signedIn() && request.auth.token.email_verified == true && myEmail() in data.get('invites', []);
+    }
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function onlyMyEmailEntryChanged() {
+      return request.resource.data.get('member_emails', {}).diff(resource.data.get('member_emails', {})).affectedKeys().hasOnly([request.auth.uid]);
+    }
+    // An invited parent accepting: adds only themselves to members and removes only their own email from invites.
+    function joining() {
+      let before = resource.data.get('members', []);
+      let after = request.resource.data.get('members', []);
+      let invBefore = resource.data.get('invites', []);
+      let invAfter = request.resource.data.get('invites', []);
+      return changedKeys().hasOnly(['members', 'invites', 'member_emails'])
+        && after.hasAll(before) && after.size() == before.size() + 1 && request.auth.uid in after
+        && invBefore.hasAll(invAfter) && invAfter.size() == invBefore.size() - 1 && !(myEmail() in invAfter)
+        && onlyMyEmailEntryChanged();
+    }
+    // A member leaving: removes only themselves.
+    function leaving() {
+      let before = resource.data.get('members', []);
+      let after = request.resource.data.get('members', []);
+      return changedKeys().hasOnly(['members', 'member_emails'])
+        && before.hasAll(after) && after.size() == before.size() - 1 && !(request.auth.uid in after)
+        && onlyMyEmailEntryChanged();
+    }
+
+    // A pending invite, keyed by the invited parent's Google email (lowercase). Only that parent and the family that
+    // sent it can see it; one family per email at a time.
+    match /invites/{email} {
+      allow read, delete: if signedIn() && (myEmail() == email || resource.data.family == request.auth.uid);
+      allow create: if signedIn() && request.resource.data.family == request.auth.uid
+        && request.resource.data.keys().hasOnly(['family', 'created_at']);
+      allow update: if signedIn() && resource.data.family == request.auth.uid && request.resource.data.family == request.auth.uid
+        && request.resource.data.keys().hasOnly(['family', 'created_at']);
+    }
+
+    // An adult's own study in learn/ (Security+, GED, ...). Only that signed-in person can read or change it;
+    // it is not part of the family, so other parents never see it. One document per course, progress as JSON text.
+    match /learners/{uid}/courses/{courseId} {
+      allow read, delete: if isOwner(uid);
+      allow create, update: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['state', 'updated_at'])
+        && request.resource.data.state is string
+        && request.resource.data.state.size() < 600000;
+    }
+
+    // Feedback and bug tickets (shared/feedback.js files them; desk/ is the developer's ticket desk).
+    // Anyone may file one, signed in or not, but only in this exact shape, only as "new", and never over an existing
+    // ticket. Only the ticket-desk admins below can read, triage or close tickets. A signed-in person can read their own.
+    // To give someone the ticket desk, add their Firebase Authentication user UID to this list and publish the rules.
+    function isTicketAdmin() {
+      return signedIn() && request.auth.uid in ['7MEdyDeE8qe9BgnwBen1jVaysfQ2'];
+    }
+    function newTicketOk(ref) {
+      let t = request.resource.data;
+      return t.keys().hasOnly(['ref', 'type', 'summary', 'details', 'area', 'app', 'page', 'contact', 'reporter_uid', 'context', 'status', 'priority', 'created_at'])
+        && t.keys().hasAll(['ref', 'type', 'summary', 'app', 'status', 'created_at'])
+        && t.ref == ref && ref.matches('^(BUG|FB)-[0-9]{6}-[A-Z0-9]{4}$')
+        && t.type in ['bug', 'idea', 'feedback']
+        && t.status == 'new'
+        && t.get('priority', 'P4') in ['P3', 'P4']
+        && t.summary is string && t.summary.size() >= 3 && t.summary.size() <= 140
+        && t.get('details', '') is string && t.get('details', '').size() <= 5000
+        && t.get('area', '') is string && t.get('area', '').size() <= 80
+        && t.app in ['kids', 'parents', 'learn', 'desk']
+        && t.get('page', '') is string && t.get('page', '').size() <= 300
+        && t.get('contact', '') is string && t.get('contact', '').size() <= 120
+        && t.get('context', {}) is map && t.get('context', {}).keys().size() <= 12
+        && t.created_at is string && t.created_at.size() <= 40
+        && ((request.auth == null && t.get('reporter_uid', null) == null)
+          || (request.auth != null && t.get('reporter_uid', null) == request.auth.uid));
+    }
+    match /tickets/{ref} {
+      allow create: if newTicketOk(ref);
+      allow get: if isTicketAdmin() || (signedIn() && resource.data.get('reporter_uid', null) == request.auth.uid);
+      allow list, update, delete: if isTicketAdmin();
+    }
+
+    match /parents/{uid} {
+      allow read: if canUse(uid) || isInvited(resource.data);
+      allow create: if isOwner(uid)
+        && request.resource.data.keys().hasOnly(['prefs', 'members', 'invites', 'member_emails', 'family']);
+      allow update: if (isOwner(uid) && request.resource.data.keys().hasOnly(['prefs', 'members', 'invites', 'member_emails', 'family']))
+        || (isMember(uid) && changedKeys().hasOnly(['prefs']))
+        || (isMember(uid) && leaving())
+        || (isInvited(resource.data) && joining());
+      allow delete: if isOwner(uid);
+
+      match /children/{childId} {
+        allow read, delete: if canUse(uid);
+        allow create, update: if canUse(uid)
+          && request.resource.data.keys().hasOnly(['display_name', 'avatar', 'theme', 'age_band', 'settings', 'progress', 'created_at'])
+          && request.resource.data.display_name is string
+          && request.resource.data.display_name.size() <= 24;
+
+        match /skill_progress/{skillId} {
+          allow read, write: if canUse(uid);
+        }
+        match /daily_activity/{day} {
+          allow read, write: if canUse(uid);
+        }
+      }
+    }
+  }
+}

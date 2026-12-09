@@ -1,6 +1,7 @@
 // Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
 (function () {
-  const M = window.LGModel, G = window.LGGames, A = window.LGAudio;
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories;
+  const bibleOn = () => !!(window.LGEdition && LGEdition.bibleStories && LGEdition.bibleStories());
   const { shuffle, pick, esc } = G;
   const $ = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -8,6 +9,8 @@
   let store = M.loadStore();
   let state = store.profiles[store.active];
   const theme = () => M.THEMES[state.theme] || M.THEMES.cars;
+  const C2 = window.LGCars;
+  const art = (x, cls) => C2 ? C2.art(x, cls) : x; // street-car tokens become drawings; emoji pass through
   const kid = () => state.name || 'friend';
   function save() { M.snapshot(state); M.saveStore(store); }
 
@@ -16,6 +19,10 @@
     $$('.screen').forEach(s => s.classList.toggle('active', s.id === id));
     window.scrollTo(0, 0);
     document.body.dataset.screen = id;
+    // Kids' menu: hidden during a game (the top Home button ends it) and in the grown-ups area.
+    const nav = $('#kidnav'), hide = id === 'play' || id === 'gate' || id === 'parent';
+    nav.hidden = hide; document.body.classList.toggle('with-nav', !hide);
+    $$('#kidnav [data-for]').forEach(b => { if (b.dataset.for === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
   let timer = null;
   const later = (fn, ms) => { clearTimeout(timer); timer = setTimeout(fn, ms); };
@@ -25,17 +32,31 @@
     r.setProperty('--bg1', t.bg[0]); r.setProperty('--bg2', t.bg[1]);
     r.setProperty('--accent', t.accent); r.setProperty('--accent2', t.accent2); r.setProperty('--hot', t.hot);
     document.body.dataset.theme = state.theme;
-    $$('.mascot').forEach(e => { e.textContent = t.mascot; });
-    $$('.mover').forEach(e => { e.textContent = t.mover; });
+    if (C2) C2.setRide(state.ride);
+    $$('.mascot').forEach(e => { if (!e.closest('#rest') && e.id !== 'finishIcon') e.innerHTML = art(t.mascot); });
+    $$('.mover').forEach(e => { e.innerHTML = art(t.mover); });
+    // Fun layer: the play buddy, the victory-lap car and the wash corner follow the theme (and the child's own tuned car).
+    $('#buddy .bart').innerHTML = art(t.mascot);
+    $('#lap .lapcar').innerHTML = art(t.mover);
+    const w = F.washFor(state.theme); $('#washLabel').textContent = w[1]; $('#washBtn .ico').textContent = w[0];
+    $('#shopBtn').hidden = !t.tuneShop; $('#prizeBtn').hidden = !!t.tuneShop;
+    // Story time shows for Bible-story themes, and for any child when the family has Bible stories on.
+    const stories = !!S && (bibleOn() || !!t.bible);
+    $('#storyBtn').hidden = !stories; $('#home .row3').classList.toggle('four', stories);
+    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
+    $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
-    $('#profileChip').innerHTML = '<span>' + t.mascot + '</span>' + esc(state.name || 'Player');
+    $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'Player');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
   }
   function refreshStars() {
     $$('.starCount').forEach(e => { e.textContent = state.stars; });
     $$('.prizeCount').forEach(e => { e.textContent = state.garage.filter(g => g.startsWith(state.theme + ':')).length; });
+    $$('.cashCount').forEach(e => { e.textContent = money(M.cash(state)); });
+    const nx = M.nextReward(state), badge = state.stars >= M.REWARD_STEP ? M.badgeFor(Math.floor(state.stars / M.REWARD_STEP) * M.REWARD_STEP) : null;
+    $('#nextReward').innerHTML = (badge ? '<b>' + badge[1] + ' ' + esc(badge[0]) + '</b> · ' : '') + '🎁 ' + nx.left + ' more ⭐ for: <b>' + esc(nx.prize) + '</b>';
   }
 
   // ---------- Home ----------
@@ -46,12 +67,41 @@
       const el = $('#strand-' + s.id + ' .meter > div');
       if (el) el.style.width = Math.round(M.strandMastery(state, s.id) * 100) + '%';
     });
+    renderMissions();
     const sight = state.skills['words.sight'];
     $('#raceBadge').hidden = !(sight && raceReady());
     $('#rest').hidden = !quietNow();
     show('home');
     if (!silent) A.speak('Hi ' + kid() + '! What do you want to play?');
     sync();
+  }
+  // Pit Crew missions on the home screen: three chips; tap one to hear it, tap a strand mission to go play it.
+  function renderMissions() {
+    const box = $('#missions'); if (!box) return;
+    const list = M.missionsFor(state);
+    box.innerHTML = '<span class="mlabel2">' + (theme().tuneShop || state.theme === 'cars' ? '🧰 Pit Crew jobs' : '🎯 Missions') + '</span>' + list.map(m =>
+      '<button class="mission' + (m.paid || m.met ? ' done' : '') + '" data-mission="' + m.id + '" aria-label="' + esc(m.text) + '"><span class="mi">' + (m.paid || m.met ? '✅' : m.icon) + '</span>' +
+      '<span class="mbar"><i style="width:' + Math.round(m.have / m.need * 100) + '%"></i></span></button>').join('');
+    $$('#missions .mission').forEach(b => { b.onclick = () => {
+      const m = M.missionsFor(state).find(x => x.id === b.dataset.mission);
+      A.sfx.tap();
+      if (m.paid) return A.speak('Done! ' + m.text + '. Great job!');
+      A.speak(m.text + '. ' + (m.need > 1 ? 'You have ' + m.have + ' of ' + m.need + '.' : '') + ' Each job gives ' + M.MISSION_STARS + ' bonus stars!');
+      if (m.strand) later(() => openStrand(m.strand), 2600);
+      if (m.id === 'drive') later(startDrive, 2200);
+    }; });
+  }
+  // Pays finished missions and shows the celebration. Returns true when it showed one.
+  function checkMissions(then) {
+    const r = M.claimMissions(state);
+    if (!r) return then && then();
+    save(); refreshStars();
+    const m = r.paid[0];
+    celebrate(r.all ? '🏆' : m.icon, r.all ? 'All jobs done!' : 'Job done!', (r.all ? 'Pit Crew chief! ' : m.text + '! ') + '+' + r.stars + ' ⭐', () => {
+      if (r.prizes.length) return prize(r.prizes[0], then);
+      if (then) then();
+    });
+    return true;
   }
   function raceReady() {
     const st = M.skillState(state, 'words.sight');
@@ -87,7 +137,10 @@
   const KID_LABEL = { 'letters.names': 'Letter names', 'letters.lowercase': 'Little letters', 'letters.sounds': 'Letter sounds', 'sounds.rhyme': 'Rhyme time',
     'sounds.first': 'First sounds', 'sounds.syllables': 'Clap it', 'sounds.blend': 'Word mixer', 'words.sight': 'Sight words', 'words.cvc': 'Read it!',
     'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
-    'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns' };
+    'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns',
+    'shapes.puzzle': 'Puzzle pieces', 'feelings.faces': 'Feeling faces', 'feelings.stories': 'How would you feel?', 'feelings.kind': 'Kind choices',
+    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Push and ramps',
+    'music.beat': 'Echo beats', 'music.sounds': 'Sound detective' };
   const kidLabel = s => KID_LABEL[s.id] || s.label;
 
   // ---------- Sessions ----------
@@ -110,7 +163,8 @@
     const len = driveLength(), today = M.dayKey(), playedToday = (state.days[today] || { sk: {} }).sk;
     const focus = (state.cloudSettings && state.cloudSettings.focus_areas) || [];
     const strands = ['letters', 'sounds', 'words', 'numbers'];
-    const per = {}; strands.forEach(s => { per[s] = Math.floor((len - 2) / 4); });
+    // Two "explore" stops (Feelings, Wonder or Music) keep every drive fresh; the core four share the rest.
+    const per = {}; strands.forEach(s => { per[s] = Math.max(1, Math.floor((len - 4) / 4)); });
     focus.forEach(f => { const s = LG_SKILL[f] ? LG_SKILL[f].strand : f; if (per[s] !== undefined) per[s] += 2; });
     const plan = [];
     strands.forEach(sid => {
@@ -131,7 +185,14 @@
       const skills = n >= 5 && chosen[1] ? [chosen[0], chosen[1]] : [chosen[0]];
       for (let k = 0; k < n; k++) plan.push({ skill: skills[k % skills.length].id });
     });
-    // Order: letters, sounds, words, numbers; then reviews.
+    const explore = LG_STRANDS.filter(s => s.explore).map(s => s.id);
+    const leastPlayed = explore.map(sid => [sid, LG_SKILLS.filter(k => k.strand === sid).reduce((a, k) => a + (state.skills[k.id] ? Object.keys(state.skills[k.id].items).length : 0), 0) + Math.random() * 3])
+      .sort((a, b) => a[1] - b[1]).map(x => x[0]);
+    leastPlayed.slice(0, 2).forEach(sid => {
+      const cands = LG_SKILLS.filter(s => s.strand === sid && M.isReady(state, s.id) && M.skillMastery(state, s.id) < 0.95);
+      if (cands.length) plan.push({ skill: pick(cands).id, explore: true });
+    });
+    // Order: letters, sounds, words, numbers, explore stops; then reviews.
     const due = [];
     LG_SKILLS.forEach(s => { const st = state.skills[s.id]; if (!st) return; Object.entries(st.items).forEach(([k, it]) => { if (it.b >= 2 && M.isDue(it, today)) due.push({ skill: s.id, item: k, review: true }); }); });
     shuffle(due).slice(0, len - plan.length).forEach(d => plan.push(d));
@@ -160,8 +221,10 @@
     const plan = [];
     LG_STRANDS.forEach(strand => {
       let skills = LG_SKILLS.filter(s => s.strand === strand.id && state.skills[s.id] && Object.keys(state.skills[s.id].items).length);
+      // Explore areas (Feelings, Wonder, Music) join the check-up with 2 questions once the child has played them.
+      if (strand.explore && !skills.length) return;
       if (!skills.length) skills = LG_SKILLS.filter(s => s.strand === strand.id && M.isReady(state, s.id)).slice(0, 1);
-      for (let k = 0; k < 4; k++) {
+      for (let k = 0; k < (strand.explore ? 2 : 4); k++) {
         const s = skills[k % skills.length], st = M.skillState(state, s.id);
         plan.push({ skill: s.id, item: pick(M.itemsUpTo(s, st.level)) });
       }
@@ -173,6 +236,7 @@
   }
 
   function setRoad() {
+    showCombo(session && session.combo || 0);
     const road = $('#road');
     const planned = session && session.plan;
     road.classList.toggle('hidden-road', !planned);
@@ -207,6 +271,7 @@
     $('#levelLabel').textContent = label + (session.plan ? ' · ' + (session.i + 1) + ' of ' + session.plan.length : '');
     $('#skillIcon').textContent = skill.icon;
     if (q.mode === 'count') return renderCount();
+    if (q.mode === 'beat') return renderBeat();
     vis.innerHTML = q.visual || '';
     const showOpts = () => {
       q.options.forEach(o => {
@@ -229,9 +294,12 @@
   }
   function sayQ() {
     if (q.sayParts) A.speakParts(q.sayParts); else A.speak(q.say);
+    // Listening games: the sound plays once the question has been said (device voices differ, so allow for length).
+    if (q.sound) { const mine = q; setTimeout(() => { if (q === mine) mine.sound(); }, 900 + q.say.length * 55); }
   }
   function replay() {
     if (!q) return;
+    if (q.mode === 'beat') return playBeat();
     if (q.mode === 'flash' && !q.locked) { $('#visual').innerHTML = q.visual; $('#opts').innerHTML = ''; render(); return; }
     sayQ();
   }
@@ -241,7 +309,7 @@
     const vis = $('#visual');
     q.counted = 0;
     let h = '<div class="objects' + (q.n > 10 ? ' many' : '') + '">';
-    for (let i = 0; i < q.n; i++) h += '<span class="object">' + q.emoji + '</span>';
+    for (let i = 0; i < q.n; i++) h += '<span class="object">' + art(q.emoji) + '</span>';
     vis.innerHTML = h + '</div>';
     $$('#visual .object').forEach(o => { o.onclick = () => tapObject(o); });
     A.speak(q.say);
@@ -265,14 +333,63 @@
     }, 700);
   }
 
+  // Echo beats: the drum plays a short beat, then the child taps it back on the big drum.
+  function renderBeat() {
+    const vis = $('#visual');
+    vis.innerHTML = '<div class="beatline">' + q.pattern.split('').map(c => '<i class="' + (c === 'x' ? 'hit' : 'rest') + '"></i>').join('') + '</div>' +
+      '<button class="drum" id="drum" aria-label="Drum">' + q.drum + '</button><div class="taps" id="taps"></div>';
+    $('#opts').innerHTML = '';
+    $('#drum').onpointerdown = e => { e.preventDefault(); tapDrum(); };
+    A.speak(q.say);
+    later(playBeat, 2600);
+  }
+  function playBeat() {
+    if (!q || q.mode !== 'beat' || q.locked) return;
+    q.listening = false; q.taps = [];
+    const times = G.beatTimes(q.pattern), drum = $('#drum'), dots = $$('#visual .beatline i.hit');
+    $('#taps').innerHTML = '';
+    $('#prompt').textContent = 'Listen…';
+    times.forEach((t, i) => setTimeout(() => {
+      if (!drum.isConnected) return;
+      A.sfx.drum(); drum.classList.remove('boom'); void drum.offsetWidth; drum.classList.add('boom');
+      if (dots[i]) dots[i].classList.add('lit');
+    }, t));
+    const end = times[times.length - 1] + 700;
+    q.beatTimer = setTimeout(() => {
+      if (!drum.isConnected || q.locked) return;
+      dots.forEach(d => d.classList.remove('lit'));
+      q.listening = true; $('#prompt').textContent = 'Your turn! Tap the drum.';
+      A.speak('Your turn!');
+    }, end);
+  }
+  function tapDrum(at) {
+    if (!q || q.mode !== 'beat' || q.locked || !q.listening) return;
+    const now = at != null ? at : performance.now();
+    q.taps.push(now);
+    A.sfx.drum();
+    const drum = $('#drum'); drum.classList.remove('boom'); void drum.offsetWidth; drum.classList.add('boom');
+    $('#taps').insertAdjacentHTML('beforeend', '<i></i>');
+    clearTimeout(q.tapTimer);
+    // Done when the child has tapped as many beats as the drum played, or stops for a moment.
+    const judge = () => {
+      if (!q.listening) return;
+      q.listening = false;
+      const ok = G.beatMatches(q.pattern, q.taps);
+      answer(ok ? q.answer : 'miss', $('#drum'));
+    };
+    if (q.taps.length >= q.hits) q.tapTimer = setTimeout(judge, 350); else q.tapTimer = setTimeout(judge, 1800);
+  }
+
   function answer(key, btn) {
     if (!q || q.locked) return;
     const ok = key === q.answer;
     const first = q.tries === 0;
     q.tries++;
+    let boost = null;
     if (first) {
       session.n++; if (ok) session.c++;
       const r = M.record(state, q.skill, q.item, ok, { noLevel: assessing() });
+      if (!assessing()) { boost = M.nitro(state, session, ok); showCombo(boost.combo); }
       const res = session.results[q.skill] || (session.results[q.skill] = [0, 0]);
       res[0]++; if (ok) res[1]++;
       if (r.levelUp) session.levelUp = q.skill;
@@ -292,31 +409,44 @@
       btn.classList.add('correct');
       A.sfx.right();
       confetti(btn);
-      const prizes = M.addStars(state, 1); refreshStars();
-      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : 'Yes!');
+      solvedLook(btn);
+      buddy(q.tries > 1 ? 'proud' : 'cheer');
+      if (q.tries > 1) session.comebacks = (session.comebacks || 0) + 1;
+      if (navigator.vibrate && state.settings.sound !== false) try { navigator.vibrate(25); } catch (e) { /* not supported */ }
+      const prizes = M.addStars(state, 1 + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
+      if (boost && boost.bonus) nitroBurst();
+      // Effort praise (FUN-02): after a miss, praise sticking with it; first try, sometimes name the strategy.
+      const effort = q.tries > 1 ? F.praise(q.skill, q.mode, q.tries) : (Math.random() < 0.35 ? F.praise(q.skill, q.mode, 1) : '');
+      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort);
       fb.className = 'feedback good';
-      A.speak((q.tries === 1 && Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
+      A.speak((q.tries > 1 ? effort + ' ' : effort ? effort + ' ' : Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
       if (q.parts) clapParts();
       if (session.plan) { session.i++; setRoad(); }
       save();
-      const after = () => {
+      const after = () => showMilestones(milestones, () => {
         if (prizes.length) return prize(prizes[0], afterLevel);
         afterLevel();
-      };
+      });
       const afterLevel = () => {
         if (session && session.levelUp) {
           const sk = LG_SKILL[session.levelUp], lvl = state.skills[session.levelUp].level;
           session.levelUp = null;
-          return celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[lvl - 1].name, nextQuestion);
+          return celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[lvl - 1].name, () => checkMissions(nextQuestion));
         }
-        nextQuestion();
+        checkMissions(nextQuestion);
       };
-      later(after, q.parts ? 2600 : 1800);
+      later(after, q.parts ? 2600 : q.solved || boost && boost.bonus ? 2600 : 1800);
     } else {
       btn.classList.add('wrong');
       A.sfx.wrong();
-      setTimeout(() => btn.classList.remove('wrong'), 900);
-      if (q.mode === 'count') {
+      buddy('think');
+      // FUN-03: a missed choice fades out, so the next try has fewer to pick from (errorless learning, no penalty).
+      setTimeout(() => { btn.classList.remove('wrong'); if (btn.classList.contains('opt')) { btn.classList.add('out'); btn.disabled = true; } }, 900);
+      if (q.mode === 'beat') {
+        fb.textContent = 'Listen again!';
+        A.speak(q.tries >= 2 ? 'Tap along with the drum this time.' : q.hint);
+        later(playBeat, 1800);
+      } else if (q.mode === 'count') {
         fb.textContent = "Let's count again!";
         A.speak(q.hint);
         setTimeout(() => { $('#opts').innerHTML = ''; $('#prompt').textContent = q.prompt; renderCount(); }, 1300);
@@ -333,6 +463,44 @@
       save();
     }
   }
+  // Nitro combo badge in the play bar: first-try answers in a row. Every 5 pays a bonus star (a few per session).
+  function showCombo(n) {
+    const el = $('#combo'); if (!el) return;
+    el.hidden = n < 2;
+    el.textContent = '🔥 x' + n;
+    el.classList.toggle('hot', n >= 3);
+    el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump');
+  }
+  function nitroBurst() {
+    A.sfx.nitro();
+    buddy('nitro');
+    const o = $('#nitro'); if (!o) return;
+    o.hidden = false; o.classList.remove('go'); void o.offsetWidth; o.classList.add('go');
+    setTimeout(() => { o.hidden = true; }, 1500);
+    setTimeout(() => A.speak(pick(['Nitro boost! Bonus star!', 'Five in a row! Bonus star!', 'Turbo! Bonus star!'])), 1200);
+  }
+  // Wonder and puzzle games show what happened: the thing splashes in, the car rolls, the piece drops into the hole.
+  function solvedLook(btn) {
+    if (q.solvedVisual) $('#visual').innerHTML = q.solvedVisual;
+    if (q.skill === 'wonder.float') { const t = $('#visual .tank'); if (t) { t.classList.add(q.solved); A.sfx.splash(); } }
+    if (q.solved === 'go') { const sc = btn.querySelector('.mscene'); if (sc) sc.classList.add('go'); A.sfx.vroom(); }
+  }
+  // FUN-01 Play buddy: the theme mascot (or the child's own tuned car) reacts to every answer, like a friend on the couch.
+  // cheer = hop, proud = bigger hop after trying again, think = curious tilt (never sad), nitro = flames.
+  const BUBBLE = { cheer: '⭐', proud: '💪', think: '🤔', nitro: '🔥' };
+  function buddy(mood) {
+    const b = $('#buddy'); if (!b) return;
+    b.classList.remove('cheer', 'proud', 'think', 'nitro'); void b.offsetWidth; b.classList.add(mood);
+    b.querySelector('.bubble').textContent = BUBBLE[mood] || '';
+    b.dataset.mood = mood;
+    clearTimeout(b._t); b._t = setTimeout(() => { b.classList.remove(mood); b.querySelector('.bubble').textContent = ''; }, mood === 'nitro' ? 1600 : 1300);
+  }
+  function pokeBuddy(el) {
+    el.classList.remove('poked'); void el.offsetWidth; el.classList.add('poked');
+    const isCar = C2 && C2.isCar(theme().mascot) || state.theme === 'cars';
+    if (isCar) A.sfx.honk(); else A.sfx.pop();
+    return isCar;
+  }
   function clapParts() {
     const spans = $$('#visual .syl span');
     spans.forEach((s, i) => setTimeout(() => { s.classList.add('lit'); A.sfx.clap(); }, 900 + i * 450));
@@ -342,7 +510,7 @@
     const s = session, today = M.dayKey();
     const day = state.days[today] || (state.days[today] = { secs: 0, drives: 0, stars: 0, sk: {} });
     const secs = Math.round((Date.now() - s.t) / 1000);
-    let title = 'Finish line!', sub = '', icon = theme().finish, prizes = [];
+    let title = 'Finish line!', sub = '', icon = theme().finish, prizes = [], gained = 0;
     if (s.kind === 'drive') {
       day.drives++;
       prizes = M.addStars(state, 3);
@@ -373,15 +541,171 @@
       A.speak('All done! Thank you for doing your check-up!');
     }
     session = null;
+    gained = state.stars - s.stars;
     save(); refreshStars();
     $('#finishTitle').textContent = title;
-    $('#finishIcon').textContent = icon;
+    $('#finishIcon').innerHTML = art(icon);
     $('#finishScore').textContent = sub;
+    victoryLap(s, gained);
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
     show('finish');
-    if (prizes.length) setTimeout(() => prize(prizes[0]), 1800);
+    const milestones = M.takeMilestones();
+    const jobs = () => checkMissions();
+    if (prizes.length || milestones.length) setTimeout(() => showMilestones(milestones, () => { if (prizes.length) prize(prizes[0], jobs); else jobs(); }), 1800);
+    else setTimeout(jobs, 1800);
     sync(true);
   }
+
+  // FUN-04 Victory lap: the child's car crosses the finish line, the stars count up one by one,
+  // and the screen shows what they practiced plus an effort sentence (never a grade).
+  function victoryLap(s, gained) {
+    const lap = $('#lap'), rc = F.recap(s.kind === 'checkup' ? {} : s.results, s.comebacks || 0, id => kidLabel(LG_SKILL[id]));
+    lap.classList.remove('go'); void lap.offsetWidth; lap.classList.add('go');
+    A.sfx.vroom();
+    $('#recapEffort').textContent = s.kind === 'checkup' ? '' : rc.effort;
+    $('#recapChips').innerHTML = rc.chips.map(c => '<span class="chip2" data-skill="' + c.id + '"><span>' + c.icon + '</span>' + esc(c.label) + '</span>').join('');
+    $('#recap').hidden = !rc.effort && !rc.chips.length;
+    const score = $('#finishScore');
+    if (s.kind === 'drive' && gained > 0) {
+      let n = 0; score.textContent = '+0 ⭐';
+      const step = () => { if (!score.isConnected || n >= gained) return; n++; score.textContent = '+' + n + ' ⭐'; A.sfx.tick(); score.classList.remove('bump'); void score.offsetWidth; score.classList.add('bump'); if (n < gained) setTimeout(step, Math.max(60, 900 / gained)); };
+      setTimeout(step, 500);
+    }
+    if (rc.effort && s.kind === 'drive') setTimeout(() => A.speak(rc.effort), 2200);
+  }
+
+  // ---------- Car Wash (FUN-05): free play. Rub or tap the mud off; it counts aloud. No stars, no score, no timer. ----------
+  let wash = null;
+  function openWash() {
+    if (quietNow()) { goHome(true); A.speak("It's quiet time. See you later!"); return; }
+    const w = F.washFor(state.theme), t = theme();
+    $('#washTitle').textContent = w[1];
+    $('#washCar').innerHTML = art(t.mascot, 'art washart');
+    const spots = F.washSpots(7);
+    wash = { left: spots.length, n: 0, total: spots.length };
+    $('#washSpots').innerHTML = spots.map((p, i) => '<span class="mud" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%;width:' + p.size + '%;transform:translate(-50%,-50%) rotate(' + p.turn + 'deg)"></span>').join('');
+    $('#washBay').classList.remove('sparkly');
+    $('#washAgain').hidden = true;
+    $('#washNote').textContent = 'Rub the mud off!';
+    show('wash');
+    A.speak('Uh oh! The ' + w[2] + ' is muddy. Rub the mud off!');
+  }
+  function scrub(spot) {
+    if (!wash || !spot || spot.classList.contains('clean')) return;
+    spot.classList.add('clean');
+    wash.left--; wash.n++;
+    A.sfx.squeak(); A.speak(String(wash.n));
+    const r = spot.getBoundingClientRect();
+    for (let i = 0; i < 5; i++) {
+      const b = document.createElement('span');
+      b.className = 'confetti bubbleup'; b.textContent = '🫧';
+      b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
+      b.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px'); b.style.setProperty('--dy', (-Math.random() * 140 - 40) + 'px');
+      document.body.appendChild(b); setTimeout(() => b.remove(), 1100);
+    }
+    if (wash.left === 0) {
+      const w = F.washFor(state.theme), n = wash.total;
+      $('#washBay').classList.add('sparkly');
+      A.sfx.sparkle(); setTimeout(() => pokeBuddy($('#washCar')), 500);
+      $('#washNote').textContent = '✨ Squeaky clean! ✨';
+      setTimeout(() => A.speak('Squeaky clean! You washed ' + n + ' spots!'), 700);
+      $('#washAgain').hidden = false;
+    }
+  }
+  (function wireWash() {
+    const bay = $('#washBay'); let down = false;
+    const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.classList && el.classList.contains('mud') ? el : null; };
+    bay.addEventListener('pointerdown', e => { down = true; scrub(at(e)); });
+    bay.addEventListener('pointermove', e => { if (down) scrub(at(e)); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => bay.addEventListener(n, () => { down = false; }));
+    $('#washAgain').onclick = openWash;
+    $('#homeMascot').onclick = e => { const isCar = pokeBuddy(e.currentTarget); A.speak(F.poke(isCar)); };
+    $('#buddy').onclick = e => { pokeBuddy(e.currentTarget); replay(); };
+  })();
+
+  // ---------- Story time (docs/THEMES.md): tap-along Bible stories. Free play: no stars, no score, no timer. ----------
+  let story = null;
+  function openStories() {
+    if (quietNow()) { goHome(true); A.speak("It's quiet time. See you later!"); return; }
+    $('#storyList').innerHTML = S.list(state.theme).map(s => '<button class="scard" data-story="' + s.id + '"><span class="scover">' + s.cover + '</span><b>' + esc(s.title) + '</b></button>').join('');
+    show('stories');
+    A.speak('Story time! Pick a story.');
+  }
+  const swatch = x => x && x[0] === '#' ? '<i class="swatch" style="background:' + x + '"></i>' : esc(x);
+  function openStory(id) {
+    const s = S.get(id); if (!s) return;
+    story = { s, page: 0 };
+    renderPage();
+  }
+  function renderPage() {
+    const { s, page } = story, pg = s.pages[page], act = pg.act;
+    story.left = act.kind === 'tap' ? act.items.length : 1; story.n = 0; story.done = false;
+    $('#storyDots').innerHTML = s.pages.map((_, i) => '<i class="' + (i < page ? 'past' : i === page ? 'now' : '') + '"></i>').join('');
+    $('#storyHero').innerHTML = pg.hero;
+    $('#storyText').textContent = pg.text;
+    $('#storyPrompt').textContent = act.prompt;
+    $('#storyDone').textContent = '';
+    $('#storyNext').hidden = true;
+    $('#storyNext').innerHTML = page === s.pages.length - 1 ? '<span class="ico">🎉</span> The end' : '<span class="ico">▶</span> Next';
+    $('#storyItems').className = 'sitems ' + act.kind;
+    $('#storyItems').innerHTML = act.kind === 'tap'
+      ? act.items.map((it, i) => '<button class="sitem" data-si="' + i + '" aria-label="' + esc(it[1]) + '">' + swatch(it[0]) + '</button>').join('')
+      : act.options.map((o, i) => '<button class="sitem" data-so="' + i + '" aria-label="' + esc(o[1]) + '">' + swatch(o[0]) + '</button>').join('');
+    show('story');
+    A.speakParts([pg.text, act.prompt], 500);
+  }
+  function storyTap(i) {
+    const act = story.s.pages[story.page].act, b = $('#storyItems [data-si="' + i + '"]'), it = act.items[i];
+    if (!b || b.classList.contains('tapped')) return;
+    b.classList.add('tapped');
+    if (it[2]) b.innerHTML = swatch(it[2]);
+    story.n++; story.left--;
+    if (act.notes) A.tone(act.notes[i], 0, 0.6, 'triangle', 0.2); else A.sfx.pop();
+    A.speak(S.tapLine(act, story.n));
+    if (story.left === 0) pageDone(act.done);
+  }
+  function storyPick(i) {
+    const act = story.s.pages[story.page].act, b = $('#storyItems [data-so="' + i + '"]');
+    if (!b || story.done || b.classList.contains('out')) return;
+    if (i === act.answer) {
+      b.classList.add('right'); if (act.hide) b.innerHTML = act.hide;
+      A.sfx.right(); pageDone(act.done);
+    } else {
+      b.classList.add('out'); if (act.hide) b.innerHTML = '🍃';
+      A.sfx.tap(); A.speak(act.hide ? 'Not here. Look behind another one!' : 'Good try! Listen again: ' + act.prompt);
+    }
+  }
+  function pageDone(line) {
+    story.done = true;
+    $('#storyDone').textContent = '✨ ' + line;
+    $('#storyNext').hidden = false;
+    A.sfx.sparkle(); pokeBuddy($('#storyHero'));
+    setTimeout(() => A.speak(line), 700);
+  }
+  function storyNext() {
+    if (!story || !story.done) return;
+    if (story.page < story.s.pages.length - 1) { story.page++; renderPage(); return; }
+    const s = story.s;
+    $('#storyDots').innerHTML = s.pages.map(() => '<i class="past"></i>').join('');
+    $('#storyHero').innerHTML = s.cover;
+    $('#storyText').textContent = 'The end! You helped tell "' + s.title + '".';
+    $('#storyPrompt').textContent = 'Grown-ups: read the whole story together in ' + s.find + '.';
+    $('#storyItems').className = 'sitems end';
+    $('#storyItems').innerHTML = '<button class="btn green" data-again="' + s.id + '"><span class="ico">🔁</span> Again!</button><button class="btn" data-go="stories"><span class="ico">📚</span> More stories</button>';
+    $('#storyDone').textContent = ''; $('#storyNext').hidden = true;
+    A.sfx.fanfare(); A.speak('The end! Great listening, ' + kid() + '!');
+  }
+  (function wireStories() {
+    $('#storyList').addEventListener('click', e => { const b = e.target.closest('[data-story]'); if (b) openStory(b.dataset.story); });
+    $('#storyItems').addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b || !story) return;
+      if (b.dataset.si != null) storyTap(+b.dataset.si);
+      else if (b.dataset.so != null) storyPick(+b.dataset.so);
+      else if (b.dataset.again) openStory(b.dataset.again);
+    });
+    $('#storyNext').onclick = storyNext;
+    $('#storyHear').onclick = () => { if (!story) return; const pg = story.s.pages[story.page]; A.speakParts([pg.text, pg.act.prompt], 500); };
+  })();
 
   // ---------- Celebrations ----------
   function confetti(anchor) {
@@ -389,7 +713,7 @@
     const bits = ['⭐', '✨', t.mover, '🎉'];
     for (let i = 0; i < 10; i++) {
       const s = document.createElement('span');
-      s.className = 'confetti'; s.textContent = pick(bits);
+      s.className = 'confetti'; s.innerHTML = art(pick(bits));
       s.style.left = (r.left + r.width / 2) + 'px'; s.style.top = (r.top + r.height / 2) + 'px';
       s.style.setProperty('--dx', (Math.random() * 300 - 150) + 'px');
       s.style.setProperty('--dy', (-Math.random() * 260 - 60) + 'px');
@@ -399,7 +723,7 @@
   }
   function celebrate(icon, title, sub, then) {
     const o = $('#celebrate');
-    o.querySelector('.big').textContent = icon;
+    o.querySelector('.big').innerHTML = art(icon);
     o.querySelector('h2').textContent = title;
     o.querySelector('p').textContent = sub || '';
     o.hidden = false;
@@ -408,6 +732,38 @@
     const close = () => { o.hidden = true; o.onclick = null; clearTimeout(t2); if (then) then(); };
     o.onclick = close;
     const t2 = setTimeout(close, 3500);
+  }
+  // Every 100 stars: a big full-screen party and a real prize from a grown-up.
+  function showMilestones(list, then) {
+    if (!list || !list.length) return then && then();
+    const m = list[0], rest = list.slice(1), o = $('#milestone'), badge = M.badgeFor(m.at), t = theme();
+    o.querySelector('.mnum').textContent = m.at;
+    o.querySelector('.mbadge').textContent = badge[1] + ' ' + badge[0];
+    o.querySelector('.mprize').textContent = m.prize;
+    o.querySelector('.mcash').hidden = !t.tuneShop;
+    o.querySelector('.mcash').textContent = '+' + money(M.BONUS_CASH) + ' street cash bonus!';
+    o.hidden = false;
+    const ok = $('#mOk');
+    ok.disabled = true;
+    A.sfx.fanfare(); setTimeout(() => A.sfx.fanfare(), 700); setTimeout(() => A.sfx.fanfare(), 1400);
+    A.speak('Wow, ' + kid() + '! ' + m.at + ' stars! You are a ' + badge[0] + '! You earned a prize: ' + m.prize + '! Go show a grown-up!');
+    const bits = ['⭐', '🎉', '✨', '🏆', '🎁', '🌟'].concat(t.tuneShop ? ['💵', t.mover] : [t.mover]);
+    let waves = 0;
+    const burst = () => {
+      for (let i = 0; i < 26; i++) {
+        const s = document.createElement('span');
+        s.className = 'confetti big'; s.innerHTML = art(pick(bits));
+        s.style.left = (10 + Math.random() * 80) + 'vw'; s.style.top = (35 + Math.random() * 40) + 'vh';
+        s.style.setProperty('--dx', (Math.random() * 360 - 180) + 'px');
+        s.style.setProperty('--dy', (-Math.random() * 380 - 80) + 'px');
+        document.body.appendChild(s);
+        setTimeout(() => s.remove(), 1200);
+      }
+      if (++waves < 4) setTimeout(burst, 650);
+    };
+    burst();
+    setTimeout(() => { ok.disabled = false; }, 2500); // no accidental skip
+    ok.onclick = () => { o.hidden = true; ok.onclick = null; showMilestones(rest, then); };
   }
   function prize(p, then) { celebrate(p[0], 'New prize!', 'You won a ' + p[1] + '!', then); }
 
@@ -420,7 +776,7 @@
     $('#garageNext').textContent = next + ' more ⭐ for the next prize';
     $('#garageGrid').innerHTML = t.collect.map(c => {
       const got = have.includes(state.theme + ':' + c[0]);
-      return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? c[0] : '❔') + '</button>';
+      return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? art(c[0]) : '❔') + '</button>';
     }).join('');
     $$('#garageGrid .prize').forEach(b => {
       b.onclick = () => {
@@ -433,16 +789,110 @@
     A.speak('Your ' + t.place + '!');
   }
 
+  // ---------- Tune Shop (Street racers theme): spend street cash on paint, wheels, wings, neon, vinyl, stance ----------
+  const money = n => '$' + Math.round(n).toLocaleString('en-US');
+  let shopTab = 'cars';
+  function openShop(tab) {
+    if (tab) shopTab = tab;
+    renderShop();
+    show('shop');
+    A.speak('Welcome to the Tune Shop! You have ' + M.cash(state) + ' dollars.');
+  }
+  function renderShop() {
+    const ride = Object.assign({}, C2.STARTER, state.ride || {});
+    C2.setRide(ride);
+    $('#shopCar').innerHTML = C2.render(ride, 'art hero');
+    refreshStars();
+    const tabs = [{ id: 'cars', label: 'Cars', ico: '🏎️' }].concat(C2.SHOP);
+    $('#shopTabs').innerHTML = tabs.map(t => '<button class="stab' + (t.id === shopTab ? ' on' : '') + '" data-tab="' + t.id + '"><span>' + t.ico + '</span>' + t.label + '</button>').join('');
+    $$('#shopTabs .stab').forEach(b => { b.onclick = () => { shopTab = b.dataset.tab; A.sfx.tap(); renderShop(); A.speak(b.textContent.replace(/[^A-Za-z ]/g, '').trim()); }; });
+    const have = M.cash(state);
+    let h = '';
+    if (shopTab === 'cars') {
+      const next = M.STARS_PER_PRIZE - (state.stars % M.STARS_PER_PRIZE);
+      h = theme().collect.map((c, i) => {
+        const key = c[0].slice(4), spec = C2.PRESETS[key][0];
+        const won = i === 0 || state.garage.includes(state.theme + ':' + c[0]); // the orange coupe is every driver's first car
+        const on = won && ride.shape === spec.shape && ride.paint === spec.paint;
+        return '<button class="part car' + (won ? '' : ' locked') + (on ? ' on' : '') + '" data-car="' + key + '" data-name="' + esc(c[1]) + '">' +
+          C2.render(spec, 'art') + '<span class="pn">' + (won ? esc(c[1]) : '???') + '</span><span class="pp">' + (on ? 'Driving' : won ? 'Drive it' : '⭐ prize') + '</span></button>';
+      }).join('');
+      $('#shopNote').textContent = next + ' more ⭐ wins the next car';
+    } else {
+      const cat = C2.SHOP.find(x => x.id === shopTab);
+      h = Object.entries(cat.list).map(([id, v]) => {
+        const price = cat.price(v), owned = price === 0 || M.owns(state, cat.id, id), on = ride[cat.id] === id;
+        const preview = C2.render(Object.assign({}, ride, { [cat.id]: id }), 'art');
+        const tag = on ? 'On your car' : owned ? 'Owned' : money(price);
+        return '<button class="part' + (on ? ' on' : '') + (!owned && price > have ? ' short' : '') + '" data-part="' + id + '" data-price="' + price + '" data-name="' + esc(cat.name(v)) + '">' +
+          (cat.swatch ? '<i class="sw" style="background:' + cat.swatch(v) + '"></i>' : '') + preview + '<span class="pn">' + esc(cat.name(v)) + '</span><span class="pp">' + tag + '</span></button>';
+      }).join('');
+      $('#shopNote').textContent = 'Every ⭐ you earn = $' + M.CASH_PER_STAR;
+    }
+    $('#shopGrid').innerHTML = h;
+    $$('#shopGrid .part').forEach(b => { b.onclick = () => tapPart(b); });
+  }
+  function tapPart(b) {
+    if (b.dataset.car) {
+      if (b.classList.contains('locked')) { A.speak('Win more stars to unlock this car!'); return; }
+      state.ride = Object.assign({}, C2.PRESETS[b.dataset.car][0]);
+      // The parts that came on a car you won are yours to swap back to for free.
+      const owned = state.owned || (state.owned = []);
+      ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance'].forEach(k => { const key = k + ':' + state.ride[k]; if (!owned.includes(key)) owned.push(key); });
+      state.metaAt = Date.now(); M.touch(state); save();
+      A.sfx.vroom(); A.speak('You are driving the ' + b.dataset.name + '!');
+    } else {
+      const res = M.buyPart(state, shopTab, b.dataset.part, +b.dataset.price);
+      if (res === 'short') {
+        const need = +b.dataset.price - M.cash(state);
+        b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
+        A.sfx.wrong(); A.speak('You need ' + need + ' more dollars. Keep learning to earn more cash!');
+        return;
+      }
+      save();
+      if (res === 'bought') { A.sfx.fanfare(); A.speak('You bought ' + b.dataset.name + '!'); confetti($('#shopCar')); }
+      else { A.sfx.vroom(); A.speak(b.dataset.name + '!'); }
+    }
+    renderShop(); applyTheme(); sync();
+  }
+
   // ---------- Profiles ----------
   function openProfiles() {
     const list = Object.values(store.profiles);
     $('#profileList').innerHTML = list.map(p => {
       const t = M.THEMES[p.theme] || M.THEMES.cars;
-      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + t.mascot + '</span>' + esc(p.name || 'Player') + '</button>';
+      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(p.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(p.name || 'Player') + '</button>';
     }).join('');
+    if (C2) C2.setRide(state.ride);
     $$('#profileList .profile').forEach(b => { b.onclick = () => { switchProfile(b.dataset.id); goHome(); }; });
     show('profiles');
     A.speak('Who is playing?');
+    addAccountKids();
+  }
+  // Children saved on the parent account who aren't on this device yet: a child taps their own name and carries on
+  // with their stars, cars and skills, with no grown-up steps.
+  async function addAccountKids() {
+    const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session()) return;
+    let kids; try { kids = await C.listChildren(); } catch (e) { return; }
+    const here = Object.values(store.profiles).map(p => p.cloudId).filter(Boolean);
+    const list = $('#profileList'); if (!list || document.body.dataset.screen !== 'profiles') return;
+    list.querySelectorAll('.saved').forEach(b => b.remove());
+    kids.filter(k => !here.includes(k.id)).forEach(k => {
+      const t = M.THEMES[k.theme] || M.THEMES.cars, b = document.createElement('button');
+      b.className = 'btn profile saved'; b.dataset.cloud = k.id;
+      b.innerHTML = '<span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(k.progress && k.progress.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(k.display_name || 'Player') + ' <small>☁️ saved</small>';
+      b.onclick = async () => { b.disabled = true; try { await playAccountChild(k); } catch (e) { b.disabled = false; } goHome(); };
+      list.appendChild(b);
+    });
+    if (C2) C2.setRide(state.ride);
+  }
+  async function playAccountChild(k) {
+    // Reuse a blank "Player" or same-name copy on this device (its play is merged in); otherwise add one.
+    const same = p => String(p.name || '').trim().toLowerCase() === String(k.display_name || '').trim().toLowerCase();
+    const spare = Object.values(store.profiles).find(p => !p.cloudId && (!p.name || same(p)));
+    if (spare) switchProfile(spare.id); else addProfile(k.display_name || '', M.THEMES[k.theme] ? k.theme : 'cars');
+    await linkCloudChild(k);
+    applyTheme(); refreshStars();
   }
   function switchProfile(id) {
     store.active = id; state = store.profiles[id]; M.saveStore(store);
@@ -483,7 +933,7 @@
   }
   function publishActiveChild() {
     const C = cloud(); if (!C || !C.setActiveChild) return;
-    C.setActiveChild({ id: childId(), display_name: state.name, avatar: theme().mascot, theme: state.theme, age_band: 'k', settings: state.cloudSettings || {} });
+    C.setActiveChild({ id: childId(), display_name: state.name, avatar: theme().avatar || theme().mascot, theme: state.theme, age_band: 'k', settings: state.cloudSettings || {} });
   }
   let syncTimer = null;
   function sync(now) {
@@ -511,11 +961,57 @@
     await C.saveChild({ id: child.id, progress: state });
     publishActiveChild(); sync(true);
   }
+  // Signed in to the parent account but playing a copy that isn't linked (new tablet, reinstalled app, cleared
+  // browser, or the app moved to a new web address): find this child on the account by name and bring the saved
+  // progress back, stars, cash, car parts and rewards included, so the child picks up where they left off.
+  // Two profiles with the same name (made by mistake) are the same child: link to the one with the most progress and
+  // merge the other's in too. Nothing on the account is deleted.
+  let autoLinking = null;
+  function autoLink() {
+    if (autoLinking) return autoLinking;
+    autoLinking = (async () => {
+      const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session() || state.cloudId) return false;
+      const kids = await C.listChildren();
+      const taken = Object.values(store.profiles).filter(p => p !== state && p.cloudId).map(p => p.cloudId);
+      const pick = M.pickCloudChild(kids, state, taken);
+      if (!pick) return false;
+      const home = state;
+      [pick.child].concat(pick.also).forEach(k => {
+        const r = k.progress && k.progress.id ? k.progress : null;
+        if (!r) return;
+        // This copy never saw a reset made on the account, so it can't undo one: keep its play and the account's.
+        if (!home.resetAt && r.resetAt) home.resetAt = r.resetAt;
+      });
+      let merged = home;
+      pick.also.forEach(k => {
+        const r = k.progress && k.progress.id ? k.progress : null;
+        if (r && (r.resetAt || 0) === (merged.resetAt || 0)) merged = M.merge(merged, Object.assign({}, r, { id: home.id }));
+      });
+      store.profiles[home.id] = merged; if (state === home) state = merged;
+      await linkCloudChild(pick.child);
+      applyTheme(); refreshStars();
+      if (document.body.dataset.screen === 'home') goHome(true);
+      return true;
+    })().catch(() => false).finally(() => { autoLinking = null; });
+    return autoLinking;
+  }
   async function pullCloud() {
     if (window.LGEdition) LGEdition.pullFromAccount(); // the family's edition follows the parent account
-    const C = cloud(); if (!C || !C.enabled() || !C.session() || !state.cloudId) return;
+    const C = cloud(); if (!C || !C.enabled() || !C.session()) return;
+    if (!state.cloudId) { await autoLink(); return; }
     try {
       const c = await C.getChild(state.cloudId);
+      // Deleted on the parent website: keep playing on this tablet, just stop syncing to a profile that is gone.
+      if (c === null) { delete state.cloudId; save(); publishActiveChild(); return; }
+      // Reset on the parent website (or on another tablet): start this copy over too, once.
+      const resetAt = +((c && c.settings) || {}).progress_reset_at || 0;
+      if (resetAt > (state.resetAt || 0)) {
+        const fresh = freshCopy(state, resetAt);
+        fresh.cloudSettings = c.settings || fresh.cloudSettings;
+        store.profiles[state.id] = fresh; state = fresh; save();
+        if (document.body.dataset.screen === 'home') goHome(true);
+        return;
+      }
       if (c && c.progress && c.progress.id) {
         const merged = M.merge(state, Object.assign({}, c.progress, { id: state.id, cloudId: state.cloudId }));
         merged.cloudId = state.cloudId; merged.cloudSettings = c.settings || merged.cloudSettings;
@@ -526,7 +1022,9 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) sync(true); });
 
   // ---------- Grown-up gate ----------
-  function openGate() {
+  let gateNext = null; // dashboard tab to open after the grown-up check
+  function openGate(next) {
+    gateNext = next || null;
     const a = 4 + G.rand(5), b = 5 + G.rand(5), ans = a + b;
     $('#gateQ').textContent = a + ' + ' + b + ' = ?';
     const opts = shuffle([ans, ans + 1 + G.rand(3), ans - 1 - G.rand(3), ans + 5]);
@@ -534,23 +1032,51 @@
     opts.forEach(n => {
       const btn = document.createElement('button');
       btn.className = 'opt num'; btn.innerHTML = '<b>' + n + '</b>';
-      btn.onclick = () => n === ans ? openParent() : goHome(true);
+      btn.onclick = () => n === ans ? openParent(gateNext) : goHome(true);
       $('#gateOpts').appendChild(btn);
     });
     A.stop();
     show('gate');
   }
   function openParent(tab) {
+    // On the web the links stay on this site; the store apps don't carry the parent website, so they keep the live address.
+    if (!window.Capacitor) document.querySelectorAll('#parent [data-site]').forEach(a => { a.setAttribute('href', a.dataset.site); });
     show('parent');
     LGReport.render($('#parentBody'), state, { tab: tab || 'overview', app: API });
   }
 
   // ---------- Wire up ----------
   const API = {
+    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
-    addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, pullCloud, sync,
-    resetProfile() { const fresh = M.freshProfile(state.name, state.theme); fresh.id = state.id; fresh.cloudId = state.cloudId; fresh.cloudSettings = state.cloudSettings; store.profiles[state.id] = fresh; state = fresh; save(); }
+    addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
+    renameProfile(id, name) {
+      const p = store.profiles[id]; if (!p) return;
+      p.name = name; p.metaAt = Date.now(); M.touch(p); M.saveStore(store);
+      if (p === state) { applyTheme(); publishActiveChild(); sync(true); }
+    },
+    // Starts a child over. A linked child is reset on the parent account too, so other devices don't bring the old progress back.
+    async resetProfile(id) {
+      id = id || state.id;
+      const fresh = freshCopy(store.profiles[id], Date.now());
+      store.profiles[id] = fresh; if (id === state.id) state = fresh;
+      M.saveStore(store);
+      const C = cloud();
+      if (fresh.cloudId && C && C.enabled && C.enabled() && C.session()) {
+        const at = await C.resetChildProgress(fresh.cloudId);
+        fresh.resetAt = at; fresh.cloudSettings = Object.assign({}, fresh.cloudSettings, { progress_reset_at: at }); M.saveStore(store);
+      }
+      if (id === state.id) { applyTheme(); refreshStars(); sync(true); }
+    }
   };
+  // A fresh profile that keeps who the child is (id, name, theme, link to the parent account) and when it was reset.
+  function freshCopy(old, at) {
+    const fresh = M.freshProfile(old.name, old.theme);
+    fresh.id = old.id; fresh.created = old.created || fresh.created; fresh.settings = Object.assign({}, fresh.settings, old.settings);
+    if (old.cloudId) fresh.cloudId = old.cloudId;
+    fresh.cloudSettings = old.cloudSettings; fresh.resetAt = at;
+    return fresh;
+  }
   window.LGApp = API;
   // Test and debug hooks.
   Object.defineProperty(window, 'state', { get: () => state });
@@ -564,17 +1090,26 @@
     else if (go === 'drive') startDrive();
     else if (go === 'race') startRace();
     else if (go === 'garage') openGarage();
+    else if (go === 'shop') openShop();
+    else if (go === 'wash') openWash();
+    else if (go === 'stories') openStories();
     else if (go === 'gate') openGate();
+    else if (go.startsWith('gate:')) openGate(go.slice(5));
     else if (go === 'profiles') openProfiles();
     else if (go.startsWith('strand:')) openStrand(go.slice(7));
     else if (go === 'replay') replay();
+    else if (go === 'sound') { if (q && q.sound) q.sound(); }
   });
 
   applyCloudChild(); applyTheme(); refreshStars();
   goHome(true);
   pullCloud();
+  // Signing in (here, or on the parent website in this browser) restores this child's saved progress right away.
+  if (cloud() && cloud().onChange) { let was = !!(cloud().session && cloud().session()); cloud().onChange(() => { const now = !!cloud().session(); if (now && !was) autoLink(); was = now; }); }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js');
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
-    '#letters': () => startPractice('letters.sounds'), '#test': startRace, '#race': startRace };
+    '#letters': () => startPractice('letters.sounds'),
+    '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();
