@@ -398,9 +398,11 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
     const C = window.LGCloud, msg = t => { const m = el.querySelector('#cMsg'); if (m) m.textContent = t; };
-    const run = async (fn, okText) => { try { msg('Working…'); await fn(); msg(okText || ''); again(); } catch (e) { msg(e.message || 'Something went wrong.'); } };
-    on('[data-act="signin"]', () => run(() => C.signInWithGoogle()));
-    on('[data-act="signin-apple"]', () => run(() => C.signInWithApple()));
+    const run = async (fn, okText, after) => { try { msg('Working…'); await fn(); const t = okText || (after && after()) || ''; again(); msg(t); } catch (e) { msg(e.message || 'Something went wrong.'); } };
+    // After signing in, this child is found on the account and their saved progress comes back (app.autoLink).
+    const restored = () => app.state.cloudId ? 'Signed in. ' + (app.state.name || 'Your child') + '\'s saved progress is back on this tablet.' : '';
+    on('[data-act="signin"]', () => run(async () => { await C.signInWithGoogle(); if (app.autoLink) await app.autoLink(); }, null, restored));
+    on('[data-act="signin-apple"]', () => run(async () => { await C.signInWithApple(); if (app.autoLink) await app.autoLink(); }, null, restored));
     on('[data-act="signout"]', () => run(() => C.signOut()));
     // App Store rule 5.1.1(v): an app that lets parents create an account must let them delete it in the app too.
     on('[data-act="cdelete"]', b => {
@@ -410,6 +412,10 @@
     on('[data-act="csync"]', () => run(async () => { await app.pullCloud(); app.sync(true); await C.flush(); }, 'Synced.'));
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
     on('[data-act="cnew"]', () => run(async () => {
+      // Same name already on the account: that's this child, so link to it instead of making a second profile.
+      const pick = M.pickCloudChild(await C.listChildren(), app.state.name ? app.state : Object.assign({}, app.state, { name: '\u0000' }),
+        Object.values(app.store.profiles).filter(p => p !== app.state && p.cloudId).map(p => p.cloudId));
+      if (pick) return app.linkCloudChild(pick.child);
       const c = await C.saveChild({ display_name: app.state.name || '', theme: app.state.theme, avatar: (M.THEMES[app.state.theme] || M.THEMES.cars).avatar || (M.THEMES[app.state.theme] || M.THEMES.cars).mascot, age_band: 'k', settings: {} });
       await app.linkCloudChild(c);
     }, 'Linked.'));
@@ -419,7 +425,9 @@
     if (!box || !C || !C.session()) return;
     try {
       const kids = await C.listChildren();
-      box.innerHTML = kids.length ? kids.map(k => '<div class="kidrow"><span>' + esc(k.avatar || '🙂') + ' ' + esc(k.display_name || 'Child') + '</span><button class="pbtn ghost" data-link="' + esc(k.id) + '">Link</button></div>').join('') : '<p class="muted small">No children on your account yet.</p>';
+      // Show how much each saved copy holds, so a grown-up can tell two same-name profiles apart.
+      const facts = k => { const p = k.progress && k.progress.id ? k.progress : null; return p ? M.answers(p) + ' answers · ' + (p.stars || 0) + ' ⭐' : 'no progress yet'; };
+      box.innerHTML = kids.length ? kids.map(k => '<div class="kidrow"><span>' + esc(k.avatar || '🙂') + ' ' + esc(k.display_name || 'Child') + ' <span class="muted small">' + esc(facts(k)) + '</span></span><button class="pbtn ghost" data-link="' + esc(k.id) + '">Link</button></div>').join('') : '<p class="muted small">No children on your account yet.</p>';
       box.querySelectorAll('[data-link]').forEach(b => { b.onclick = async () => { const k = kids.find(x => x.id === b.dataset.link); try { await app.linkCloudChild(k); again(); } catch (e) { b.textContent = e.message; } }; });
     } catch (e) { box.innerHTML = '<p class="small">' + esc(e.message) + '</p>'; }
   }

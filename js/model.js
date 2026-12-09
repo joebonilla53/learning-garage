@@ -325,6 +325,27 @@
     return out;
   }
 
+  // ---------- Finding this child on the parent account (new tablet, reinstall, new web address) ----------
+  // How much a saved copy holds: answers given, then stars. Used to pick between two profiles of one child.
+  const answers = p => Object.values((p && p.skills) || {}).reduce((n, s) => n + Object.values(s.items || {}).reduce((x, i) => x + (i.s || 0), 0), 0);
+  const weight = k => { const p = k && k.progress && k.progress.id ? k.progress : null; return p ? answers(p) * 1000 + (p.stars || 0) : 0; };
+  const sameName = (a, b) => !!a && String(a).trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  // kids: the account's children; local: the profile playing on this device; taken: account ids other profiles here use.
+  // Returns { child, also } — the account child to link (the copy with the most progress when the name appears twice)
+  // and the other same-name copies whose progress should be merged in too — or null when it isn't clear who this is.
+  function pickCloudChild(kids, local, taken = []) {
+    const free = (kids || []).filter(k => k && k.id && !taken.includes(k.id));
+    let same = local.name ? free.filter(k => sameName(k.display_name, local.name)) : [];
+    // An unnamed profile ("Player", first open on a new tablet): only when every child on the account has one name.
+    if (!same.length && !local.name) {
+      const names = new Set(free.map(k => String(k.display_name || '').trim().toLowerCase()));
+      if (names.size === 1) same = free;
+    }
+    if (!same.length) return null;
+    same = same.slice().sort((a, b) => weight(b) - weight(a) || String(a.created_at || '').localeCompare(String(b.created_at || '')));
+    return { child: same[0], also: same.slice(1) };
+  }
+
   // Summary rows for the parent site's skill_progress and daily_activity tables.
   function summary(p) {
     const skills = {};
@@ -342,6 +363,6 @@
   window.LGModel = { THEMES, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
-    loadStore, saveStore, fromV2, fromV1, merge, summary, KEY, CASH_PER_STAR, cash, owns, buyPart,
+    loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,
     REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven };
 })();
