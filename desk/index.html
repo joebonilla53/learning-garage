@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Ticket desk · Learning Garage</title>
+<meta name="description" content="Learning Garage ticket desk: bug reports and feedback, triage, and a Kanban board for development. Developer only.">
+<link rel="icon" href="../icon.svg">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <a class="brand" href="#/"><span class="bname">Learning Garage</span><span class="bsub">Ticket desk</span></a>
+  <nav class="topnav" aria-label="Main">
+    <a href="#/" data-nav="board">Board</a>
+    <a href="#/list" data-nav="list">List</a>
+    <a href="#/help" data-nav="help">How it works</a>
+  </nav>
+  <div id="who" class="who"></div>
+</header>
+<main id="main" tabindex="-1"></main>
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+<script src="../shared/config.js"></script>
+<script src="../shared/cloud.js"></script>
+<script src="../shared/feedback.js" data-app="desk"></script>
+<script src="app.js"></script>
+</body>
+</html>

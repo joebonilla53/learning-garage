@@ -8,6 +8,7 @@
 //   window.__fakeFbOffline = true                          writes and reads fail as Firestore does with no connection
 //   window.__fakeDevUid = 'u1'                             the signed-in uid allowed to read usage/ (the developer)
 //   window.__fakeOldRules = true                           invites/ is denied, as with rules published before family sharing
+//   window.__fakeTicketAdmins = ['uid']                   who may open the ticket desk (default ['admin1'])
 
 export const FAKE_SDK = String.raw`
 const KEY = '__fakeFb';
@@ -25,6 +26,16 @@ function check(path, q) {
   if (window.__fakeFbOffline) throw err('unavailable', 'Failed to get document because the client is offline.');
   const s = load(), me = s.uid;
   const deny = () => { throw err('permission-denied', 'Missing or insufficient permissions.'); };
+  // Feedback tickets: anyone (signed in or not) may create a new one; only ticket-desk admins read or change them.
+  // Admins: window.__fakeTicketAdmins (default ['admin1']). Old rules (before tickets) deny everything here.
+  if (path.split('/')[0] === 'tickets') {
+    const admins = window.__fakeTicketAdmins || ['admin1'];
+    if (window.__fakeOldRules) deny();
+    if (me && admins.includes(me)) return;
+    if (q && q.op === 'set' && !s.docs[path] && /^(BUG|FB)-[0-9]{6}-[A-Z0-9]{4}$/.test(path.split('/')[1])
+      && q.data && q.data.status === 'new' && (q.data.reporter_uid || null) === (me || null)) return;
+    deny();
+  }
   if (!me) deny();
   const email = String((s.users[me] || {}).email || '').toLowerCase();
   const parts = path.split('/');
@@ -135,7 +146,7 @@ export async function getDocs(q) {
 }
 const deepMerge = (a, b) => { const r = Object.assign({}, a); for (const k in b) r[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && r[k] && typeof r[k] === 'object') ? deepMerge(r[k], b[k]) : b[k]; return r; };
 function applyOps(ops) {
-  ops.forEach(o => check(o.ref.path, o.ref.path.startsWith('invites/') ? { op: o.op, data: o.data } : undefined));
+  ops.forEach(o => check(o.ref.path, /^(invites|tickets)\//.test(o.ref.path) ? { op: o.op, data: o.data } : undefined));
   const s = load();
   for (const o of ops) {
     const p = o.ref.path, cur = s.docs[p];

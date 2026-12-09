@@ -104,6 +104,38 @@ service cloud.firestore {
       allow update: if false;
     }
 
+    // Feedback and bug tickets (shared/feedback.js files them; desk/ is the developer's ticket desk).
+    // Anyone may file one, signed in or not, but only in this exact shape, only as "new", and never over an existing
+    // ticket. Only the ticket-desk admins below can read, triage or close tickets. A signed-in person can read their own.
+    // To give someone the ticket desk, add their Firebase Authentication user UID to this list and publish the rules.
+    function isTicketAdmin() {
+      return signedIn() && request.auth.uid in ['7MEdyDeE8qe9BgnwBen1jVaysfQ2'];
+    }
+    function newTicketOk(ref) {
+      let t = request.resource.data;
+      return t.keys().hasOnly(['ref', 'type', 'summary', 'details', 'area', 'app', 'page', 'contact', 'reporter_uid', 'context', 'status', 'priority', 'created_at'])
+        && t.keys().hasAll(['ref', 'type', 'summary', 'app', 'status', 'created_at'])
+        && t.ref == ref && ref.matches('^(BUG|FB)-[0-9]{6}-[A-Z0-9]{4}$')
+        && t.type in ['bug', 'idea', 'feedback']
+        && t.status == 'new'
+        && t.get('priority', 'P4') in ['P3', 'P4']
+        && t.summary is string && t.summary.size() >= 3 && t.summary.size() <= 140
+        && t.get('details', '') is string && t.get('details', '').size() <= 5000
+        && t.get('area', '') is string && t.get('area', '').size() <= 80
+        && t.app in ['kids', 'parents', 'learn', 'desk']
+        && t.get('page', '') is string && t.get('page', '').size() <= 300
+        && t.get('contact', '') is string && t.get('contact', '').size() <= 120
+        && t.get('context', {}) is map && t.get('context', {}).keys().size() <= 12
+        && t.created_at is string && t.created_at.size() <= 40
+        && ((request.auth == null && t.get('reporter_uid', null) == null)
+          || (request.auth != null && t.get('reporter_uid', null) == request.auth.uid));
+    }
+    match /tickets/{ref} {
+      allow create: if newTicketOk(ref);
+      allow get: if isTicketAdmin() || (signedIn() && resource.data.get('reporter_uid', null) == request.auth.uid);
+      allow list, update, delete: if isTicketAdmin();
+    }
+
     match /parents/{uid} {
       allow read: if canUse(uid) || isInvited(resource.data);
       allow create: if isOwner(uid)
