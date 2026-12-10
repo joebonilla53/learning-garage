@@ -30,5 +30,8 @@ window.LG_CONFIG = {
   // web app that emails each ticket to the developer (scripts/apps-script/feedback-mailer.gs); blank = tickets still go
   // to the ticket desk (desk/), just no email. feedbackEmail is shown only if a report can't be sent any other way.
   feedbackMailerUrl: 'https://script.google.com/macros/s/AKfycbyKsVYAVyc1F17eFJkKM1OejionnA3KEKF5XzuKqWt-ntmFn0Jq-4Lh5vX8tfRtcWDMVg/exec',
-  feedbackEmail: 'jbonilla@leadthewaylogistics.info'
+  feedbackEmail: 'jbonilla@leadthewaylogistics.info',
+  // Firebase uids that see the "Developer console" link (to /dev/) in the menus. Keep in step with isDeveloper() in
+  // firebase/firestore.rules: the link is only a shortcut, the rules are what keep everyone else out of the data.
+  developerUids: ['7MEdyDeE8qe9BgnwBen1jVaysfQ2']
 };

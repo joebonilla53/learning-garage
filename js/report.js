@@ -385,6 +385,9 @@
     else h += strandTab(p, tab);
     h += '</div></div>';
     el.innerHTML = h;
+    const tabsEl = el.querySelector('.tabs'), cur = tabsEl && tabsEl.querySelector('.on');
+    if (cur && tabsEl.scrollWidth > tabsEl.clientWidth) tabsEl.scrollLeft = Math.max(0, cur.offsetLeft - 24);
+    if (tabsEl) { const edge = () => tabsEl.classList.toggle('end', tabsEl.scrollLeft + tabsEl.clientWidth >= tabsEl.scrollWidth - 4); edge(); tabsEl.addEventListener('scroll', edge, { passive: true }); }
     const again = nt => render(el, app ? app.state : p, Object.assign({}, opts, { tab: nt || tab }));
     el.querySelectorAll('[data-tab]').forEach(b => { b.onclick = () => { again(b.dataset.tab); el.scrollIntoView(); }; });
     if (!app) return;

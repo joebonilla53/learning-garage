@@ -570,3 +570,32 @@ button.mascot { display:block; margin: 0 auto; background:none; border:0; color:
 .shero svg.rainy { filter: drop-shadow(0 -10px 0 rgba(144,164,174,.0)); background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(179,229,252,.45) 14px 16px); border-radius: 18px; }
 /* Phones: theme picker in three compact columns so the Grown-ups Settings tab stays short. */
 @media (max-width: 640px) { .themes { grid-template-columns: repeat(3, 1fr); gap: 6px; } .theme { flex-direction: column; justify-content: center; text-align: center; gap: 2px; padding: 6px 4px; font-size: .8rem; line-height: 1.15; } .theme span { font-size: 1.4rem; } }
+
+/* Grown-ups dashboard header: tidy on phones (Menu button folds the links), dev-only links stay hidden for everyone else. */
+[data-dev-only][hidden] { display: none !important; }
+#parent .topbar { position: relative; }
+.ptitle { white-space: nowrap; }
+.pmenu { display: none; flex: none; align-items: center; gap: 6px; min-height: 48px; padding: 0 12px; border: none; border-radius: 14px; background: #e3e8f0; color: #1a2233; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; }
+.pmenu span[aria-hidden] { font-size: 1.3rem; line-height: 1; }
+#parent.menu-open .pmenu { background: #1a2233; color: #fff; }
+@media (max-width: 760px) {
+  #parent .topbar { flex-wrap: nowrap; min-height: 52px; margin-bottom: 10px; }
+  #parent .topbar { gap: 8px; }
+  #parent .home-btn.exit { height: 48px; padding: 0 10px; gap: 4px; font-size: .95rem; border-radius: 14px; }
+  #parent .home-btn.exit span[aria-hidden] { font-size: 1.3rem; }
+  #parent .ptitle { flex: 1; min-width: 0; font-size: 1.02rem; overflow: hidden; text-overflow: ellipsis; text-align: center; }
+  #parent .pt-long { display: none; }
+  .pmenu { display: inline-flex; }
+  #parent .pnav { display: none; position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; margin: 0; flex-direction: column; flex-wrap: nowrap; gap: 2px; min-width: 220px; padding: 6px; background: #fff; border-radius: 16px; box-shadow: 0 10px 30px rgba(20, 30, 50, .18); }
+  #parent.menu-open .pnav { display: flex; }
+  #parent .pnav a { width: 100%; padding: 12px 14px; }
+  .dhead { flex-wrap: wrap; gap: 10px 12px; }
+  .dhead > div { flex: 1; min-width: 0; }
+  .dhead .av { width: 52px; height: 52px; font-size: 2.1rem; }
+  .dhead h2 { font-size: 1.35rem; line-height: 1.2; }
+  .dhead .dmanage { margin: 0; flex-basis: 100%; min-height: 44px; padding: 8px 14px; font-size: .95rem; }
+  .tabs { gap: 0; margin-left: -4px; margin-right: -4px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .tabs.end { -webkit-mask-image: none; mask-image: none; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { padding: 12px 12px; font-size: .95rem; }
+}
