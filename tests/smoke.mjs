@@ -368,10 +368,26 @@ for (const t of ['overview', 'letters', 'sounds', 'words', 'numbers', 'shapes', 
   if (h > 2600) longTabs.push(t + '=' + h);
 }
 check('UI gate: dashboard tabs stay short on a phone', longTabs.length === 0, longTabs.join(', '));
-check('grown-ups dashboard links to the parent website and privacy page (NAV-02)', await page.evaluate(() => {
+const navFolded = !(await page.isVisible('#pnav')) && await page.isVisible('#pmenuBtn');
+await page.click('#pmenuBtn');
+check('grown-ups dashboard links to the parent website and privacy page (NAV-02)', navFolded && (await page.getAttribute('#pmenuBtn', 'aria-expanded')) === 'true' && await page.evaluate(() => {
   const l = [...document.querySelectorAll('#parent .pnav a')].map(x => x.getAttribute('href'));
-  return l.includes('parents/') && l.includes('parents/#/privacy') && [...document.querySelectorAll('#parent .pnav a')].every(x => x.getBoundingClientRect().height >= 44);
+  return l.includes('parents/') && l.includes('parents/#/privacy') && [...document.querySelectorAll('#parent .pnav a:not([hidden])')].every(x => x.getBoundingClientRect().height >= 44);
 }));
+check('phone: grown-ups header is one row and the tabs scroll instead of cutting off', await page.evaluate(() => {
+  const bar = document.querySelector('#parent .topbar').getBoundingClientRect(), tabs = document.querySelector('#parent .tabs');
+  return bar.height <= 64 && tabs.scrollWidth > tabs.clientWidth && getComputedStyle(tabs).overflowX === 'auto' && document.documentElement.scrollWidth <= 390;
+}));
+check('Developer console link is hidden unless the developer account is signed in', await page.evaluate(() => {
+  const a = document.querySelector('#parent .pnav a[data-dev-only]'), hiddenForOthers = a.hidden && a.getBoundingClientRect().height === 0;
+  localStorage.setItem('lgCloudSession', JSON.stringify({ user: { id: (LG_CONFIG.developerUids || [])[0], email: 'dev@example.com' } }));
+  LGCloud.showDevLinks(); const shown = !a.hidden && /dev\/$/.test(a.getAttribute('href'));
+  localStorage.setItem('lgCloudSession', JSON.stringify({ user: { id: 'someone-else', email: 'x@example.com' } }));
+  LGCloud.showDevLinks(); const other = a.hidden;
+  localStorage.removeItem('lgCloudSession'); LGCloud.showDevLinks();
+  return hiddenForOthers && shown && other;
+}));
+await page.keyboard.press('Escape');
 await shot('parent-phone', true);
 check('no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 

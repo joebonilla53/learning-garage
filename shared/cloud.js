@@ -562,9 +562,22 @@
   function onChange(fn) { listeners.push(fn); }
   function emit() { listeners.forEach(function (fn) { try { fn(); } catch (e) {} }); }
 
+  // Developer-only shortcuts: any element with data-dev-only stays hidden unless the signed-in account's uid is in
+  // LG_CONFIG.developerUids. This only hides a link; firestore.rules isDeveloper() is what guards the data.
+  function isDeveloper() {
+    var s = session(), id = s && s.user && s.user.id, list = cfg().developerUids || [];
+    return !!id && list.indexOf(id) >= 0;
+  }
+  function showDevLinks() {
+    var on = isDeveloper();
+    document.querySelectorAll('[data-dev-only]').forEach(function (el) { el.hidden = !on; });
+  }
+  onChange(showDevLinks);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', showDevLinks); else showDevLinks();
+
   window.LGCloud = {
     provider: 'firebase', sdkVersion: SDK_VERSION,
-    enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange,
+    enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange, isDeveloper: isDeveloper, showDevLinks: showDevLinks,
     signInWithGoogle: signInWithGoogle, signInWithApple: signInWithApple, appleAvailable: appleAvailable, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
     getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,

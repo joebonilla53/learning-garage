@@ -31,7 +31,7 @@
                cheers: ['Splash! Great job!', 'Fin-tastic!', 'You got it!', 'Swimmingly! Yes!'],
                collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🐋','blue whale']] },
     street:  { label: 'JDM street racers', place: 'Street Garage', mascot: 'car:ride', mover: 'car:ride', finish: '🏁', bg: ['#1a1030', '#05040a'], accent: '#00e5ff', accent2: '#0077c2', hot: '#ff6d00',
-               avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','turbo coupes'],['car:gt-blue','GT racers'],['car:rotary-red','rotary racers'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
+               avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','Supras'],['car:gt-blue','Skylines'],['car:rotary-red','RX-7s'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
                cheers: ['Full boost! Great job!', 'Clean shift! You got it!', 'Turbo time! Yes!', 'Nice drift!', 'Pole position!'],
                collect: Object.entries(window.LGCars ? LGCars.PRESETS : {}).map(([k, v]) => ['car:' + k, v[1]]) },
     // ---- More everyday themes (Dec 2026, docs/THEMES.md): something for every kind of kid. ----

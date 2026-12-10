@@ -1100,9 +1100,16 @@
     A.stop();
     show('gate');
   }
+  // Grown-ups menu: on phones the links fold behind a Menu button (css: .pmenu).
+  function setPMenu(open) { $('#parent').classList.toggle('menu-open', open); $('#pmenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  $('#pmenuBtn').onclick = () => setPMenu(!$('#parent').classList.contains('menu-open'));
+  $('#pnav').addEventListener('click', e => { if (e.target.closest('a')) setPMenu(false); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') setPMenu(false); });
+  document.addEventListener('click', e => { if (!e.target.closest('#pnav, #pmenuBtn')) setPMenu(false); });
   function openParent(tab) {
     // On the web the links stay on this site; the store apps don't carry the parent website, so they keep the live address.
     if (!window.Capacitor) document.querySelectorAll('#parent [data-site]').forEach(a => { a.setAttribute('href', a.dataset.site); });
+    setPMenu(false);
     show('parent');
     LGReport.render($('#parentBody'), state, { tab: tab || 'overview', app: API });
   }
