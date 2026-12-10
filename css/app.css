@@ -570,3 +570,152 @@ button.mascot { display:block; margin: 0 auto; background:none; border:0; color:
 .shero svg.rainy { filter: drop-shadow(0 -10px 0 rgba(144,164,174,.0)); background: repeating-linear-gradient(105deg, transparent 0 14px, rgba(179,229,252,.45) 14px 16px); border-radius: 18px; }
 /* Phones: theme picker in three compact columns so the Grown-ups Settings tab stays short. */
 @media (max-width: 640px) { .themes { grid-template-columns: repeat(3, 1fr); gap: 6px; } .theme { flex-direction: column; justify-content: center; text-align: center; gap: 2px; padding: 6px 4px; font-size: .8rem; line-height: 1.15; } .theme span { font-size: 1.4rem; } }
+
+/* ---------- Home polish (Dec 2026, docs/HOME-PHONE.md): reward progress, labelled job chips, one tile grid ---------- */
+.next-reward { display:flex; flex-direction:column; align-items:center; gap: 4px; }
+.next-reward .nr-badge { display:inline-block; font-size: .85rem; font-weight: 800; color: #ffd54f; background: rgba(0,0,0,.28); border-radius: 999px; padding: 2px 10px; }
+.next-reward .nr-goal { line-height: 1.2; }
+.next-reward .nr-bar { display:block; width: min(300px, 76%); height: 8px; border-radius: 6px; background: rgba(255,255,255,.16); overflow:hidden; }
+.next-reward .nr-bar i { display:block; height:100%; min-width: 6px; border-radius: 6px; background: linear-gradient(90deg, #ffd54f, #ffb300); }
+body .missions { display:block; max-width: 620px; margin: 6px auto 4px; padding: 8px 10px 10px; border-radius: 20px; background: rgba(255,255,255,.07); }
+.missions .mhead { display:flex; justify-content:space-between; align-items:center; margin: 0 2px 6px; }
+body .missions .mlabel2 { font-size: .95rem; max-width: none; font-weight: 900; }
+.missions .mcount { font-size: .8rem; font-weight: 800; background: rgba(0,0,0,.28); border-radius: 999px; padding: 2px 10px; }
+.missions .mcount.all { background: #2e7d32; }
+.missions .mlist { display:grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+body .mission { flex-direction: row; justify-content:flex-start; gap: 8px; min-width: 0; min-height: 60px; padding: 6px 10px; border-radius: 16px; text-align: left; background: rgba(255,255,255,.12); box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+body .mission .mi { font-size: 1.7rem; flex: none; }
+.mission .mtxt { display:flex; flex-direction:column; gap: 3px; flex: 1; min-width: 0; }
+.mission .mname { font-size: .85rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body .mission .mbar { width: 100%; height: 8px; background: rgba(255,255,255,.2); }
+.mission .mbar i { min-width: 4px; background: linear-gradient(90deg, #ffd54f, #ffb300); }
+.mission .mnum { font-size: .75rem; font-weight: 700; opacity: .85; }
+.mission.done .mnum { color: #c8e6c9; opacity: 1; }
+.mission:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,.25); }
+/* Bottom tiles: explore areas and the play corner share one look (icon on top, word under it). */
+.strands.explore .strand, .row3 .btn.small { border-radius: 22px; }
+.row3 .btn.small .ico { line-height: 1; }
+
+/* Phones in portrait: home fills the screen above the menu, tiles grow into the spare room, every label fits. */
+@media (orientation: portrait) and (max-width: 500px) {
+  body #home.screen.active { display:flex; flex-direction:column; min-height: 100vh; min-height: 100dvh; }
+  body #home .strands:not(.explore) { flex: 1 0 auto; grid-template-rows: repeat(2, minmax(92px, 1fr)); }
+  body #home .strands:not(.explore) .strand { min-height: 0; }
+  body .missions { padding: 6px 8px 8px; margin: 4px 0; }
+  body .missions .mlist { gap: 6px; }
+  body .mission { min-height: 54px; padding: 5px 7px; gap: 5px; }
+  body .mission .mi { font-size: 1.4rem; }
+  body .mission .mname { font-size: .78rem; }
+  body .mission .mnum { font-size: .7rem; }
+  body #home .row3, body #home .strands.explore { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+  body #home .row3.four { grid-template-columns: repeat(4, 1fr); }
+  body #home .strands.explore .strand, body #home .row3 .btn.small { flex-direction: column; gap: 2px; min-height: 74px; padding: 6px 4px; font-size: .95rem; line-height: 1.1; text-align: center; }
+  body #home .strands.explore .strand .ico, body #home .row3 .btn.small .ico { font-size: 1.8rem; }
+  body #home .row3 .badge-dot { top: -8px; right: -2px; font-size: .75rem; padding: 2px 7px; }
+}
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) {
+  body #home .strands:not(.explore) { grid-template-rows: repeat(2, minmax(76px, 1fr)); }
+  body #home .strands.explore .strand, body #home .row3 .btn.small { min-height: 64px; }
+  body #home .strands.explore .strand .ico, body #home .row3 .btn.small .ico { font-size: 1.55rem; }
+  body .next-reward { gap: 3px; }
+}
+@media (orientation: portrait) and (max-width: 500px) {
+  body #home .btn.drive { white-space: nowrap; font-size: clamp(1.3rem, 6.4vw, 1.9rem); gap: 10px; }
+  body #home .strands:not(.explore) .strand { padding: 6px; gap: 2px; font-size: 1.25rem; }
+  body #home .strands:not(.explore) .strand .ico { font-size: 2.2rem; line-height: 1.1; }
+  body #home .strands:not(.explore) .strand .meter { height: 9px; }
+}
+.mission .mrow { display:flex; justify-content:space-between; align-items:baseline; gap: 4px; min-width: 0; }
+.mission .mnum { flex: none; }
+@media (orientation: portrait) and (max-width: 500px) {
+  body .mission { min-height: 46px; }
+  body .missions .mhead { margin-bottom: 4px; }
+}
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) {
+  body .next-reward .nr-goal { font-size: .85rem; }
+  body .missions .mlabel2 { font-size: .85rem; }
+  body .mission { min-height: 42px; padding: 4px 6px; }
+  body .mission .mi { font-size: 1.25rem; }
+  body #home .btn.drive { min-height: 62px; margin: 6px 0; }
+}
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 700px) {
+  body #home .strands:not(.explore) { grid-template-rows: repeat(2, minmax(68px, 1fr)); gap: 8px; }
+  body #home .strands:not(.explore) .strand .ico { font-size: 1.8rem; }
+  body #home .strands:not(.explore) .strand { font-size: 1.1rem; }
+  body #home .strands.explore .strand, body #home .row3 .btn.small { min-height: 58px; font-size: .85rem; }
+  body #home .strands.explore .strand .ico, body #home .row3 .btn.small .ico { font-size: 1.4rem; }
+  body #home .mascot { font-size: 1.7rem; }
+}
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) {
+  body #home .btn.drive { padding: 8px 14px; }
+  body #home .btn.drive .ico { font-size: 2rem; }
+}
+
+/* ---------- Wash corner redesign (Dec 2026): a real wash bay, drawn art, mud splats, foam, sponge, progress drops ---------- */
+#wash.screen.active { display:flex; flex-direction:column; min-height: 100vh; min-height: 100dvh; }
+#wash h1 { margin-bottom: 4px; }
+#washNote { align-self: center; background: rgba(0,0,0,.28); border-radius: 999px; padding: 4px 16px; font-weight: 800; margin: 0 0 8px; }
+body .washbay { flex: 1 1 auto; width: 100%; height: auto; min-height: 280px; max-height: 720px; margin: 0 auto 10px; border-radius: 28px;
+  background:
+    radial-gradient(ellipse 46% 7% at 50% 84%, rgba(129,212,250,.35), transparent 70%),
+    linear-gradient(to bottom, transparent 78%, rgba(0,0,0,.22) 78%, rgba(0,0,0,.32)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, transparent 2px 44px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 44px),
+    linear-gradient(180deg, #24557a, #143049);
+  box-shadow: inset 0 0 0 4px rgba(255,255,255,.08), 0 8px 24px rgba(0,0,0,.35); }
+/* Spray bar along the top, with drips. */
+.washbar { position:absolute; top: 0; left: 6%; right: 6%; height: 16px; border-radius: 0 0 12px 12px; background: linear-gradient(#90a4ae, #546e7a); box-shadow: 0 3px 0 rgba(0,0,0,.25); display:flex; justify-content:space-around; z-index: 2; }
+.washbar i { position: relative; width: 8px; height: 22px; margin-top: 10px; border-radius: 0 0 4px 4px; background: #455a64; }
+.washbar i::after { content:''; position:absolute; left: 1px; top: 22px; width: 6px; height: 9px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; background: #81d4fa; animation: drip 1.6s ease-in infinite; }
+.washbar i:nth-child(2)::after { animation-delay: .5s; } .washbar i:nth-child(3)::after { animation-delay: 1s; } .washbar i:nth-child(4)::after { animation-delay: .25s; } .washbar i:nth-child(5)::after { animation-delay: .8s; }
+.washbay.scrubbing .washbar i::after { animation-duration: .6s; }
+@keyframes drip { 0% { transform: translateY(0) scale(.4); opacity: 0; } 20% { opacity: 1; transform: translateY(0) scale(1); } 100% { transform: translateY(120px); opacity: 0; } }
+/* Soap bubbles drifting up in the background. */
+.bgbubs i { position:absolute; bottom: 14%; width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,.55); background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.7) 0 18%, rgba(129,212,250,.18) 22%, transparent 70%); animation: rise 7s linear infinite; opacity: 0; }
+.bgbubs i:nth-child(1) { left: 8%; } .bgbubs i:nth-child(2) { left: 22%; width: 14px; height: 14px; animation-delay: 2s; } .bgbubs i:nth-child(3) { left: 48%; width: 30px; height: 30px; animation-delay: 4s; }
+.bgbubs i:nth-child(4) { left: 70%; animation-delay: 1s; } .bgbubs i:nth-child(5) { left: 86%; width: 16px; height: 16px; animation-delay: 3s; } .bgbubs i:nth-child(6) { left: 94%; width: 26px; height: 26px; animation-delay: 5.5s; }
+@keyframes rise { 0% { transform: translateY(0); opacity: 0; } 10% { opacity: .9; } 100% { transform: translateY(-60vh) translateX(16px); opacity: 0; } }
+/* The picture keeps its shape and fills the bay: width = the smaller of the bay width and bay height x aspect. */
+.washstage { position:absolute; inset: 9% 4% 15%; display:flex; align-items:center; justify-content:center; container-type: size; }
+.washfig { position: relative; width: 100%; width: min(100cqw, calc(100cqh * var(--ar, 1.25))); aspect-ratio: var(--ar, 1.25); }
+body .washcar { position:absolute; inset: 0; display:block; font-size: 1rem; }
+body .washcar .art, .washcar svg { width: 100%; height: 100%; display:block; filter: drop-shadow(0 6px 0 rgba(0,0,0,.18)); }
+.washfig .spots { position:absolute; inset: 0; }
+body .mud { position:absolute; aspect-ratio: 1.1; background: none; border-radius: 0; box-shadow: none; cursor: pointer; transition: opacity .35s, transform .35s; }
+body .mud::after { content: none; }
+.mud svg { width: 100%; height: 100%; display:block; pointer-events: none; overflow: visible; }
+body .mud.clean { opacity: 0; transform: translate(-50%,-50%) scale(.3) !important; }
+.foam { position:absolute; aspect-ratio: 1; transform: translate(-50%,-50%); pointer-events:none; }
+.foam i { position:absolute; border-radius: 50%; background: radial-gradient(circle at 32% 30%, #fff 0 20%, #e1f5fe 45%, #b3e5fc 100%); box-shadow: inset -2px -3px 0 rgba(2,136,209,.25); animation: foam 1.3s ease-out forwards; }
+.foam i:nth-child(1) { left: 10%; top: 20%; width: 46%; height: 46%; } .foam i:nth-child(2) { left: 44%; top: 8%; width: 40%; height: 40%; animation-delay: .05s; }
+.foam i:nth-child(3) { left: 30%; top: 44%; width: 50%; height: 50%; animation-delay: .1s; } .foam i:nth-child(4) { left: 0; top: 52%; width: 30%; height: 30%; animation-delay: .15s; }
+.foam i:nth-child(5) { left: 66%; top: 46%; width: 32%; height: 32%; animation-delay: .2s; }
+@keyframes foam { 0% { transform: scale(.2); opacity: 0; } 25% { transform: scale(1.05); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: scale(1.3); opacity: 0; } }
+.confetti.bubbleup { border-radius: 50%; border: 2px solid rgba(255,255,255,.85); background: radial-gradient(circle at 30% 30%, #fff 0 18%, rgba(179,229,252,.35) 24%, rgba(129,212,250,.15) 70%); font-size: 0; }
+/* Sponge under the finger. */
+.sponge { position:absolute; z-index: 3; width: 64px; height: 44px; margin: -22px 0 0 -32px; border-radius: 14px; pointer-events:none; transform: rotate(-12deg);
+  background: radial-gradient(circle at 25% 35%, #f9a825 0 3px, transparent 4px), radial-gradient(circle at 60% 60%, #f9a825 0 4px, transparent 5px), radial-gradient(circle at 80% 30%, #f9a825 0 3px, transparent 4px), radial-gradient(circle at 40% 75%, #f9a825 0 2.5px, transparent 3.5px), linear-gradient(#ffe082, #ffca28);
+  box-shadow: 0 4px 0 #f57f17, 0 8px 14px rgba(0,0,0,.3); }
+/* One drop per spot: fills in as each spot is washed. */
+.washdots { position:absolute; left: 0; right: 0; bottom: 4%; display:flex; justify-content:center; gap: 8px; pointer-events:none; }
+.washdots i { width: 18px; height: 22px; border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%; border: 2px solid rgba(255,255,255,.6); background: rgba(255,255,255,.08); transition: background .3s, transform .3s; }
+.washdots i.on { background: radial-gradient(circle at 35% 35%, #e1f5fe, #29b6f6); border-color: #e1f5fe; transform: scale(1.15); }
+.washbay.sparkly .washdots i { animation: pop .5s ease-out; }
+body .washbay.sparkly .washcar { animation: poked .7s ease-out .4s 2; }
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) { body .washbay { min-height: 240px; } #wash h1 { font-size: 1.5rem; } }
+/* The picture stands on the floor of the bay (floor line at 74%). */
+body .washbay { background:
+    radial-gradient(ellipse 44% 6% at 50% 80%, rgba(129,212,250,.35), transparent 70%),
+    linear-gradient(to bottom, transparent 74%, rgba(0,0,0,.22) 74%, rgba(0,0,0,.34)),
+    repeating-linear-gradient(0deg, rgba(255,255,255,.05) 0 2px, transparent 2px 44px),
+    repeating-linear-gradient(90deg, rgba(255,255,255,.05) 0 2px, transparent 2px 44px),
+    linear-gradient(180deg, #24557a, #143049); }
+.washstage { inset: 10% 3% 22%; align-items: flex-end; }
+/* Tablets and wide screens: jobs label sits beside the chips, the reward bar beside its line, so home still fits one screen (TAB-02). */
+@media (min-width: 560px) {
+  body .missions { display:flex; align-items:center; gap: 10px; }
+  .missions .mhead { flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; }
+  .missions .mlist { flex: 1; }
+  .next-reward { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 10px; }
+  .next-reward .nr-bar { width: 140px; }
+}

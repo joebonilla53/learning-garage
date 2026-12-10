@@ -61,7 +61,9 @@
     $$('.prizeCount').forEach(e => { e.textContent = state.garage.filter(g => g.startsWith(state.theme + ':')).length; });
     $$('.cashCount').forEach(e => { e.textContent = money(M.cash(state)); });
     const nx = M.nextReward(state), badge = state.stars >= M.REWARD_STEP ? M.badgeFor(Math.floor(state.stars / M.REWARD_STEP) * M.REWARD_STEP) : null;
-    $('#nextReward').innerHTML = (badge ? '<b>' + badge[1] + ' ' + esc(badge[0]) + '</b> · ' : '') + '🎁 ' + nx.left + ' more ⭐ for: <b>' + esc(nx.prize) + '</b>';
+    const got = Math.round((M.REWARD_STEP - nx.left) / M.REWARD_STEP * 100);
+    $('#nextReward').innerHTML = (badge ? '<span class="nr-badge">' + badge[1] + ' ' + esc(badge[0]) + '</span>' : '') +
+      '<span class="nr-goal">🎁 ' + nx.left + ' more ⭐ for: <b>' + esc(nx.prize) + '</b></span><span class="nr-bar" aria-hidden="true"><i style="width:' + got + '%"></i></span>';
   }
 
   // ---------- Home ----------
@@ -94,9 +96,15 @@
   function renderMissions() {
     const box = $('#missions'); if (!box) return;
     const list = M.missionsFor(state);
-    box.innerHTML = '<span class="mlabel2">' + (theme().tuneShop || state.theme === 'cars' ? '🧰 Pit Crew jobs' : '🎯 Missions') + '</span>' + list.map(m =>
-      '<button class="mission' + (m.paid || m.met ? ' done' : '') + '" data-mission="' + m.id + '" aria-label="' + esc(m.text) + '"><span class="mi">' + (m.paid || m.met ? '✅' : m.icon) + '</span>' +
-      '<span class="mbar"><i style="width:' + Math.round(m.have / m.need * 100) + '%"></i></span></button>').join('');
+    const done = list.filter(m => m.paid || m.met).length;
+    // Each chip says what to do (icon + short word) and how far along it is (bar + "2 / 5"), so a pre-reader can follow it and a grown-up can read it.
+    box.innerHTML = '<div class="mhead"><span class="mlabel2">' + (theme().tuneShop || state.theme === 'cars' ? '🧰 Pit Crew jobs' : '🎯 Today\'s jobs') + '</span>' +
+      '<span class="mcount' + (done === list.length ? ' all' : '') + '">' + done + ' / ' + list.length + ' done</span></div><div class="mlist">' + list.map(m => {
+        const ok = m.paid || m.met;
+        return '<button class="mission' + (ok ? ' done' : '') + '" data-mission="' + m.id + '" aria-label="' + esc(m.text) + '"><span class="mi">' + (ok ? '✅' : m.icon) + '</span>' +
+          '<span class="mtxt"><span class="mrow"><span class="mname">' + esc(m.short || '') + '</span><span class="mnum">' + (ok ? '+' + M.MISSION_STARS + '⭐' : m.have + '/' + m.need) + '</span></span>' +
+          '<span class="mbar"><i style="width:' + Math.round(m.have / m.need * 100) + '%"></i></span></span></button>';
+      }).join('') + '</div>';
     $$('#missions .mission').forEach(b => { b.onclick = () => {
       const m = M.missionsFor(state).find(x => x.id === b.dataset.mission);
       A.sfx.tap();
@@ -154,7 +162,7 @@
     'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
     'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns',
     'shapes.puzzle': 'Puzzle pieces', 'feelings.faces': 'Feeling faces', 'feelings.stories': 'How would you feel?', 'feelings.kind': 'Kind choices',
-    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Push and ramps',
+    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Ramps and roads',
     'music.beat': 'Echo beats', 'music.sounds': 'Sound detective' };
   const kidLabel = s => KID_LABEL[s.id] || s.label;
 
@@ -598,10 +606,16 @@
     if (quietNow()) { goHome(true); A.speak("It's quiet time. See you later!"); return; }
     const w = F.washFor(state.theme), t = theme();
     $('#washTitle').textContent = w[1];
-    $('#washCar').innerHTML = art(t.mascot, 'art washart');
-    const spots = F.washSpots(7);
+    // Crisp drawn art per theme (js/washart.js); the street theme washes the child's own tuned car.
+    const pic = window.LGWashArt ? LGWashArt.draw(w[2], C2 && C2.isCar(t.mascot) ? t.mascot : null) : { svg: art(t.mascot, 'art washart'), ar: 1.25 };
+    $('#washCar').innerHTML = pic.svg;
+    $('#washFig').style.setProperty('--ar', pic.ar);
+    const spots = F.washSpots(7, null, pic.zone);
     wash = { left: spots.length, n: 0, total: spots.length };
-    $('#washSpots').innerHTML = spots.map((p, i) => '<span class="mud" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%;width:' + p.size + '%;transform:translate(-50%,-50%) rotate(' + p.turn + 'deg)"></span>').join('');
+    const seed = Math.floor(Math.random() * 1000);
+    $('#washSpots').innerHTML = spots.map((p, i) => '<span class="mud" data-i="' + i + '" style="left:' + p.x + '%;top:' + p.y + '%;width:' + p.size + '%;transform:translate(-50%,-50%) rotate(' + p.turn + 'deg)">' +
+      (window.LGWashArt ? LGWashArt.mud(seed + i) : '') + '</span>').join('');
+    $('#washDots').innerHTML = spots.map(() => '<i></i>').join('');
     $('#washBay').classList.remove('sparkly');
     $('#washAgain').hidden = true;
     $('#washNote').textContent = 'Rub the mud off!';
@@ -613,12 +627,20 @@
     spot.classList.add('clean');
     wash.left--; wash.n++;
     A.sfx.squeak(); A.speak(String(wash.n));
+    const dot = $$('#washDots i')[wash.n - 1]; if (dot) dot.classList.add('on');
+    // Foam where the mud was, then soap bubbles float up (drawn circles, crisp at any size).
+    const foam = document.createElement('span');
+    foam.className = 'foam'; foam.style.left = spot.style.left; foam.style.top = spot.style.top; foam.style.width = spot.style.width;
+    foam.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+    $('#washSpots').appendChild(foam); setTimeout(() => foam.remove(), 1400);
     const r = spot.getBoundingClientRect();
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       const b = document.createElement('span');
-      b.className = 'confetti bubbleup'; b.textContent = '🫧';
+      b.className = 'confetti bubbleup';
+      const size = 10 + Math.random() * 18;
+      b.style.width = b.style.height = size + 'px';
       b.style.left = (r.left + r.width / 2) + 'px'; b.style.top = (r.top + r.height / 2) + 'px';
-      b.style.setProperty('--dx', (Math.random() * 120 - 60) + 'px'); b.style.setProperty('--dy', (-Math.random() * 140 - 40) + 'px');
+      b.style.setProperty('--dx', (Math.random() * 140 - 70) + 'px'); b.style.setProperty('--dy', (-Math.random() * 160 - 50) + 'px');
       document.body.appendChild(b); setTimeout(() => b.remove(), 1100);
     }
     if (wash.left === 0) {
@@ -632,10 +654,13 @@
   }
   (function wireWash() {
     const bay = $('#washBay'); let down = false;
-    const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.classList && el.classList.contains('mud') ? el : null; };
-    bay.addEventListener('pointerdown', e => { down = true; scrub(at(e)); });
-    bay.addEventListener('pointermove', e => { if (down) scrub(at(e)); });
-    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => bay.addEventListener(n, () => { down = false; }));
+    const sponge = $('#washSponge');
+    const at = e => { const el = document.elementFromPoint(e.clientX, e.clientY); return el && el.closest ? el.closest('.mud') : null; };
+    // A sponge follows the finger while it rubs.
+    const moveSponge = e => { const r = bay.getBoundingClientRect(); sponge.style.left = (e.clientX - r.left) + 'px'; sponge.style.top = (e.clientY - r.top) + 'px'; };
+    bay.addEventListener('pointerdown', e => { down = true; sponge.hidden = false; moveSponge(e); bay.classList.add('scrubbing'); scrub(at(e)); });
+    bay.addEventListener('pointermove', e => { if (down) { moveSponge(e); scrub(at(e)); } });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => bay.addEventListener(n, () => { down = false; sponge.hidden = true; bay.classList.remove('scrubbing'); }));
     $('#washAgain').onclick = openWash;
     $('#homeMascot').onclick = e => { const isCar = pokeBuddy(e.currentTarget); A.speak(F.poke(isCar)); };
     $('#buddy').onclick = e => { pokeBuddy(e.currentTarget); replay(); };

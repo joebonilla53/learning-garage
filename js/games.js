@@ -331,8 +331,6 @@
   const GEAR = { sunny: ['🕶️', 'sunglasses'], rainy: ['☂️', 'an umbrella'], snowy: ['🧤', 'warm gloves'], hot: ['🩳', 'shorts'], cold: ['🧥', 'a warm coat'], stormy: ['🏠', 'go inside'] };
   const GEAR_CLASH = { snowy: ['cold'], cold: ['snowy'], sunny: ['hot'], hot: ['sunny'], rainy: ['stormy'], stormy: ['rainy'] };
   const MOTION = {
-    bigpush: { say: 'Which push makes the car roll farther?', ans: 'big', opts: ['big', 'small'], why: 'A bigger push makes the car go farther and faster.' },
-    smallpush: { say: 'Which push makes the car roll just a little?', ans: 'small', opts: ['big', 'small'], why: 'A small push moves the car just a little.' },
     pull: { say: 'You want the car to come to you. Do you push it, or pull it?', ans: 'pull', opts: ['push', 'pull'], why: 'A pull brings things toward you. A push sends them away.' },
     steep: { say: 'Which ramp makes the car go faster?', ans: 'steep', opts: ['steep', 'gentle'], why: 'A steep ramp makes the car go faster.' },
     gentle: { say: 'Which ramp makes the car go slower?', ans: 'gentle', opts: ['steep', 'gentle'], why: 'A gentle ramp makes the car go slower.' },
@@ -342,8 +340,6 @@
   function motionPic(kind, car) {
     const c = '<span class="mcar">' + car + '</span>';
     switch (kind) {
-      case 'big': return ['<div class="mscene push"><b class="harrow big">➡</b>' + c + '</div>', 'Big push'];
-      case 'small': return ['<div class="mscene push"><b class="harrow small">➡</b>' + c + '</div>', 'Little push'];
       case 'push': return ['<div class="mscene push"><span class="mkid">🧒</span>' + c + '<b class="harrow">➡</b></div>', 'Push'];
       case 'pull': return ['<div class="mscene push"><span class="mkid">🧒</span><b class="harrow back">⬅</b>' + c + '</div>', 'Pull'];
       case 'steep': return ['<div class="mscene ramp steep"><i class="slope"></i>' + c + '</div>', 'Steep ramp'];

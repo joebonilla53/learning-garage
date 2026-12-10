@@ -145,6 +145,24 @@ check('FUN-05 "Again" brings fresh mud', (await page.$$('#washSpots .mud:not(.cl
 // FUN-05: every theme names its wash corner (Bath Time, Dino Bath...).
 await page.evaluate(() => { state.theme = 'dinos'; LGApp.save(); LGApp.goHome(true); });
 check('FUN-05 other themes get their own wash name', await page.textContent('#washLabel') === 'Dino Bath');
+// FUN-06: every theme's wash shows a drawn picture (crisp SVG, not a stretched emoji), the mud sits on it,
+// and the bay fills a phone screen above the menu.
+await page.setViewportSize({ width: 412, height: 760 });
+const washArt = [];
+for (const t of await page.evaluate(() => Object.keys(LGModel.THEMES))) {
+  await page.evaluate(t => { state.theme = t; LGApp.save(); LGApp.openWash(); }, t);
+  const r = await page.evaluate(() => {
+    const fig = document.querySelector('#washFig').getBoundingClientRect(), bay = document.querySelector('#washBay').getBoundingClientRect();
+    const muds = [...document.querySelectorAll('#washSpots .mud')].map(m => m.getBoundingClientRect());
+    const onPic = muds.every(m => { const x = m.left + m.width / 2, y = m.top + m.height / 2; return x > fig.left && x < fig.right && y > fig.top && y < fig.bottom; });
+    const text = document.querySelector('#washCar').textContent.trim();
+    return { svg: !!document.querySelector('#washCar svg'), text, onPic, mudSvg: !!document.querySelector('#washSpots .mud svg'), bayH: bay.height, figW: fig.width, bottom: bay.bottom };
+  });
+  if (!(r.svg && !r.text && r.onPic && r.mudSvg && r.figW > 300 && r.bayH > 360)) washArt.push(t + ':' + JSON.stringify(r));
+}
+check('FUN-06 every theme washes a drawn picture with mud on it, filling the phone screen', washArt.length === 0, washArt.slice(0, 3).join(' '));
+await page.setViewportSize({ width: 800, height: 1280 });
+await page.evaluate(() => { state.theme = 'dinos'; LGApp.save(); LGApp.goHome(true); });
 // Quiet hours keep the wash closed too (it is still screen time).
 await page.evaluate(() => { state.cloudSettings = { quiet_hours: { start: '00:00', end: '23:59' } }; LGApp.openWash(); });
 check('FUN-05 Car Wash stays closed in quiet hours', await activeScreen() === 'home');

@@ -98,7 +98,14 @@
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
   <h1 id="washTitle">Car Wash</h1>
   <p class="progress" id="washNote">Rub the mud off!</p>
-  <div class="washbay" id="washBay"><div class="washcar" id="washCar"></div><div class="spots" id="washSpots"></div><div class="shine"></div></div>
+  <div class="washbay" id="washBay">
+    <div class="washbar" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="bgbubs" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <div class="washstage"><div class="washfig" id="washFig"><div class="washcar" id="washCar"></div><div class="spots" id="washSpots"></div></div></div>
+    <div class="washdots" id="washDots" aria-hidden="true"></div>
+    <div class="sponge" id="washSponge" aria-hidden="true" hidden></div>
+    <div class="shine"></div>
+  </div>
   <button class="btn green" id="washAgain" hidden><span class="ico">🫧</span> Again!</button>
 </section>
 
@@ -187,6 +194,7 @@
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
 <script src="js/fun.js"></script>
+<script src="js/washart.js"></script>
 <script src="js/stories.js"></script>
 <script src="js/report.js"></script>
 <script src="js/app.js"></script>

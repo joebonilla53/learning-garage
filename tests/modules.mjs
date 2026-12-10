@@ -92,6 +92,10 @@ check('MOD-04 missions: three a day, the same on every device', jobs.same && job
 check('MOD-04 missions: each pays 2 stars once, plus 2 for all three', jobs.paid === 3 && jobs.all && jobs.gained === 3 * 2 + 2 && jobs.again === null && jobs.dayMissions === 3, JSON.stringify(jobs));
 check('MOD-04 missions: merge keeps payouts from both copies', jobs.merged === 4, JSON.stringify(jobs));
 check('MOD-04 home shows three mission chips', await page.evaluate(() => { LGApp.goHome(true); return document.querySelectorAll('#missions .mission').length === 3; }));
+// PHN-02 (docs/HOME-PHONE.md): each job chip has a word and an "x/y" count, not just an icon and an empty bar.
+check('PHN-02 mission chips are labelled with what to do and how far along', await page.evaluate(() =>
+  [...document.querySelectorAll('#missions .mission')].every(b => b.querySelector('.mname').textContent.trim().length > 1 && /^\d+\/\d+$|⭐/.test(b.querySelector('.mnum').textContent.trim()))
+  && /\d \/ 3 done/.test(document.querySelector('#missions .mcount').textContent)));
 
 // MOD-05: Today's Drive adds two explore stops.
 const explore = await page.evaluate(() => { document.querySelector('[data-go="drive"]').click(); return LGSession().plan.filter(s => s.explore).length; });

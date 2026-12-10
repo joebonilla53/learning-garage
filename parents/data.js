@@ -5,13 +5,13 @@
   'use strict';
   var DAY = 86400000;
   var THEMES = [
-    { id: 'cars', label: 'Cars & trucks', emoji: '🚗', color: '#e2483d' },
+    { id: 'cars', label: 'Cars & trucks (toy cars, buses, trucks)', emoji: '🚗', color: '#e2483d' },
+    { id: 'street', label: 'JDM street racers (real sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' },
     { id: 'fairies', label: 'Princess castle', emoji: '👑', color: '#b04fc7' },
     { id: 'space', label: 'Space', emoji: '🚀', color: '#3b5bdb' },
     { id: 'animals', label: 'Animals', emoji: '🦁', color: '#d9822b' },
     { id: 'dinos', label: 'Dinosaurs', emoji: '🦕', color: '#2f9e44' },
     { id: 'ocean', label: 'Ocean', emoji: '🐠', color: '#1098ad' },
-    { id: 'street', label: 'Street racers (sports cars + Tune Shop)', emoji: '🏎️', color: '#ff6d00' },
     { id: 'farm', label: 'Farm friends', emoji: '🐮', color: '#c58a1e' },
     { id: 'builders', label: 'Construction crew', emoji: '🏗️', color: '#e0a800' },
     { id: 'bakery', label: 'Sweet bakery', emoji: '🧁', color: '#e05780' },

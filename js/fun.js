@@ -47,13 +47,15 @@
   }
 
   // Car Wash: mud spots spread over the car without piling up. Percent positions inside the wash bay. FUN-05
-  function washSpots(count, seed) {
+  // zone = [x0, y0, x1, y1] percent box on the picture where mud may land (each drawing has its own).
+  function washSpots(count, seed, zone) {
+    const z = zone || [18, 42, 82, 68];
     let s = seed == null ? Math.floor(Math.random() * 1e9) : seed;
     const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
     const spots = [];
     for (let tries = 0; spots.length < count && tries < 400; tries++) {
-      const x = 18 + rnd() * 64, y = 42 + rnd() * 26, size = 9 + rnd() * 5;
-      if (spots.every(p => Math.hypot(p.x - x, (p.y - y) * 1.6) > 11)) spots.push({ x: Math.round(x), y: Math.round(y), size: Math.round(size), turn: Math.round(rnd() * 360) });
+      const x = z[0] + rnd() * (z[2] - z[0]), y = z[1] + rnd() * (z[3] - z[1]), size = 11 + rnd() * 5;
+      if (spots.every(p => Math.hypot(p.x - x, (p.y - y) * 1.3) > 12)) spots.push({ x: Math.round(x), y: Math.round(y), size: Math.round(size), turn: Math.round(rnd() * 360) });
     }
     return spots;
   }

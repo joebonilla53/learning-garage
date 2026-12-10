@@ -137,10 +137,10 @@
       desc: 'Names kinds of weather, then picks what you need for that weather.',
       levels: [{ name: 'Name the weather', items: ['sunny','rainy','snowy','cloudy','windy','stormy'] },
                { name: 'Get ready for it', items: ['w-sunny','w-rainy','w-snowy','w-hot','w-cold','w-stormy'] }] },
-    { id: 'wonder.motion', domain: 'science', strand: 'wonder', label: 'Push and ramps', icon: '🛞', std: 'NGSS K-PS2-1, K-PS2-2',
-      desc: 'Predicts how a car moves: a bigger push goes farther, a steeper ramp goes faster, a wall stops it.',
-      levels: [{ name: 'Pushes', items: ['bigpush','smallpush','pull'] },
-               { name: 'Ramps and stops', items: ['steep','gentle','wall','bumpy'] }] },
+    { id: 'wonder.motion', domain: 'science', strand: 'wonder', label: 'Ramps and roads', icon: '🛞', std: 'NGSS K-PS2-1, K-PS2-2',
+      desc: 'Predicts how a car moves: pull brings it close, a wall stops it, a steeper ramp goes faster, a bumpy road slows it.',
+      levels: [{ name: 'Pull and stop', items: ['pull','wall'] },
+               { name: 'Ramps and roads', items: ['steep','gentle','bumpy'] }] },
 
     // ---------- Music (beat and listening; beat keeping is linked to reading readiness) ----------
     { id: 'music.beat', domain: 'arts', strand: 'music', label: 'Echo beats', icon: '🥁', std: 'NCAS MU:Pr4.2.K, MU:Re7.2.K; steady beat',
