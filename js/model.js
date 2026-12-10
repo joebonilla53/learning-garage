@@ -5,10 +5,10 @@
 
   // ---------- Themes a grown-up picks per child ----------
   const THEMES = {
-    cars:    { label: 'Race cars', place: 'Garage', mascot: '🚙', mover: '🚗', finish: '🏁', bg: ['#1a2a4a', '#0d1b2a'], accent: '#4fc3f7', accent2: '#0288d1', hot: '#ef5350',
+    cars:    { label: 'Cars & trucks', place: 'Garage', mascot: '🚙', mover: '🚗', finish: '🏁', bg: ['#1a2a4a', '#0d1b2a'], accent: '#4fc3f7', accent2: '#0288d1', hot: '#ef5350',
                drive: "Today's Drive", things: [['🚗','cars'],['🚙','trucks'],['🚌','buses'],['🚒','fire trucks'],['🏎️','race cars']],
                cheers: ['Vroom! Great job!', 'Zoom! You got it!', 'Beep beep! Yes!', 'Full speed! Nice!'],
-               collect: [['🚗','red car'],['🚕','taxi'],['🚙','jeep'],['🚌','bus'],['🚓','police car'],['🚑','ambulance'],['🚒','fire truck'],['🚐','van'],['🚚','delivery truck'],['🚛','big rig'],['🚜','tractor'],['🏎️','race car'],['🏍️','motorcycle'],['🛵','scooter'],['🚲','bike'],['🚂','steam train'],['🚁','helicopter'],['✈️','airplane'],['🚀','rocket'],['🚤','speedboat']] },
+               collect: [['🚗','red car'],['🚕','taxi'],['🚙','jeep'],['🚌','bus'],['🚓','police car'],['🚑','ambulance'],['🚒','fire truck'],['🚐','van'],['🚚','delivery truck'],['🚛','big rig'],['🚜','tractor'],['🏎️','race car'],['🚘','family car'],['🚖','yellow cab'],['🚔','patrol car'],['🚂','steam train'],['🚁','helicopter'],['✈️','airplane'],['🚀','rocket'],['🚤','speedboat']] },
     // id stays 'fairies' so saved profiles keep working; no magic (family values rule, docs/THEMES.md).
     fairies: { label: 'Princess castle', place: 'Castle', mascot: '👑', mover: '🐴', finish: '🏰', bg: ['#4a1f5c', '#2a1036'], accent: '#f48fb1', accent2: '#c2185b', hot: '#ab47bc',
                drive: "Today's Adventure", things: [['🐴','ponies'],['👑','crowns'],['🌸','flowers'],['🦋','butterflies'],['💎','gems']],
@@ -30,7 +30,7 @@
                drive: "Today's Dive", things: [['🐟','fish'],['🐙','octopuses'],['🐢','turtles'],['🐚','shells'],['🦀','crabs']],
                cheers: ['Splash! Great job!', 'Fin-tastic!', 'You got it!', 'Swimmingly! Yes!'],
                collect: [['🐠','clownfish'],['🐟','fish'],['🐡','puffer'],['🐙','octopus'],['🦑','squid'],['🦀','crab'],['🦞','lobster'],['🐚','shell'],['🐳','whale'],['🐬','dolphin'],['🦈','shark'],['🐢','sea turtle'],['🦭','seal'],['⚓','anchor'],['⛵','sailboat'],['🏝️','island'],['🌊','wave'],['🦐','shrimp'],['🪸','coral'],['🐋','blue whale']] },
-    street:  { label: 'Street racers', place: 'Street Garage', mascot: 'car:ride', mover: 'car:ride', finish: '🏁', bg: ['#1a1030', '#05040a'], accent: '#00e5ff', accent2: '#0077c2', hot: '#ff6d00',
+    street:  { label: 'JDM street racers', place: 'Street Garage', mascot: 'car:ride', mover: 'car:ride', finish: '🏁', bg: ['#1a1030', '#05040a'], accent: '#00e5ff', accent2: '#0077c2', hot: '#ff6d00',
                avatar: '🏎️', tuneShop: true, drive: "Today's Street Run", things: [['car:coupe-orange','Supras'],['car:gt-blue','Skylines'],['car:rotary-red','RX-7s'],['car:drift-white','drift cars'],['car:low-purple','lowriders']],
                cheers: ['Full boost! Great job!', 'Clean shift! You got it!', 'Turbo time! Yes!', 'Nice drift!', 'Pole position!'],
                collect: Object.entries(window.LGCars ? LGCars.PRESETS : {}).map(([k, v]) => ['car:' + k, v[1]]) },
@@ -311,10 +311,10 @@
     const strand = order[h % order.length];
     const right = Object.values(d.sk || {}).reduce((a, v) => a + v[1], 0);
     const list = [
-      { id: 'drive', icon: '🚦', text: "Finish Today's Drive", need: 1, have: d.drives || 0 },
-      { id: 's:' + strand, icon: (STRANDS.find(s => s.id === strand) || {}).icon || '⭐', text: 'Play 5 in ' + STRAND_MISSION[strand], need: 5, have: strandAnswers(d, strand), strand },
-      h % 2 ? { id: 'nitro', icon: '🔥', text: 'Get ' + NITRO_EVERY + ' right in a row for nitro', need: NITRO_EVERY, have: d.best || 0 }
-            : { id: 'right', icon: '⭐', text: 'Get 15 answers right', need: 15, have: right }
+      { id: 'drive', icon: '🚦', short: 'Play 1', text: "Finish Today's Drive", need: 1, have: d.drives || 0 },
+      { id: 's:' + strand, icon: (STRANDS.find(s => s.id === strand) || {}).icon || '⭐', short: STRAND_MISSION[strand], text: 'Play 5 in ' + STRAND_MISSION[strand], need: 5, have: strandAnswers(d, strand), strand },
+      h % 2 ? { id: 'nitro', icon: '🔥', short: 'In a row', text: 'Get ' + NITRO_EVERY + ' right in a row for nitro', need: NITRO_EVERY, have: d.best || 0 }
+            : { id: 'right', icon: '⭐', short: '15 right', text: 'Get 15 answers right', need: 15, have: right }
     ];
     const done = (p.missions && p.missions.day === key) ? p.missions.done : [];
     list.forEach(m => { m.have = Math.min(m.need, m.have); m.met = m.have >= m.need; m.paid = done.includes(m.id); });
@@ -370,7 +370,9 @@
   const KEY = 'learningGarage';
   // Prizes renamed when magic and similar content left the app (Dec 2026): saved prizes carry over to the new picture.
   const RENAMED = { 'fairies:🦄': 'fairies:🐴', 'fairies:🧚': 'fairies:🦚', 'fairies:🐉': 'fairies:🕊️', 'space:🛸': 'space:🌕', 'space:👽': 'space:📡',
-    'space:👾': 'space:⚙️', 'dinos:🐉': 'dinos:🌾', 'ocean:🧜': 'ocean:🐋', 'cars:🛸': 'cars:🚤' };
+    'space:👾': 'space:⚙️', 'dinos:🐉': 'dinos:🌾', 'ocean:🧜': 'ocean:🐋', 'cars:🛸': 'cars:🚤',
+    // Joe 2026-12-10: Cars & trucks prizes are cars only (no bikes or scooters).
+    'cars:🏍️': 'cars:🚘', 'cars:🛵': 'cars:🚖', 'cars:🚲': 'cars:🚔' };
   const fixGarage = g => Array.from(new Set((g || []).map(k => RENAMED[k] || k)));
   function loadStore(ls = localStorage) {
     let s = null;

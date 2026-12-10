@@ -1,10 +1,10 @@
 // Offline cache so the app opens without internet after the first visit.
 // Bump VERSION whenever app files change so tablets pick up the new copy.
-const VERSION = 'garage-v16';
+const VERSION = 'garage-v17';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon.svg', './css/app.css', './tablet.css', './native-bridge.js',
   './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png', './icons/apple-touch-icon.png',
   './shared/config.js', './shared/cloud.js', './shared/feedback.js', './shared/metrics.js', './shared/editions.js', './shared/editions.css', './shared/skills.js',
-  './js/cars.js', './js/model.js', './js/audio.js', './js/games.js', './js/fun.js', './js/stories.js', './js/report.js', './js/app.js'];
+  './js/cars.js', './js/model.js', './js/audio.js', './js/games.js', './js/fun.js', './js/washart.js', './js/stories.js', './js/report.js', './js/app.js'];
 self.addEventListener('install', e => {
   // Cache what we can; one missing file must not stop the app from installing.
   e.waitUntil(caches.open(VERSION).then(c => Promise.all(FILES.map(f => c.add(f).catch(() => null)))).then(() => self.skipWaiting()));
