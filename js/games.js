@@ -330,24 +330,51 @@
   const WEATHER = { sunny: '☀️', rainy: '🌧️', snowy: '🌨️', cloudy: '☁️', windy: '🌬️', stormy: '⛈️', hot: '🥵', cold: '🥶' };
   const GEAR = { sunny: ['🕶️', 'sunglasses'], rainy: ['☂️', 'an umbrella'], snowy: ['🧤', 'warm gloves'], hot: ['🩳', 'shorts'], cold: ['🧥', 'a warm coat'], stormy: ['🏠', 'go inside'] };
   const GEAR_CLASH = { snowy: ['cold'], cold: ['snowy'], sunny: ['hot'], hot: ['sunny'], rainy: ['stormy'], stormy: ['rainy'] };
+  // Ramps and roads: every scene is one drawing (no arrows). The box keeps a 5:3 shape so slopes are drawn true,
+  // and the car rolls along the drawing when the answer is found (MOT-01..04, docs/GAME-MODULES.md).
   const MOTION = {
     pull: { say: 'You want the car to come to you. Do you push it, or pull it?', ans: 'pull', opts: ['push', 'pull'], why: 'A pull brings things toward you. A push sends them away.' },
-    steep: { say: 'Which ramp makes the car go faster?', ans: 'steep', opts: ['steep', 'gentle'], why: 'A steep ramp makes the car go faster.' },
-    gentle: { say: 'Which ramp makes the car go slower?', ans: 'gentle', opts: ['steep', 'gentle'], why: 'A gentle ramp makes the car go slower.' },
     wall: { say: 'The car rolls into a big wall. What happens?', ans: 'stop', opts: ['stop', 'through'], why: 'The wall pushes back, so the car stops.' },
-    bumpy: { say: 'Which road slows the car down more?', ans: 'bumpy', opts: ['bumpy', 'smooth'], why: 'Bumpy grass rubs on the wheels and slows the car down.' }
+    steep: { say: 'Both cars roll down a ramp. Which ramp makes the car go faster?', ans: 'steep', opts: ['steep', 'gentle'], compare: true,
+      why: 'The steep ramp is higher, so the car rolls down faster and goes farther.' },
+    bumpy: { say: 'Which road slows the car down more?', ans: 'bumpy', opts: ['bumpy', 'smooth'], compare: true,
+      why: 'Bumpy grass rubs on the wheels and slows the car down. On the smooth road it rolls far.' }
   };
+  // Ramp boards are the same length; only the block stack under the top end changes (the classic classroom test).
+  const RAMP = { steep: { blocks: 3, deg: 34 }, gentle: { blocks: 1, deg: 12 } };
+  const GROUND = 52, BOARD = 52; // viewBox 100 x 60
+  function rampSvg(kind) {
+    const r = RAMP[kind], rad = r.deg * Math.PI / 180, x1 = 4, y1 = GROUND - BOARD * Math.sin(rad), x2 = x1 + BOARD * Math.cos(rad);
+    const bh = (GROUND - y1) / r.blocks; let blocks = '';
+    for (let i = 0; i < r.blocks; i++) blocks += '<rect x="0" y="' + (GROUND - bh * (i + 1)).toFixed(1) + '" width="9" height="' + bh.toFixed(1) + '" rx="1" fill="' + ['#ef5350', '#42a5f5', '#ffca28'][i % 3] + '" stroke="#fff" stroke-width=".6"/>';
+    return '<svg class="mbg" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">' +
+      '<rect x="0" y="' + GROUND + '" width="100" height="8" fill="#78909c"/>' + blocks +
+      '<line x1="' + x1 + '" y1="' + (y1 + 1.2).toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + (GROUND + 1.2) + '" stroke="#8d6e63" stroke-width="2.4" stroke-linecap="round"/></svg>';
+  }
+  function flatSvg(ground) {
+    return '<svg class="mbg" viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">' + ground + '</svg>';
+  }
+  const ASPHALT = '<rect x="0" y="' + GROUND + '" width="100" height="8" fill="#546e7a"/><line x1="2" y1="56" x2="100" y2="56" stroke="#fff" stroke-width=".8" stroke-dasharray="5 4"/>';
+  const GRASS = '<rect x="0" y="' + GROUND + '" width="100" height="8" fill="#2e7d32"/>' +
+    Array.from({ length: 13 }, (_, i) => '<circle cx="' + (i * 8 + 3) + '" cy="' + GROUND + '" r="3.2" fill="#66bb6a"/>').join('') +
+    '<circle cx="30" cy="50" r="1.6" fill="#8d6e63"/><circle cx="58" cy="50.5" r="1.8" fill="#8d6e63"/><circle cx="83" cy="50" r="1.4" fill="#8d6e63"/>';
+  const WALL = x => { // a neat brick wall, 12 wide and 30 tall, sitting on the road
+    let b = '<rect x="' + x + '" y="' + (GROUND - 30) + '" width="12" height="30" fill="#c62828"/>';
+    for (let row = 1; row < 6; row++) b += '<line x1="' + x + '" y1="' + (GROUND - 5 * row) + '" x2="' + (x + 12) + '" y2="' + (GROUND - 5 * row) + '" stroke="#ffccbc" stroke-width=".6"/>';
+    for (let row = 0; row < 6; row++) { const mx = x + (row % 2 ? 3 : 6); b += '<line x1="' + mx + '" y1="' + (GROUND - 5 * row) + '" x2="' + mx + '" y2="' + (GROUND - 5 * row - 5) + '" stroke="#ffccbc" stroke-width=".6"/>' + (row % 2 ? '<line x1="' + (mx + 6) + '" y1="' + (GROUND - 5 * row) + '" x2="' + (mx + 6) + '" y2="' + (GROUND - 5 * row - 5) + '" stroke="#ffccbc" stroke-width=".6"/>' : ''); }
+    return b; };
   function motionPic(kind, car) {
-    const c = '<span class="mcar">' + car + '</span>';
+    const emo = /^\s*</.test(car) ? '' : ' emo'; // emoji cars face left; drawn cars already face right
+    const c = '<span class="mcar' + emo + '">' + car + '</span>';
     switch (kind) {
-      case 'push': return ['<div class="mscene push"><span class="mkid">🧒</span>' + c + '<b class="harrow">➡</b></div>', 'Push'];
-      case 'pull': return ['<div class="mscene push"><span class="mkid">🧒</span><b class="harrow back">⬅</b>' + c + '</div>', 'Pull'];
-      case 'steep': return ['<div class="mscene ramp steep"><i class="slope"></i>' + c + '</div>', 'Steep ramp'];
-      case 'gentle': return ['<div class="mscene ramp gentle"><i class="slope"></i>' + c + '</div>', 'Gentle ramp'];
-      case 'stop': return ['<div class="mscene push">' + c + '<span class="mwall">🧱</span><b class="mstop">🛑</b></div>', 'It stops'];
-      case 'through': return ['<div class="mscene push">' + c + '<span class="mwall">🧱</span><b class="harrow">➡</b></div>', 'It goes through'];
-      case 'bumpy': return ['<div class="mscene road bumpy">' + c + '<i class="ground"></i></div>', 'Bumpy grass'];
-      case 'smooth': return ['<div class="mscene road smooth">' + c + '<i class="ground"></i></div>', 'Smooth road'];
+      case 'push': return ['<div class="mscene push">' + flatSvg(ASPHALT) + '<span class="mkid">🧒</span>' + c + '</div>', 'Push it'];
+      case 'pull': return ['<div class="mscene pull">' + flatSvg(ASPHALT) + '<i class="rope"></i><span class="mkid">🧒</span>' + c + '</div>', 'Pull it'];
+      case 'stop': return ['<div class="mscene wall stop">' + flatSvg(ASPHALT + WALL(82)) + c + '</div>', 'It stops'];
+      case 'through': return ['<div class="mscene wall through">' + flatSvg(ASPHALT + WALL(30)) + c + '</div>', 'It goes through'];
+      case 'steep': return ['<div class="mscene ramp steep">' + rampSvg('steep') + c + '</div>', 'Steep ramp'];
+      case 'gentle': return ['<div class="mscene ramp gentle">' + rampSvg('gentle') + c + '</div>', 'Gentle ramp'];
+      case 'bumpy': return ['<div class="mscene mroad bumpy">' + flatSvg(GRASS) + c + '</div>', 'Bumpy grass'];
+      case 'smooth': return ['<div class="mscene mroad smooth">' + flatSvg(ASPHALT) + c + '</div>', 'Smooth road'];
     }
   }
 
@@ -458,7 +485,7 @@
       const opts = shuffle(m.opts.slice());
       return { say: m.say, prompt: m.say, visual: '',
         options: opts.map(k => { const [html, label] = motionPic(k, car); return opt(k, html + '<small>' + label + '</small>', 'motion'); }), answer: m.ans, cols: 2, wide: true,
-        solved: 'go', praise: m.why, hint: 'Think about it. ' + m.say };
+        solved: 'go', compare: !!m.compare, praise: m.why, hint: 'Think about it. ' + m.say };
     },
     'music.beat'(item, p) {
       const hits = item.split('').filter(c => c === 'x').length;
