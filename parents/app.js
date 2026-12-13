@@ -333,12 +333,12 @@
     if (!T || !pr || !pr.skills) return '';
     var s = T.shelf(pr), proud = (pr.proud || []).slice(-1);
     var cell = function (ico, n, l) { return '<div class="trc-m"><span aria-hidden="true">' + ico + '</span><b>' + n + '</b><small>' + l + '</small></div>'; };
-    return '<section class="card trc" style="margin-top:1rem" id="trophyCard"><div class="row spread"><h2>🏆 ' + esc(possessive(v.child)) + ' Trophy Room</h2><button type="button" class="btn" id="trShare">Share picture</button></div>' +
+    return '<section class="card trc" style="margin-top:1rem" id="trophyCard"><h2>🏆 ' + esc(possessive(v.child)) + ' Trophy Room</h2>' +
       '<div class="trc-ms">' + cell('⭐', s.stars, 'stars') + cell('🥇', s.gold, 'gold') + cell('🥈', s.silver - s.gold, 'silver') + cell('🥉', s.bronze - s.silver, 'bronze') + cell('🌟', s.found + '/' + s.total, 'stickers') + '</div>' +
       (proud.length ? '<ul class="plain small"><li style="list-style:none"><b>💌 Sent to you</b></li>' + proud.map(function (m) {
         return '<li>' + fmtWhen(m.t) + ': ⭐ ' + m.stars + ', 🥇 ' + m.gold + ' 🥈 ' + (m.silver - m.gold) + ' 🥉 ' + (m.bronze - m.silver) +
           (m.top && m.top.length ? ' · best: ' + m.top.map(function (id) { return esc(LGP.skillById(id).label); }).join(', ') : '') + ' · <a href="#cheerCard">send a cheer back</a></li>'; }).join('') + '</ul>' : '') +
-      '<details><summary><b>Check every learning objective</b></summary>' + T.objectivesHtml(pr) + '</details></section>';
+      '<details><summary><b>Check every learning objective</b></summary>' + T.objectivesHtml(pr) + '<button type="button" class="btn" id="trShare">Share trophy picture</button></details></section>';
   }
   function wireTrophy(v) {
     var b = $('#trShare'); if (!b || !window.LGTrophies) return;
