@@ -168,6 +168,23 @@
       deck: [5, 110, 87.5], roof: [196, 222, 121], door: [238, 358] }
   };
 
+  // ---------- Real 3D cars ----------
+  // Studio renders of Joe's Sketchfab 3D models (CC BY 4.0, credits in img/cars/credits.html), made by
+  // scripts/render-cars.mjs: img/cars/<file>-<paint>.webp, 640 x 240, nose to the right. Cars whose paint is part of
+  // a livery texture have one "stock" picture. These shapes draw as pictures; the drawn shapes above stay for old saves.
+  const PHOTO = {
+    coupe: { file: 'supra', name: 'Supra', paints: true, wing: 'hoop' },
+    gt: { file: 'r34', name: 'Skyline GT-R', paints: true, wing: 'gt' },
+    rotary: { file: 'rx7', name: 'RX-7', paints: true, wing: 'duck' },
+    z350: { file: 'z350', name: '350Z', paints: true, wing: 'lip' },
+    charger: { file: 'charger', name: 'Charger', paints: true, wing: 'none' },
+    eclipse: { file: 'eclipse', name: 'Eclipse', paints: true, wing: 'gt' },
+    rally: { file: 'evo', name: 'Lancer Evolution', paints: false, wing: 'gt' },
+    hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof' }
+  };
+  const IMG_BASE = (document.currentScript && document.currentScript.src || '').replace(/js\/cars\.js(\?.*)?$/, '') || '';
+  const photoSrc = s => { const ph = PHOTO[s.shape]; return IMG_BASE + 'img/cars/' + ph.file + '-' + (ph.paints ? (PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp'; };
+
   // ---------- Tune Shop catalog. Prices are in street cash ($100 per star earned). ----------
   const PAINT = {
     orange: ['#ff7a00', 'Sunset orange', 0], black: ['#1c1d22', 'Midnight black', 600], blue: ['#1f5fd6', 'Bay blue', 600],
@@ -188,29 +205,30 @@
   const STANCE = { stock: ['Stock height', 0], low: ['Lowered', 1200] };
 
   // Prize cars (and counting pictures). Each preset is a full car spec and the name the app says out loud.
-  const P = (shape, paint, rims, extra) => Object.assign({ shape, paint, rims, wing: SHAPES[shape].wing, neon: 'none', vinyl: 'none', stance: 'stock' }, extra || {});
+  const P = (shape, paint, rims, extra) => Object.assign({ shape, paint, rims, wing: (PHOTO[shape] || SHAPES[shape]).wing, neon: 'none', vinyl: 'none', stance: 'stock' }, extra || {});
   const PRESETS = {
     'coupe-orange': [P('coupe', 'orange', 'silver'), 'orange Supra'],
-    'gt-blue': [P('gt', 'blue', 'bronze'), 'Bayside blue Skyline GT-R'],
-    'rotary-red': [P('rotary', 'red', 'black'), 'red RX-7'],
-    'drift-white': [P('drift', 'white', 'black', { vinyl: 'side' }), 'white Silvia drift car'],
-    'hatch-panda': [P('hatch', 'white', 'black', { vinyl: 'panda' }), 'black and white AE86'],
-    'muscle-black': [P('muscle', 'black', 'silver', { vinyl: 'stripes' }), 'black muscle car'],
-    'exotic-yellow': [P('exotic', 'yellow', 'black'), 'yellow NSX'],
-    'low-purple': [P('lowrider', 'purple', 'gold', { stance: 'low' }), 'purple lowrider'],
-    'rally-blue': [P('wrx', 'blue', 'gold'), 'blue Impreza 22B'],
-    'gt-silver': [P('gt', 'silver', 'black', { neon: 'blue' }), 'silver Skyline GT-R'],
-    'coupe-lime': [P('coupe', 'lime', 'black', { vinyl: 'side', neon: 'green' }), 'green Supra street racer'],
-    'rotary-yellow': [P('rotary', 'yellow', 'black'), 'yellow RX-7'],
-    'drift-pink': [P('drift', 'pink', 'chrome', { neon: 'pink' }), 'pink Silvia drift car'],
-    'muscle-red': [P('muscle', 'red', 'chrome'), 'red muscle car'],
-    'low-teal': [P('lowrider', 'teal', 'chrome', { stance: 'low' }), 'teal lowrider'],
-    'rally-white': [P('rally', 'white', 'gold', { vinyl: 'number' }), 'white Lancer Evolution'],
-    'coupe-black': [P('coupe', 'black', 'gold', { neon: 'purple', vinyl: 'bolt' }), 'midnight Supra with neon'],
-    'exotic-red': [P('exotic', 'red', 'silver'), 'red NSX'],
-    'hatch-orange': [P('hatch', 'orange', 'gold'), 'orange AE86'],
-    'gt-gold': [P('gt', 'gold', 'black', { vinyl: 'checker', neon: 'orange' }), 'gold champion Skyline GT-R']
+    'gt-blue': [P('gt', 'blue', 'silver'), 'Bayside blue Skyline GT-R'],
+    'rotary-red': [P('rotary', 'red', 'silver'), 'red RX-7'],
+    'drift-white': [P('z350', 'silver', 'silver'), 'silver 350Z drift car'],
+    'hatch-panda': [P('hatch', 'white', 'black'), 'black and white AE86'],
+    'muscle-black': [P('charger', 'black', 'black'), 'black Charger'],
+    'exotic-yellow': [P('eclipse', 'lime', 'silver'), 'green Eclipse'],
+    'low-purple': [P('z350', 'purple', 'silver'), 'purple 350Z'],
+    'rally-blue': [P('rally', 'white', 'gold'), 'Lancer Evolution rally car'],
+    'gt-silver': [P('gt', 'silver', 'silver', { neon: 'blue' }), 'silver Skyline GT-R'],
+    'coupe-lime': [P('coupe', 'white', 'silver'), 'white Supra'],
+    'rotary-yellow': [P('rotary', 'yellow', 'silver'), 'yellow RX-7'],
+    'drift-pink': [P('eclipse', 'pink', 'silver', { neon: 'pink' }), 'pink Eclipse'],
+    'muscle-red': [P('charger', 'red', 'black'), 'red Charger'],
+    'low-teal': [P('z350', 'teal', 'silver'), 'teal 350Z'],
+    'rally-white': [P('rotary', 'orange', 'silver'), 'orange RX-7'],
+    'coupe-black': [P('coupe', 'black', 'silver', { neon: 'purple' }), 'midnight Supra with neon'],
+    'exotic-red': [P('eclipse', 'red', 'silver'), 'red Eclipse'],
+    'hatch-orange': [P('z350', 'orange', 'silver'), 'orange 350Z'],
+    'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R']
   };
+
 
   const STARTER = Object.assign({}, PRESETS['coupe-orange'][0]);
   let ride = Object.assign({}, STARTER);
@@ -376,7 +394,15 @@
   let uidN = 0;
   // Draws one car. spec = { shape, paint, rims, wing, neon, vinyl, stance }.
   function render(spec, cls) {
-    const s = Object.assign({}, STARTER, spec || {}), car = SHAPES[s.shape] || SHAPES.coupe, F = frame(car), P = F.path;
+    const s0 = Object.assign({}, STARTER, spec || {});
+    if (PHOTO[s0.shape]) {
+      // Real 3D car picture, with neon glowing under it and "Lowered" sitting it a little lower.
+      const neon = (NEON[s0.neon] || NEON.none)[0], drop = s0.stance === 'low' ? 2 : 0;
+      return '<svg class="' + (cls || 'art') + ' photo" viewBox="0 0 240 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true" focusable="false">' +
+        (neon ? el('ellipse', { cx: '120', cy: '84', rx: '112', ry: '7', fill: neon, opacity: '.35' }) + el('ellipse', { cx: '120', cy: '83', rx: '94', ry: '2.8', fill: neon, opacity: '.9' }) : '') +
+        '<image href="' + photoSrc(s0) + '" x="0" y="' + drop + '" width="240" height="90" preserveAspectRatio="xMidYMax meet"/></svg>';
+    }
+    const s = s0, car = SHAPES[s.shape] || SHAPES.coupe, F = frame(car), P = F.path;
     const paint = (PAINT[s.paint] || PAINT.orange)[0], rim = (RIMS[s.rims] || RIMS.silver)[0];
     const neon = (NEON[s.neon] || NEON.none)[0], drop = s.stance === 'low' ? 2.6 : 0;
     const id = 'lgc' + (++uidN), H = car.H, b = car.belt, off = h => f1(Math.min(1, Math.max(0, (F.Y(h) - F.Y(H)) / (86 - F.Y(H)))));
@@ -496,6 +522,6 @@
   ];
   const CASH_PER_STAR = 100;
 
-  window.LGCars = { SHAPES, PAINT, RIMS, WINGS, NEON, VINYL, STANCE, PRESETS, SHOP, STARTER, CASH_PER_STAR, render, art, isCar,
+  window.LGCars = { SHAPES, PHOTO, photoSrc, PAINT, RIMS, WINGS, NEON, VINYL, STANCE, PRESETS, SHOP, STARTER, CASH_PER_STAR, render, art, isCar,
     setRide(spec) { ride = Object.assign({}, STARTER, spec || {}); }, getRide: () => Object.assign({}, ride) };
 })();
