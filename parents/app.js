@@ -327,6 +327,24 @@
       (store.mode === 'demo' ? '<p class="muted small">Sending is off in the demo.</p>' : '<button type="button" class="btn primary" id="sendCheer">Send cheer</button>') +
       (sent.length ? '<h3 style="margin-top:1rem">Recently sent</h3><ul class="plain">' + sent.map(function (x) { return '<li>' + esc(x.emoji || '💌') + ' “' + esc(x.text) + '” <span class="muted small">from ' + esc(x.from || 'a grown-up') + ', ' + fmtWhen(x.t) + ' · ' + (seen >= x.t ? 'seen ✓' : 'not seen yet') + '</span></li>'; }).join('') + '</ul>' : '') + '</details></section>';
   }
+  // ---------- Trophy Room (docs/TROPHY-ROOM.md): the child's sticker shelf, proud moments they sent, every objective ----------
+  function trophyCard(v) {
+    var T = window.LGTrophies, pr = v.child.progress;
+    if (!T || !pr || !pr.skills) return '';
+    var s = T.shelf(pr), proud = (pr.proud || []).slice(-1);
+    var cell = function (ico, n, l) { return '<div class="trc-m"><span aria-hidden="true">' + ico + '</span><b>' + n + '</b><small>' + l + '</small></div>'; };
+    return '<section class="card trc" style="margin-top:1rem" id="trophyCard"><div class="row spread"><h2>🏆 ' + esc(possessive(v.child)) + ' Trophy Room</h2><button type="button" class="btn" id="trShare">Share picture</button></div>' +
+      '<div class="trc-ms">' + cell('⭐', s.stars, 'stars') + cell('🥇', s.gold, 'gold') + cell('🥈', s.silver - s.gold, 'silver') + cell('🥉', s.bronze - s.silver, 'bronze') + cell('🌟', s.found + '/' + s.total, 'stickers') + '</div>' +
+      (proud.length ? '<ul class="plain small"><li style="list-style:none"><b>💌 Sent to you</b></li>' + proud.map(function (m) {
+        return '<li>' + fmtWhen(m.t) + ': ⭐ ' + m.stars + ', 🥇 ' + m.gold + ' 🥈 ' + (m.silver - m.gold) + ' 🥉 ' + (m.bronze - m.silver) +
+          (m.top && m.top.length ? ' · best: ' + m.top.map(function (id) { return esc(LGP.skillById(id).label); }).join(', ') : '') + ' · <a href="#cheerCard">send a cheer back</a></li>'; }).join('') + '</ul>' : '') +
+      '<details><summary><b>Check every learning objective</b></summary>' + T.objectivesHtml(pr) + '</details></section>';
+  }
+  function wireTrophy(v) {
+    var b = $('#trShare'); if (!b || !window.LGTrophies) return;
+    b.onclick = function () { LGTrophies.shareCard(v.child.progress, { date: new Date().toLocaleDateString() }); };
+  }
+
   function wireCheer(v) {
     var pick = 0, emoji = CHEER_EMOJI[0];
     $$('[data-cheer]').forEach(function (b) { b.onclick = function () { pick = +b.dataset.cheer; $('#cheerText').value = ''; $$('[data-cheer]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
@@ -385,7 +403,7 @@
       '<section class="card"><h2>Do this next</h2>' + (recs.length ? recItem(recs[0], c) + (recs.length > 1 ? '<p><a class="btn link" href="#/child/' + encodeURIComponent(c.id) + '/next">See all ' + recs.length + ' next steps</a></p>' : '') : '<p>All on track. Keep the routine going.</p>') + '</section>' +
       '<section class="card"><h2>Minutes, last 14 days</h2>' + barChart(LGP.lastNDays(v.days, 14), c.settings.session_minutes, true) + '</section></div>' +
       '<section class="card" style="margin-top:1rem"><div class="row spread"><h2>Skills snapshot</h2><a href="#/child/' + encodeURIComponent(c.id) + '/skills">All skills</a></div>' +
-      (focus ? '<p class="small">Focus areas: ' + focus + '</p>' : '') + skillList(v, topSkills(v, 5)) + '</section>' + cheerCard(v);
+      (focus ? '<p class="small">Focus areas: ' + focus + '</p>' : '') + skillList(v, topSkills(v, 5)) + '</section>' + trophyCard(v) + cheerCard(v);
   }
   function topSkills(v, n) {
     return Object.keys(v.skills).sort(function (a, b) { return (v.skills[b].updated_at || '').localeCompare(v.skills[a].updated_at || '') || v.skills[b].attempts - v.skills[a].attempts; }).slice(0, n).map(LGP.skillById);
@@ -517,7 +535,7 @@
       b.onclick = function () { $$('[data-range]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#trendBody').innerHTML = trendBody(v, +b.dataset.range); };
     });
     var p = $('#printIdeas'); if (p) p.onclick = function () { window.print(); };
-    if (tab === 'overview') wireCheer(v);
+    if (tab === 'overview') { wireCheer(v); wireTrophy(v); }
     var cv = $('#csv');
     if (cv) cv.onclick = function () {
       var a = document.createElement('a');

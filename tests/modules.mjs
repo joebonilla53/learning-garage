@@ -89,7 +89,7 @@ const jobs = await page.evaluate(() => {
   return { same: a === b, n: list.length, paid: r1 && r1.paid.length, all: r1 && r1.all, gained: mid - before, again: r2, merged: m.missions.done.length, dayMissions: p.days[day].missions };
 });
 check('MOD-04 missions: three a day, the same on every device', jobs.same && jobs.n === 3, JSON.stringify(jobs));
-check('MOD-04 missions: each pays 2 stars once, plus 2 for all three', jobs.paid === 3 && jobs.all && jobs.gained === 3 * 2 + 2 && jobs.again === null && jobs.dayMissions === 3, JSON.stringify(jobs));
+check('MOD-04 missions: each pays 1 star once (PACE-02), plus 2 for all three', jobs.paid === 3 && jobs.all && jobs.gained === 3 * 1 + 2 && jobs.again === null && jobs.dayMissions === 3, JSON.stringify(jobs));
 check('MOD-04 missions: merge keeps payouts from both copies', jobs.merged === 4, JSON.stringify(jobs));
 check('MOD-04 home shows three mission chips', await page.evaluate(() => { LGApp.goHome(true); return document.querySelectorAll('#missions .mission').length === 3; }));
 // PHN-02 (docs/HOME-PHONE.md): each job chip has a word and an "x/y" count, not just an icon and an empty bar.

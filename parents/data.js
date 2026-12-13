@@ -208,6 +208,18 @@
       earned: [{ at: 100, prize: 'Hot Wheels car', t: now - 20 * DAY, given: now - 19 * DAY }, { at: 200, prize: 'Sticker pack', t: now - 9 * DAY, given: now - 8 * DAY }, { at: 300, prize: 'Ice cream trip', t: now - 2 * DAY, given: 0 }], settings: {} };
     b.progress = { id: 'p-sam', stars: 64, garage: ['fairies:👑', 'fairies:🏰', 'fairies:🌈'], earned: [], settings: {} };
     DEMO = { 'demo-1': demoView(a, 7, 0.65), 'demo-2': demoView(b, 31, 0.35) };
+    // Per-item mastery for the Trophy Room card, matching each demo skill's mastery.
+    Object.keys(DEMO).forEach(function (k) {
+      var v = DEMO[k], pr = v.child.progress; pr.skills = {};
+      Object.keys(v.skills).forEach(function (id) {
+        var sk = skills().filter(function (s) { return s.id === id; })[0]; if (!sk) return;
+        var items = []; (sk.levels || []).forEach(function (l) { l.items.forEach(function (i) { if (items.indexOf(i) < 0) items.push(i); }); });
+        var n = Math.round(items.length * v.skills[id].mastery), st = { level: v.skills[id].level, recent: [], items: {} };
+        items.forEach(function (i, j) { if (j < n) st.items[i] = { s: 4, c: 4, b: 4, d: '', due: '', h: '1111' }; else if (j < n + 3) st.items[i] = { s: 2, c: 1, b: 2, d: '', due: '', h: '01' }; });
+        pr.skills[id] = st;
+      });
+    });
+    DEMO['demo-1'].child.progress.proud = [{ t: now - DAY, stars: 342, gold: 3, silver: 6, bronze: 10, found: 16, total: 29, top: ['letters.names', 'numbers.count'] }];
     return DEMO;
   }
 

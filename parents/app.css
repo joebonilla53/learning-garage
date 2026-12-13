@@ -246,3 +246,18 @@ ul.plain { padding-left: 1.1rem; display: grid; gap: .5rem; }
 .daylog { list-style: none; margin: .5rem 0 0; padding: 0; display: grid; gap: .5rem; }
 .daylog > li { border: 1px solid var(--line); border-radius: 12px; padding: .6rem .75rem; }
 .daylog ul.plain { margin: .4rem 0 0; gap: .2rem; }
+
+/* Trophy Room card (docs/TROPHY-ROOM.md) */
+.trc-ms { display: grid; grid-template-columns: repeat(5, 1fr); gap: .5rem; margin: .75rem 0; }
+.trc-m { display: flex; flex-direction: column; align-items: center; background: rgba(128,128,128,.1); border-radius: 12px; padding: .5rem .25rem; }
+.trc-m span { font-size: 1.5rem; line-height: 1.2; } .trc-m b { font-size: 1.15rem; } .trc-m small { font-size: .75rem; opacity: .9; }
+.trc details { margin-top: .75rem; } .trc summary { cursor: pointer; }
+.tr-table { width: 100%; border-collapse: collapse; margin: .75rem 0 .25rem; font-size: .9rem; }
+.tr-table caption { text-align: left; font-weight: 700; padding: .35rem 0; }
+.tr-table th, .tr-table td { text-align: left; padding: .4rem .4rem; border-top: 1px solid var(--line, #e3e6ee); vertical-align: top; }
+.tr-table thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; color: var(--muted, #5b6474); border-top: none; }
+.tr-table tbody th small { display: block; font-weight: 400; color: var(--muted, #5b6474); font-size: .8rem; }
+.tr-table td:nth-child(3) { white-space: nowrap; }
+.tr-bar { display: inline-block; vertical-align: middle; width: 56px; height: 8px; border-radius: 5px; background: rgba(128,128,128,.2); overflow: hidden; }
+.tr-bar i { display: block; height: 100%; background: var(--good, #2e7d32); }
+@media (max-width: 520px) { .trc-ms { gap: .3rem; } .trc-m span { font-size: 1.2rem; } .trc-m b { font-size: 1rem; } .trc-m small { font-size: .7rem; } .tr-table thead th:nth-child(2), .tr-table td:nth-child(2) { display: none; } }
