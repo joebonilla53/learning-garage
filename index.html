@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="tablet.css">
 <link rel="stylesheet" href="shared/editions.css">
+<link rel="stylesheet" href="css/jobs.css">
 </head>
 <body data-theme="cars">
 
@@ -31,7 +32,8 @@
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
   <p class="next-reward" id="nextReward"></p>
   <div class="missions" id="missions" aria-label="Today's missions"></div>
-  <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
+  <div class="playrow"><button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
+  <button class="btn jobtown" id="jobsBtn" data-go="jobs"><span class="jt-pair" aria-hidden="true"><img src="img/jobs/w/firefighter-f-m.webp" alt=""><img src="img/jobs/w/astronaut-m-m.webp" alt=""><img src="img/jobs/w/doctor-f-d.webp" alt=""></span><span class="jt-lbl">Job Town</span></button></div>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
     <button class="strand s-sounds" id="strand-sounds" data-go="strand:sounds"><span class="ico">👂</span>Sounds<span class="meter"><div></div></span></button>
@@ -71,6 +73,14 @@
   <div id="feedback" class="feedback"></div>
   <div id="opts" class="opts"></div>
   <div id="levelLabel" class="progress"></div>
+</section>
+
+<!-- JOB TOWN: pick a look and a job, then a hands-on shift (docs/JOB-TOWN.md) -->
+<section id="jobs" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Job Town</h1>
+  <div class="joblook" id="jobLook"></div>
+  <div class="jobgrid" id="jobGrid"></div>
 </section>
 
 <!-- FINISH -->
@@ -194,6 +204,8 @@
 <script src="js/model.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
+<script src="js/jobart.js" onerror="void 0"></script>
+<script src="js/jobs.js"></script>
 <script src="js/fun.js"></script>
 <script src="js/washart.js"></script>
 <script src="js/stories.js"></script>

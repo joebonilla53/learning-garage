@@ -1,6 +1,6 @@
 // Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
 (function () {
-  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories;
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories, J = window.LGJobs;
   const bibleOn = () => !!(window.LGEdition && LGEdition.bibleStories && LGEdition.bibleStories());
   const { shuffle, pick, esc } = G;
   const $ = s => document.querySelector(s);
@@ -162,7 +162,7 @@
     'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
     'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns',
     'shapes.puzzle': 'Puzzle pieces', 'feelings.faces': 'Feeling faces', 'feelings.stories': 'How would you feel?', 'feelings.kind': 'Kind choices',
-    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Ramps and roads',
+    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Ramps and roads', 'wonder.body': 'Body and health',
     'music.beat': 'Echo beats', 'music.sounds': 'Sound detective' };
   const kidLabel = s => KID_LABEL[s.id] || s.label;
 
@@ -275,15 +275,34 @@
     const step = session.plan ? session.plan[session.i] : { skill: session.skill };
     const skill = LG_SKILL[step.skill], st = M.skillState(state, step.skill);
     const shown = session.shown[step.skill] || (session.shown[step.skill] = []);
-    const item = step.item || M.pickItem(state, step.skill, shown.slice(-2));
+    let item = step.item || M.pickItem(state, step.skill, shown.slice(-2));
+    // Job Town shift: this job's task; the item must be one the task can show (else the nearest one it can, same level).
+    if (step.task && J && !J.TASKS[step.task].accepts(item)) {
+      const ok = M.itemsUpTo(skill, st.level).filter(J.TASKS[step.task].accepts);
+      item = ok.length ? (ok.find(x => !shown.slice(-2).includes(x)) || ok[0]) : M.allItems(skill).filter(J.TASKS[step.task].accepts)[0];
+    }
     shown.push(item);
-    q = G.make(step.skill, item, state, st.level);
+    // Hands-on by default (JOB-05): in practice and Today's Drive, about half the questions are a job task that practises the
+    // same skill and item (drag, fill, sort, build). Check-ups and Word Race keep the plain form.
+    let jq = null;
+    if (J && step.task) jq = J.make(step.task, item, state, st.level, step.job);
+    else if (J && !assessing() && Math.random() < HANDS_ON) jq = J.maybeFor(step.skill, item, state, st.level);
+    q = jq || G.make(step.skill, item, state, st.level);
     q.tries = 0; q.locked = false; q.review = !!step.review;
     metric('skill:' + skill.strand);
     window.Q = q;
     render();
   }
 
+  const HANDS_ON = window.LG_NO_HANDS_ON ? 0 : 0.5;
+  // The play screen API a job task uses (js/jobs.js): right / miss go through answer(), so stars, Nitro, missions,
+  // mastery and the dashboard record work the same as for every other question.
+  const jobCtx = {
+    right: el => { if (q && q.mode === 'job') answer(q.answer, el); },
+    miss: (el, hint, text) => { if (!q || q.mode !== 'job') return; q.jobHint = hint; q.jobMiss = text; answer('miss', el); },
+    say: t => A.speak(t),
+    count: n => A.speak(String(n))
+  };
   function render() {
     const skill = LG_SKILL[q.skill], st = M.skillState(state, q.skill);
     $('#prompt').textContent = q.prompt;
@@ -294,6 +313,10 @@
       kidLabel(skill) + ' · level ' + st.level + ' of ' + skill.levels.length;
     $('#levelLabel').textContent = label + (session.plan ? ' · ' + (session.i + 1) + ' of ' + session.plan.length : '');
     $('#skillIcon').textContent = skill.icon;
+    vis.classList.remove('jobhost');
+    $('#buddy .bart').innerHTML = q.mode === 'job' ? J.worker(q.job, state.look || q.look) : art(theme().mascot);
+    document.body.classList.toggle('jobplay', q.mode === 'job');
+    if (q.mode === 'job') { J.render(q, vis, jobCtx); sayQ(); return; }
     if (q.mode === 'count') return renderCount();
     if (q.mode === 'beat') return renderBeat();
     vis.innerHTML = q.visual || '';
@@ -467,7 +490,12 @@
       buddy('think');
       // FUN-03: a missed choice fades out, so the next try has fewer to pick from (errorless learning, no penalty).
       setTimeout(() => { btn.classList.remove('wrong'); if (btn.classList.contains('opt')) { btn.classList.add('out'); btn.disabled = true; } }, 900);
-      if (q.mode === 'beat') {
+      if (q.mode === 'job') {
+        // Hands-on task: the thing bounces back; from the second miss on, the task shows a clue (errorless correction).
+        fb.textContent = q.tries >= 2 ? 'Here is a clue!' : 'Try again!';
+        A.speak(q.jobMiss || q.hint);
+        if (q.tries >= 2 && q.jobHint) setTimeout(q.jobHint, 600);
+      } else if (q.mode === 'beat') {
         fb.textContent = 'Listen again!';
         A.speak(q.tries >= 2 ? 'Tap along with the drum this time.' : q.hint);
         later(playBeat, 1800);
@@ -556,6 +584,20 @@
         sub = s.c + ' of ' + n + '. Practice and race again tomorrow.';
         A.speak('You got ' + s.c + '. Let\'s practice and race again tomorrow!');
       }
+    } else if (s.kind === 'job') {
+      // Job Town shift. No bonus stars on top of the stars earned per task (Joe: prizes must not come too easily).
+      const jobs = state.jobs || (state.jobs = {}), rec = jobs[s.job] || (jobs[s.job] = { shifts: 0 });
+      const before = J.rankFor(rec.shifts);
+      rec.shifts++; rec.last = today;
+      // Per-shift record for the dashboard (what was practised, first-try right of tried), newest 120 kept.
+      const log = state.jobLog || (state.jobLog = []);
+      log.push({ t: Date.now(), date: today, job: s.job, n: s.n, c: s.c, secs, skills: s.results });
+      if (log.length > 120) state.jobLog = log.slice(-120);
+      const r = J.rankFor(rec.shifts), job = J.JOB[s.job], up = r && r !== before;
+      title = 'Shift done!';
+      sub = up ? r[2] + ' New rank: ' + r[1] + ' ' + job.label + '!' : 'Shift ' + rec.shifts + ' as a ' + job.label.toLowerCase();
+      if (up) A.sfx.fanfare();
+      A.speak('Great work! ' + (up ? 'You are now a ' + r[1] + ' ' + job.label + '!' : 'Shift done!'));
     } else if (s.kind === 'checkup') {
       const strands = {};
       s.plan.forEach((p, i) => { /* tallied below from results */ });
@@ -570,7 +612,7 @@
     metric('finish:' + s.kind);
     save(); refreshStars();
     $('#finishTitle').textContent = title;
-    $('#finishIcon').innerHTML = art(icon);
+    $('#finishIcon').innerHTML = s.kind === 'job' ? J.worker(s.job, state.look) : art(icon);
     $('#finishScore').textContent = sub;
     victoryLap(s, gained);
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
@@ -598,6 +640,52 @@
       setTimeout(step, 500);
     }
     if (rc.effort && s.kind === 'drive') setTimeout(() => A.speak(rc.effort), 2200);
+  }
+
+  // ---------- Job Town (docs/JOB-TOWN.md): pick a look and a job, then play a 5-task shift ----------
+  function openJobs(quiet) {
+    const look = state.look;
+    $('#jobLook').innerHTML = '<span class="jl-q">Me:</span>' + ['f', 'm'].map(g => '<button class="jl-g' + (look && look.g === g ? ' on' : '') + '" data-g="' + g + '" aria-label="' + (g === 'f' ? 'Girl' : 'Boy') + '">' +
+        '<img src="' + J.workerSrc('teacher', g, (look && look.tone) || 'm') + '" alt=""></button>').join('') +
+      '<span class="jl-tones">' + J.TONES.map(([t, name]) => '<button class="jl-t' + (look && look.tone === t ? ' on' : '') + '" data-t="' + t + '" style="background:' + J.TONE_SWATCH[t] + '" aria-label="' + name + ' skin"></button>').join('') + '</span>';
+    const jobs = state.jobs || {};
+    $('#jobGrid').innerHTML = J.JOBS.map(j => {
+      const r = J.rankFor((jobs[j.id] || {}).shifts || 0), mine = look ? look.g : null, tone = (look && look.tone) || 'm';
+      return '<button class="jobcard" data-job="' + j.id + '" style="--jc1:' + j.color[0] + ';--jc2:' + j.color[1] + '">' +
+        '<span class="jc-pair"><img class="' + (mine === 'f' ? 'me' : mine ? 'dim' : '') + '" src="' + J.workerSrc(j.id, 'f', tone) + '" alt=""><img class="' + (mine === 'm' ? 'me' : mine ? 'dim' : '') + '" src="' + J.workerSrc(j.id, 'm', tone) + '" alt=""></span>' +
+        '<span class="jc-name">' + esc(j.label) + '</span>' + (r ? '<span class="jc-rank">' + r[2] + ' ' + r[1] + '</span>' : '') + '</button>';
+    }).join('');
+    $$('#jobLook .jl-g').forEach(b => { b.onclick = () => { setLook({ g: b.dataset.g }); A.speak(b.dataset.g === 'f' ? 'Girl worker! Now pick a job.' : 'Boy worker! Now pick a job.'); }; });
+    $$('#jobLook .jl-t').forEach(b => { b.onclick = () => { setLook({ tone: b.dataset.t }); A.sfx.tap(); }; });
+    $$('#jobGrid .jobcard').forEach(b => { b.onclick = () => startJob(b.dataset.job); });
+    if (quiet) return;
+    show('jobs');
+    if (!look || !look.g) A.speak('Welcome to Job Town! First, tap the girl or the boy to pick your look. Then pick a job!');
+    else A.speak('Job Town! Which job today?');
+  }
+  function setLook(ch) {
+    state.look = Object.assign({ g: null, tone: 'm' }, state.look || {}, ch);
+    state.metaAt = Date.now(); M.touch(state); save(); sync();
+    openJobs(true);
+  }
+  function startJob(id) {
+    if (!state.look || !state.look.g) {
+      A.speak('First, tap the girl or the boy at the top to pick your look!');
+      const l = $('#jobLook'); l.classList.remove('jno'); void l.offsetWidth; l.classList.add('jno');
+      return;
+    }
+    const job = J.JOB[id];
+    // Tasks whose skill is ready for this child (prerequisites met); if none, all of them.
+    let tasks = job.tasks.filter(t => M.isReady(state, J.TASKS[t].skill));
+    if (!tasks.length) tasks = job.tasks.slice();
+    const order = shuffle(tasks), plan = [];
+    for (let k = 0; k < J.SHIFT_LEN; k++) { const t = order[k % order.length]; plan.push({ skill: J.TASKS[t].skill, task: t, job: id }); }
+    metric('play:job'); metric('job:' + id);
+    session = { kind: 'job', job: id, plan, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    A.sfx.vroom();
+    A.speak(job.blurb + " Let's go, " + kid() + '!');
+    show('play'); setRoad();
+    later(nextQuestion, 3200);
   }
 
   // ---------- Car Wash (FUN-05): free play. Rub or tap the mud off; it counts aloud. No stars, no score, no timer. ----------
@@ -1116,6 +1204,16 @@
 
   // ---------- Wire up ----------
   const API = {
+    openJobs, startJob, setLook,
+    // Test hook: show one job task on a given item (tests/jobs.mjs).
+    showTask(taskId, item) {
+      clearTimeout(timer);
+      const t = J.TASKS[taskId];
+      session = { kind: 'practice', skill: t.skill, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+      show('play'); setRoad();
+      const st = M.skillState(state, t.skill);
+      q = J.make(taskId, item, state, st.level); q.tries = 0; q.locked = false; window.Q = q; render();
+    },
     openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
@@ -1150,6 +1248,7 @@
   // Test and debug hooks.
   Object.defineProperty(window, 'state', { get: () => state });
   window.LGSession = () => session;
+  window.__jobCtxRight = el => jobCtx.right(el);
 
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-go]');
@@ -1161,6 +1260,7 @@
     else if (go === 'garage') openGarage();
     else if (go === 'shop') openShop();
     else if (go === 'wash') openWash();
+    else if (go === 'jobs') openJobs();
     else if (go === 'stories') openStories();
     else if (go === 'gate') openGate();
     else if (go.startsWith('gate:')) openGate(go.slice(5));
