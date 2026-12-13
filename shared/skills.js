@@ -138,9 +138,9 @@
       levels: [{ name: 'Name the weather', items: ['sunny','rainy','snowy','cloudy','windy','stormy'] },
                { name: 'Get ready for it', items: ['w-sunny','w-rainy','w-snowy','w-hot','w-cold','w-stormy'] }] },
     { id: 'wonder.motion', domain: 'science', strand: 'wonder', label: 'Ramps and roads', icon: '🛞', std: 'NGSS K-PS2-1, K-PS2-2',
-      desc: 'Predicts how a car moves: pull brings it close, a wall stops it, a steeper ramp goes faster, a bumpy road slows it.',
+      desc: 'Predicts how a car moves: pull brings it close, a wall stops it, a car rolls down a steeper ramp faster, a bumpy road slows it.',
       levels: [{ name: 'Pull and stop', items: ['pull','wall'] },
-               { name: 'Ramps and roads', items: ['steep','gentle','bumpy'] }] },
+               { name: 'Ramps and roads', items: ['steep','bumpy'] }] },
 
     // ---------- Music (beat and listening; beat keeping is linked to reading readiness) ----------
     { id: 'music.beat', domain: 'arts', strand: 'music', label: 'Echo beats', icon: '🥁', std: 'NCAS MU:Pr4.2.K, MU:Re7.2.K; steady beat',

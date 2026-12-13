@@ -508,7 +508,8 @@
   function solvedLook(btn) {
     if (q.solvedVisual) $('#visual').innerHTML = q.solvedVisual;
     if (q.skill === 'wonder.float') { const t = $('#visual .tank'); if (t) { t.classList.add(q.solved); A.sfx.splash(); } }
-    if (q.solved === 'go') { const sc = btn.querySelector('.mscene'); if (sc) sc.classList.add('go'); A.sfx.vroom(); }
+    // Ramps and roads: the picked car rolls; for "which is faster/slower" both cars roll so the child sees the difference.
+    if (q.solved === 'go') { (q.compare ? $$('#opts .mscene') : [btn.querySelector('.mscene')]).forEach(sc => sc && sc.classList.add('go')); A.sfx.vroom(); }
   }
   // FUN-01 Play buddy: the theme mascot (or the child's own tuned car) reacts to every answer, like a friend on the couch.
   // cheer = hop, proud = bigger hop after trying again, think = curious tilt (never sad), nitro = flames.

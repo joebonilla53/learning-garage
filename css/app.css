@@ -391,31 +391,55 @@ body.with-nav .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom))
 .tank.float .thing { top: 62px; animation: bob 1.6s ease-in-out 1.1s infinite; }
 .tank.sink .thing { top: 160px; transition: top 1.6s ease-in; }
 @keyframes bob { 0%,100% { margin-top: 0; } 50% { margin-top: 8px; } }
-/* Push and ramps */
-.opt.motion { min-height: 200px; }
-.mscene { position: relative; width: 100%; height: 130px; overflow: hidden; }
-.mscene .mcar { position:absolute; left: 34%; bottom: 12px; font-size: 3.4rem; line-height: 1; transition: transform 1.2s ease-in; }
-.mscene .mcar svg { width: 110px; height: auto; }
-.mscene .harrow { position:absolute; left: 6%; bottom: 26px; color: #e65100; font-weight: 900; }
-.mscene .harrow.big { font-size: 4.4rem; bottom: 14px; }
-.mscene .harrow.small { font-size: 1.8rem; left: 18%; }
-.mscene .harrow.back { left: 18%; color: #1565c0; font-size: 3rem; }
-.mscene .mkid { position:absolute; left: 2%; bottom: 10px; font-size: 3rem; }
-.mscene .mwall { position:absolute; right: 8%; bottom: 8px; font-size: 3.6rem; }
-.mscene .mstop { position:absolute; right: 8%; top: 0; font-size: 2rem; }
-.mscene.push .harrow:not(.big):not(.small):not(.back) { left: auto; right: 22%; font-size: 3rem; }
-.mscene.ramp .slope { position:absolute; left: -10%; bottom: 0; width: 120%; height: 10px; background: #8d6e63; transform-origin: left bottom; }
-.mscene.ramp.steep .slope { transform: rotate(-24deg); }
-.mscene.ramp.gentle .slope { transform: rotate(-7deg); }
-.mscene.ramp .mcar { left: 6%; }
-.mscene.ramp.steep .mcar { bottom: 74px; transform: rotate(-24deg); }
-.mscene.ramp.gentle .mcar { bottom: 26px; transform: rotate(-7deg); }
-.mscene.road .ground { position:absolute; left:0; right:0; bottom: 0; height: 12px; }
-.mscene.road.smooth .ground { background: #546e7a; }
-.mscene.road.bumpy .ground { height: 18px; background: repeating-radial-gradient(circle at 10px 18px, #66bb6a 0 8px, #2e7d32 9px 12px); }
-.mscene.road .mcar { left: 10%; bottom: 14px; }
-.mscene.go .mcar { transform: translateX(180%); }
-.mscene.ramp.go .mcar { transform: translate(170%, 60px) rotate(0deg); }
+/* Ramps and roads (MOT-01..04): one drawing per card, 5:3 so the slopes are true. The car sits on the drawing
+   (bottom-centre at left/bottom) and rolls along it on .go, always ending inside the card. */
+.opt.motion { min-height: 0; padding: 8px; }
+.mscene { position: relative; width: 100%; aspect-ratio: 5 / 3; overflow: hidden; container-type: inline-size; border-radius: 12px; background: linear-gradient(#e3f2fd, #fff); }
+.mscene .mbg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.mscene .mcar { position: absolute; width: 38%; left: 30%; bottom: 13.3%; line-height: 0; font-size: 24cqw; text-align: center;
+  transform: translateX(-50%) rotate(var(--tilt, 0deg)); transform-origin: 50% 100%; animation-fill-mode: forwards; }
+.mscene .mcar svg { width: 100%; height: auto; display: block; }
+.mscene .mcar.emo { line-height: 1; }
+.mscene .mcar.emo { transform: translateX(-50%) rotate(var(--tilt, 0deg)) scaleX(-1); }
+.mscene .mkid { position: absolute; bottom: 12%; font-size: 15cqw; line-height: 1; }
+/* Push: the child is behind the car, hands on it. Pull: the child is ahead, holding a rope tied to the car. */
+.mscene.push .mkid { left: 2%; }
+.mscene.push .mcar { left: 40%; }
+.mscene.pull .mkid { right: 2%; }
+.mscene.pull .mcar { left: 26%; }
+.mscene.pull .rope { position: absolute; left: 44%; right: 12%; bottom: 23%; border-top: 3px dashed #6d4c41; }
+.mscene.pull.go .mcar { animation: mot-pull 1.4s ease-in-out forwards; }
+.mscene.pull.go .rope { animation: mot-rope 1.4s ease-in-out forwards; }
+@keyframes mot-pull { to { left: 58%; } }
+@keyframes mot-rope { to { left: 76%; } }
+/* Wall: the car rolls up to the wall and stops with a little bump back. The wrong card shows it past the wall. */
+.mscene.wall.stop .mcar { left: 22%; }
+.mscene.wall.through .mcar { left: 76%; }
+.mscene.wall.stop.go .mcar { animation: mot-wall 1.3s ease-in forwards; }
+@keyframes mot-wall { 80% { left: 62%; } 90% { left: 59%; } to { left: 60%; } }
+/* Ramps: same board, steep one propped on three blocks, gentle on one. The car starts at the top, facing downhill. */
+.mscene.ramp.steep .mcar { left: 20.6%; bottom: 43.2%; --tilt: 34deg; }
+.mscene.ramp.gentle .mcar { left: 23.6%; bottom: 24.3%; --tilt: 12deg; }
+.mscene.ramp.steep.go .mcar { animation: mot-steep 1.5s linear forwards; }
+.mscene.ramp.gentle.go .mcar { animation: mot-gentle 2.6s linear forwards; }
+@keyframes mot-steep {
+  0% { left: 20.6%; bottom: 43.2%; --tilt: 34deg; animation-timing-function: ease-in; }
+  35% { left: 47%; bottom: 13.3%; --tilt: 34deg; }
+  42% { left: 53%; bottom: 13.3%; --tilt: 0deg; animation-timing-function: ease-out; }
+  100% { left: 78%; bottom: 13.3%; --tilt: 0deg; } }
+@keyframes mot-gentle {
+  0% { left: 23.6%; bottom: 24.3%; --tilt: 12deg; animation-timing-function: ease-in; }
+  55% { left: 55%; bottom: 13.3%; --tilt: 12deg; }
+  62% { left: 58%; bottom: 13.3%; --tilt: 0deg; animation-timing-function: ease-out; }
+  100% { left: 66%; bottom: 13.3%; --tilt: 0deg; } }
+/* Roads: on smooth road the car rolls far; on bumpy grass it bounces and stops soon. */
+.mscene.mroad .mcar { left: 20%; }
+.mscene.mroad.bumpy .mcar { bottom: 15%; }
+.mscene.mroad.smooth.go .mcar { animation: mot-smooth 1.8s ease-out forwards; }
+.mscene.mroad.bumpy.go .mcar { animation: mot-bumpy 1.8s ease-out forwards; }
+@keyframes mot-smooth { to { left: 78%; } }
+@keyframes mot-bumpy { 0% { left: 20%; bottom: 15%; } 15% { bottom: 19%; } 30% { bottom: 15%; } 45% { bottom: 18%; } 60% { bottom: 15%; } 75% { bottom: 17%; } 100% { left: 40%; bottom: 15%; } }
+@property --tilt { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
 /* Puzzle pieces */
 .board { background: #fff; border-radius: 26px; padding: 14px; box-shadow: 0 7px 0 rgba(0,0,0,.25); }
 .board svg.hole { width: 190px; height: 190px; display:block; animation: pop .4s; }
@@ -440,7 +464,6 @@ body.with-nav .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom))
   .strands.explore .strand { min-height: 80px; font-size: 1.05rem; }
   .drum { width: 180px; height: 180px; font-size: 5rem; }
   .tank { width: 240px; height: 190px; }
-  .mscene .mcar { font-size: 2.4rem; } .mscene .mcar svg { width: 70px; }
 }
 /* Phones in portrait: the extra rows (missions, explore areas) must still fit one screen (TAB-02, PHN-01). */
 @media (orientation: portrait) and (max-width: 500px) {
@@ -475,7 +498,6 @@ body.with-nav .screen { padding-bottom: calc(80px + env(safe-area-inset-bottom))
 }
 /* Tablets: skill menus in three columns so ten games fit one screen. */
 @media (min-width: 700px) { .skills { grid-template-columns: repeat(3, 1fr); } }
-@media (min-width: 700px) and (min-height: 1000px) { .mscene { height: 170px; } .mscene .mcar { font-size: 4.6rem; } .mscene .mcar svg { width: 150px; } }
 
 /* ---------- Fun layer (docs/FUN-UPGRADES.md) ---------- */
 /* FUN-01 the home mascot is a button: tap it and it reacts. */
