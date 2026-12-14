@@ -44,7 +44,7 @@ const home = () => page.click('.screen.active [data-go="home"]');
 await page.goto(base + 'index.html');
 await page.evaluate(() => { localStorage.clear(); });
 await page.reload();
-check('street: theme is listed for grown-ups', await page.evaluate(() => !!LGModel.THEMES.street && LGModel.THEMES.street.collect.length === 20));
+check('street: theme is listed for grown-ups', await page.evaluate(() => !!LGModel.THEMES.street && LGModel.THEMES.street.collect.length === Object.keys(LGCars.PRESETS).length));
 check('street: every prize car draws as an SVG', await page.evaluate(() => LGModel.THEMES.street.collect.every(c => LGCars.art(c[0]).startsWith('<svg'))));
 check('street: emoji pass through untouched', await page.evaluate(() => LGCars.art('🚗') === '🚗'));
 await page.evaluate(() => LGApp.updateProfile({ name: 'Racer', theme: 'street' }));
@@ -84,7 +84,10 @@ await page.click('.stab[data-tab="vinyl"]'); await page.click('#shopGrid .part[d
 check('street: neon, rims and vinyl fitted', await page.evaluate(() => state.ride.neon === 'blue' && state.ride.rims === 'gold' && state.ride.vinyl === 'stripes'));
 await shot('street-shop-tuned');
 await page.click('.stab[data-tab="cars"]');
-check('street: un-won cars are locked silhouettes', await page.evaluate(() => document.querySelectorAll('#shopGrid .part.locked').length === 20 - 1 - state.garage.filter(g => g.startsWith('street:')).length));
+check('street: un-won cars are locked silhouettes', await page.evaluate(() => {
+  const n = Object.keys(LGCars.PRESETS).length;
+  return document.querySelectorAll('#shopGrid .part.locked').length === n - 1 - state.garage.filter(g => g.startsWith('street:')).length;
+}));
 
 // Merge keeps purchases from both copies.
 check('street: merge keeps spent cash and owned parts', await page.evaluate(() => {

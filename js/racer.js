@@ -186,8 +186,10 @@
   let game = null, raf = 0, lastT = 0, imgs = {};
 
   function spriteFor(spec) {
-    const s = Object.assign({}, C.STARTER, spec || {}), ph = C.PHOTO[s.shape] || C.PHOTO.coupe;
-    return 'img/race/' + ph.file + '-' + (ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp';
+    return C.raceSprite ? C.raceSprite(spec) : (() => {
+      const s = Object.assign({}, C.STARTER, spec || {}), ph = C.PHOTO[s.shape] || C.PHOTO.coupe;
+      return 'img/race/' + ph.file + '-' + (ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp';
+    })();
   }
   function loadImg(src) {
     if (imgs[src]) return imgs[src];
