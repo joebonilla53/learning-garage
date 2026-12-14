@@ -31,6 +31,8 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 // Fire HD 10 in portrait is about 800 x 1280 CSS pixels.
 const page = await browser.newPage({ viewport: { width: 800, height: 1280 }, reducedMotion: 'reduce' });
+// Job Town hands-on tasks (tests/jobs.mjs) off here: these checks drive the plain question form.
+await page.addInitScript(() => { window.LG_NO_HANDS_ON = true; });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -49,6 +51,11 @@ async function answer(right = true) {
     await page.waitForFunction(() => !document.getElementById('mOk').disabled); await page.click('#mOk');
   }
   await page.waitForFunction(() => window.Q && !window.Q.locked);
+  // Hands-on job tasks (body and health is hands-on only) are driven in tests/jobs.mjs; here they finish through the task API.
+  if (await page.evaluate(() => Q.mode === 'job')) {
+    await page.evaluate(right => { if (right) window.__jobCtxRight(document.querySelector('.jscene')); else window.LGApp && null; }, right);
+    return { mode: 'job', answer: 'ok', keys: [] };
+  }
   const q = await page.evaluate(() => ({ mode: Q.mode, flashMs: Q.flashMs, answer: Q.answer, keys: Q.options.map(o => o.key), pattern: Q.pattern }));
   if (q.mode === 'beat') {
     // Echo beats: wait for the drum's turn, then tap back the beat (or one tap too few for a wrong answer).
@@ -139,6 +146,7 @@ const bad = await page.evaluate(() => {
   LG_SKILLS.forEach(s => s.levels.forEach((l, li) => LGModel.itemsUpTo(s, li + 1).forEach(item => {
     for (let k = 0; k < 4; k++) {
       const q = LGGames.make(s.id, item, p, li + 1);
+      if (q.mode === 'job') continue; // hands-on tasks have no options (tests/jobs.mjs checks them)
       const keys = q.options.map(o => o.key);
       if (q.mode === 'beat') { if (!LGGames.beatMatches(q.pattern, LGGames.beatTimes(q.pattern)) || q.hits < 2) out.push(s.id + ':' + item + ' beat'); continue; }
       if (!keys.includes(q.answer) || new Set(keys).size !== keys.length || keys.length < 2) out.push(s.id + ':' + item + ' ' + keys.join(','));
@@ -293,14 +301,14 @@ const navInfo = () => page.evaluate(() => {
     cur: (n.querySelector('[aria-current="page"]') || {}).dataset?.for, labels: bs.map(b => b.textContent.trim()) };
 });
 const onHome = await navInfo();
-check('kids\' menu: on home with Home, Play, Prizes, Players and Grown-ups, all 64px+ tall (NAV-04)', onHome.shown && onHome.n === 5 && onHome.minH >= 64 && onHome.cur === 'home'
+check('kids\' menu: on home with Home, Play, Trophies, Players and Grown-ups, all 64px+ tall (NAV-04)', onHome.shown && onHome.n === 5 && onHome.minH >= 64 && onHome.cur === 'home'
   && ['Home', 'Play', 'Players', 'Grown-ups'].every(l => onHome.labels.some(x => x.includes(l))), JSON.stringify(onHome));
 await page.click('#kidnav [data-go="profiles"]');
 const onProfiles = await navInfo();
-await page.click('#kidnav [data-go="garage"]').catch(() => page.click('#kidnav [data-go="shop"]'));
+await page.click('#kidnav [data-go="trophies"]');
 const onGarage = await navInfo();
 await page.click('#kidnav [data-go="home"]');
-check('kids\' menu: stays on screen across pages and marks where you are (NAV-04)', onProfiles.shown && onProfiles.cur === 'profiles' && onGarage.shown && ['garage', 'shop'].includes(onGarage.cur) && (await activeScreen()) === 'home');
+check('kids\' menu: stays on screen across pages and marks where you are (NAV-04)', onProfiles.shown && onProfiles.cur === 'profiles' && onGarage.shown && onGarage.cur === 'trophies' && (await activeScreen()) === 'home');
 await page.click('[data-go="drive"]');
 const inGame = await navInfo();
 await home();

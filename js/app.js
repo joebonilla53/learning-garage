@@ -1,6 +1,6 @@
 // Learning Garage kid app: screens, play loop, Today's Drive, Word Race, check-ups, prizes, profiles, sync glue.
 (function () {
-  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories;
+  const M = window.LGModel, G = window.LGGames, A = window.LGAudio, F = window.LGFun, S = window.LGStories, J = window.LGJobs;
   const bibleOn = () => !!(window.LGEdition && LGEdition.bibleStories && LGEdition.bibleStories());
   const { shuffle, pick, esc } = G;
   const $ = s => document.querySelector(s);
@@ -48,13 +48,14 @@
     // Story time shows for Bible-story themes, and for any child when the family has Bible stories on.
     const stories = !!S && (bibleOn() || !!t.bible);
     $('#storyBtn').hidden = !stories; $('#home .row3').classList.toggle('four', stories);
-    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
+    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = true; // the Trophy Room holds the collection now
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
     $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'Player');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
+    A.setCharacter(state.settings.voice || 'coach');
   }
   function refreshStars() {
     $$('.starCount').forEach(e => { e.textContent = state.stars; });
@@ -162,7 +163,7 @@
     'numbers.count': 'Count it', 'numbers.numerals': 'Find the number', 'numbers.next': 'What comes next', 'numbers.quick': 'Quick look',
     'numbers.compare': 'More or fewer', 'numbers.add': 'Adding', 'numbers.sub': 'Taking away', 'numbers.make10': 'Make 10', 'shapes.shapes': 'Shapes', 'shapes.patterns': 'Patterns',
     'shapes.puzzle': 'Puzzle pieces', 'feelings.faces': 'Feeling faces', 'feelings.stories': 'How would you feel?', 'feelings.kind': 'Kind choices',
-    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Ramps and roads',
+    'wonder.living': 'Alive or not?', 'wonder.float': 'Sink or float', 'wonder.weather': 'Weather watch', 'wonder.motion': 'Ramps and roads', 'wonder.body': 'Body and health',
     'music.beat': 'Echo beats', 'music.sounds': 'Sound detective' };
   const kidLabel = s => KID_LABEL[s.id] || s.label;
 
@@ -313,15 +314,34 @@
     const step = session.plan ? session.plan[session.i] : { skill: session.skill };
     const skill = LG_SKILL[step.skill], st = M.skillState(state, step.skill);
     const shown = session.shown[step.skill] || (session.shown[step.skill] = []);
-    const item = step.item || M.pickItem(state, step.skill, shown.slice(-2));
+    let item = step.item || M.pickItem(state, step.skill, shown.slice(-2));
+    // Job Town shift: this job's task; the item must be one the task can show (else the nearest one it can, same level).
+    if (step.task && J && !J.TASKS[step.task].accepts(item)) {
+      const ok = M.itemsUpTo(skill, st.level).filter(J.TASKS[step.task].accepts);
+      item = ok.length ? (ok.find(x => !shown.slice(-2).includes(x)) || ok[0]) : M.allItems(skill).filter(J.TASKS[step.task].accepts)[0];
+    }
     shown.push(item);
-    q = G.make(step.skill, item, state, st.level);
+    // Hands-on by default (JOB-05): in practice and Today's Drive, about half the questions are a job task that practises the
+    // same skill and item (drag, fill, sort, build). Check-ups and Word Race keep the plain form.
+    let jq = null;
+    if (J && step.task) jq = J.make(step.task, item, state, st.level, step.job);
+    else if (J && !assessing() && Math.random() < HANDS_ON) jq = J.maybeFor(step.skill, item, state, st.level);
+    q = jq || G.make(step.skill, item, state, st.level);
     q.tries = 0; q.locked = false; q.review = !!step.review;
     metric('skill:' + skill.strand);
     window.Q = q;
     render();
   }
 
+  const HANDS_ON = window.LG_NO_HANDS_ON ? 0 : 0.5;
+  // The play screen API a job task uses (js/jobs.js): right / miss go through answer(), so stars, Nitro, missions,
+  // mastery and the dashboard record work the same as for every other question.
+  const jobCtx = {
+    right: el => { if (q && q.mode === 'job') answer(q.answer, el); },
+    miss: (el, hint, text) => { if (!q || q.mode !== 'job') return; q.jobHint = hint; q.jobMiss = text; answer('miss', el); },
+    say: t => A.speak(t),
+    count: n => A.speak(String(n))
+  };
   function render() {
     const skill = LG_SKILL[q.skill], st = M.skillState(state, q.skill);
     $('#prompt').textContent = q.prompt;
@@ -332,6 +352,10 @@
       kidLabel(skill) + ' · level ' + st.level + ' of ' + skill.levels.length;
     $('#levelLabel').textContent = label + (session.plan ? ' · ' + (session.i + 1) + ' of ' + session.plan.length : '');
     $('#skillIcon').textContent = skill.icon;
+    vis.classList.remove('jobhost');
+    $('#buddy .bart').innerHTML = q.mode === 'job' ? J.worker(q.job, state.look || q.look) : art(theme().mascot);
+    document.body.classList.toggle('jobplay', q.mode === 'job');
+    if (q.mode === 'job') { J.render(q, vis, jobCtx); sayQ(); return; }
     if (q.mode === 'count') return renderCount();
     if (q.mode === 'beat') return renderBeat();
     vis.innerHTML = q.visual || '';
@@ -476,11 +500,12 @@
       buddy(q.tries > 1 ? 'proud' : 'cheer');
       if (q.tries > 1) session.comebacks = (session.comebacks || 0) + 1;
       if (navigator.vibrate && state.settings.sound !== false) try { navigator.vibrate(25); } catch (e) { /* not supported */ }
-      const prizes = M.addStars(state, 1 + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
+      // Stars are for first-try answers only (PACE-01): a right answer after a miss earns effort praise, not a star.
+      const prizes = M.addStars(state, (q.tries === 1 ? 1 : 0) + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
       if (boost && boost.bonus) nitroBurst();
       // Effort praise (FUN-02): after a miss, praise sticking with it; first try, sometimes name the strategy.
       const effort = q.tries > 1 ? F.praise(q.skill, q.mode, q.tries) : (Math.random() < 0.35 ? F.praise(q.skill, q.mode, 1) : '');
-      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort);
+      fb.textContent = q.tries === 1 ? '⭐ ' + pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort;
       fb.className = 'feedback good';
       A.speak((q.tries > 1 ? effort + ' ' : effort ? effort + ' ' : Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
       if (q.parts) clapParts();
@@ -505,7 +530,12 @@
       buddy('think');
       // FUN-03: a missed choice fades out, so the next try has fewer to pick from (errorless learning, no penalty).
       setTimeout(() => { btn.classList.remove('wrong'); if (btn.classList.contains('opt')) { btn.classList.add('out'); btn.disabled = true; } }, 900);
-      if (q.mode === 'beat') {
+      if (q.mode === 'job') {
+        // Hands-on task: the thing bounces back; from the second miss on, the task shows a clue (errorless correction).
+        fb.textContent = q.tries >= 2 ? 'Here is a clue!' : 'Try again!';
+        A.speak(q.jobMiss || q.hint);
+        if (q.tries >= 2 && q.jobHint) setTimeout(q.jobHint, 600);
+      } else if (q.mode === 'beat') {
         fb.textContent = 'Listen again!';
         A.speak(q.tries >= 2 ? 'Tap along with the drum this time.' : q.hint);
         later(playBeat, 1800);
@@ -595,6 +625,20 @@
         sub = s.c + ' of ' + n + '. Practice and race again tomorrow.';
         A.speak('You got ' + s.c + '. Let\'s practice and race again tomorrow!');
       }
+    } else if (s.kind === 'job') {
+      // Job Town shift. No bonus stars on top of the stars earned per task (Joe: prizes must not come too easily).
+      const jobs = state.jobs || (state.jobs = {}), rec = jobs[s.job] || (jobs[s.job] = { shifts: 0 });
+      const before = J.rankFor(rec.shifts);
+      rec.shifts++; rec.last = today;
+      // Per-shift record for the dashboard (what was practised, first-try right of tried), newest 120 kept.
+      const log = state.jobLog || (state.jobLog = []);
+      log.push({ t: Date.now(), date: today, job: s.job, n: s.n, c: s.c, secs, skills: s.results });
+      if (log.length > 120) state.jobLog = log.slice(-120);
+      const r = J.rankFor(rec.shifts), job = J.JOB[s.job], up = r && r !== before;
+      title = 'Shift done!';
+      sub = up ? r[2] + ' New rank: ' + r[1] + ' ' + job.label + '!' : 'Shift ' + rec.shifts + ' as a ' + job.label.toLowerCase();
+      if (up) A.sfx.fanfare();
+      A.speak('Great work! ' + (up ? 'You are now a ' + r[1] + ' ' + job.label + '!' : 'Shift done!'));
     } else if (s.kind === 'checkup') {
       const strands = {};
       s.plan.forEach((p, i) => { /* tallied below from results */ });
@@ -609,7 +653,7 @@
     metric('finish:' + s.kind);
     save(); refreshStars();
     $('#finishTitle').textContent = title;
-    $('#finishIcon').innerHTML = art(icon);
+    $('#finishIcon').innerHTML = s.kind === 'job' ? J.worker(s.job, state.look) : art(icon);
     $('#finishScore').textContent = sub;
     victoryLap(s, gained);
     $('#finishRace').hidden = !(raceReady() && s.kind === 'drive');
@@ -637,6 +681,54 @@
       setTimeout(step, 500);
     }
     if (rc.effort && s.kind === 'drive') setTimeout(() => A.speak(rc.effort), 2200);
+    // A cheer a grown-up recorded on this device (VOICE-04), after the effort line, only on the finish screen.
+    if (s.kind === 'drive') setTimeout(() => { if (document.body.dataset.screen === 'finish') A.playCheer(); }, 5200);
+  }
+
+  // ---------- Job Town (docs/JOB-TOWN.md): pick a look and a job, then play a 5-task shift ----------
+  function openJobs(quiet) {
+    const look = state.look;
+    $('#jobLook').innerHTML = '<span class="jl-q">Me:</span>' + ['f', 'm'].map(g => '<button class="jl-g' + (look && look.g === g ? ' on' : '') + '" data-g="' + g + '" aria-label="' + (g === 'f' ? 'Girl' : 'Boy') + '">' +
+        '<img src="' + J.workerSrc('teacher', g, (look && look.tone) || 'm') + '" alt=""></button>').join('') +
+      '<span class="jl-tones">' + J.TONES.map(([t, name]) => '<button class="jl-t' + (look && look.tone === t ? ' on' : '') + '" data-t="' + t + '" style="background:' + J.TONE_SWATCH[t] + '" aria-label="' + name + ' skin"></button>').join('') + '</span>';
+    const jobs = state.jobs || {};
+    $('#jobGrid').innerHTML = J.JOBS.map(j => {
+      const r = J.rankFor((jobs[j.id] || {}).shifts || 0), mine = look ? look.g : null, tone = (look && look.tone) || 'm';
+      return '<button class="jobcard" data-job="' + j.id + '" style="--jc1:' + j.color[0] + ';--jc2:' + j.color[1] + '">' +
+        '<span class="jc-pair"><img class="' + (mine === 'f' ? 'me' : mine ? 'dim' : '') + '" src="' + J.workerSrc(j.id, 'f', tone) + '" alt=""><img class="' + (mine === 'm' ? 'me' : mine ? 'dim' : '') + '" src="' + J.workerSrc(j.id, 'm', tone) + '" alt=""></span>' +
+        '<span class="jc-name">' + esc(j.label) + '</span>' + (r ? '<span class="jc-rank">' + r[2] + ' ' + r[1] + '</span>' : '') + '</button>';
+    }).join('');
+    $$('#jobLook .jl-g').forEach(b => { b.onclick = () => { setLook({ g: b.dataset.g }); A.speak(b.dataset.g === 'f' ? 'Girl worker! Now pick a job.' : 'Boy worker! Now pick a job.'); }; });
+    $$('#jobLook .jl-t').forEach(b => { b.onclick = () => { setLook({ tone: b.dataset.t }); A.sfx.tap(); }; });
+    $$('#jobGrid .jobcard').forEach(b => { b.onclick = () => startJob(b.dataset.job); });
+    if (quiet) return;
+    show('jobs');
+    if (!look || !look.g) A.speak('Welcome to Job Town! First, tap the girl or the boy to pick your look. Then pick a job!');
+    else A.speak('Job Town! Which job today?');
+  }
+  function setLook(ch) {
+    state.look = Object.assign({ g: null, tone: 'm' }, state.look || {}, ch);
+    state.metaAt = Date.now(); M.touch(state); save(); sync();
+    openJobs(true);
+  }
+  function startJob(id) {
+    if (!state.look || !state.look.g) {
+      A.speak('First, tap the girl or the boy at the top to pick your look!');
+      const l = $('#jobLook'); l.classList.remove('jno'); void l.offsetWidth; l.classList.add('jno');
+      return;
+    }
+    const job = J.JOB[id];
+    // Tasks whose skill is ready for this child (prerequisites met); if none, all of them.
+    let tasks = job.tasks.filter(t => M.isReady(state, J.TASKS[t].skill));
+    if (!tasks.length) tasks = job.tasks.slice();
+    const order = shuffle(tasks), plan = [];
+    for (let k = 0; k < J.SHIFT_LEN; k++) { const t = order[k % order.length]; plan.push({ skill: J.TASKS[t].skill, task: t, job: id }); }
+    metric('play:job'); metric('job:' + id);
+    session = { kind: 'job', job: id, plan, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+    A.sfx.vroom();
+    A.speak(job.blurb + " Let's go, " + kid() + '!');
+    show('play'); setRoad();
+    later(nextQuestion, 3200);
   }
 
   // ---------- Car Wash (FUN-05): free play. Rub or tap the mud off; it counts aloud. No stars, no score, no timer. ----------
@@ -869,6 +961,114 @@
     });
     show('garage');
     A.speak('Your ' + t.place + '!');
+  }
+
+  // ---------- Trophy Room (docs/TROPHY-ROOM.md, TROPHY-01..06) ----------
+  // One sticker per skill. The sticker is found by playing; bronze, silver and gold come only from items the child
+  // recalled on separate days (mastery), so medals can't be farmed in one sitting. Nothing is ever taken away.
+  const T = window.LGTrophies;
+  const MEDAL_WORD = ['', '', 'bronze', 'silver', 'gold'];
+  function stickerHtml(x, fresh) {
+    const pct = x.total ? Math.round(x.mastered / x.total * 100) : 0;
+    return '<button class="stk t' + x.tier + (fresh ? ' fresh' : '') + '" data-stk="' + x.id + '" style="--pct:' + pct + '" aria-label="' + esc(kidLabel(LG_SKILL[x.id] || x)) + ', ' + (x.tier >= 2 ? MEDAL_WORD[x.tier] + ' medal' : x.tier ? 'found' : 'not found yet') + '">' +
+      '<span class="stk-ring" aria-hidden="true"></span><span class="stk-ico" aria-hidden="true">' + (x.tier ? x.icon : '❔') + '</span>' +
+      (x.medal ? '<span class="stk-medal" aria-hidden="true">' + x.medal + '</span>' : '') + (fresh ? '<span class="stk-new" aria-hidden="true">NEW</span>' : '') + '</button>';
+  }
+  function openTrophies() {
+    if (!T) return openGarage();
+    const t = theme(), sh = T.shelf(state), fresh = T.upgrades(state), freshIds = new Set(fresh.map(x => x.id));
+    const nx = M.nextReward(state), got = Math.round((M.REWARD_STEP - nx.left) / M.REWARD_STEP * 100);
+    $('#trophyTitle').textContent = state.name ? state.name + "'s Trophies" : 'My Trophies';
+    $('#trHero').innerHTML = '<span class="trh-stars">⭐ ' + state.stars + '</span>' +
+      '<span class="trh-road" aria-hidden="true"><i style="width:' + got + '%"></i><span class="trh-car" style="left:' + got + '%">' + art(t.mover) + '</span><span class="trh-gift">🎁</span></span>' +
+      '<span class="trh-goal">' + nx.left + ' more ⭐ for <b>' + esc(nx.prize) + '</b></span>';
+    const medal = (ico, n, word) => '<button class="trm" data-say="' + n + ' ' + word + '"><span>' + ico + '</span><b>' + n + '</b></button>';
+    $('#trMedals').innerHTML = medal('🥇', sh.gold, 'gold') + medal('🥈', sh.silver - sh.gold, 'silver') + medal('🥉', sh.bronze - sh.silver, 'bronze') + medal('🌟', sh.found, 'stickers found');
+    $('#trBook').innerHTML = sh.groups.map(g => '<section class="tr-page" style="--sc:' + (g.color || '#888') + '"><h2><span aria-hidden="true">' + g.icon + '</span> ' + esc(g.label) +
+      ' <small>' + g.stickers.filter(x => x.tier >= 2).length + '/' + g.stickers.length + '</small></h2><div class="stks">' + g.stickers.map(x => stickerHtml(x, freshIds.has(x.id))).join('') + '</div></section>').join('');
+    // Driver badges: earned every 100 stars; the ones still ahead show as outlines.
+    $('#trBadges').innerHTML = M.BADGES.map((b, i) => { const at = (i + 1) * M.REWARD_STEP, have = state.stars >= at;
+      return '<button class="trb' + (have ? '' : ' locked') + '" data-say="' + (have ? esc(b[0]) + '!' : at + ' stars for ' + esc(b[0])) + '"><span>' + (have ? b[1] : '🔒') + '</span><small>' + (have ? esc(b[0]) : at + ' ⭐') + '</small></button>'; }).join('');
+    const earned = (state.earned || []).slice().reverse();
+    $('#trPrizes').innerHTML = earned.length ? earned.map(e => '<div class="trp' + (e.given ? ' given' : '') + '"><span class="trp-at">' + e.at + ' ⭐</span><span class="trp-nm">' + esc(e.prize) + '</span><span class="trp-st">' + (e.given ? '✅' : '🎁') + '</span></div>').join('')
+      : '<p class="progress">Your first real prize comes at ' + M.REWARD_STEP + ' stars!</p>';
+    const have = state.garage.filter(g => g.startsWith(state.theme + ':')).length;
+    $('#trCollIco').innerHTML = art(t.mover); $('#trCollLbl').textContent = 'My ' + t.place + ' · ' + have;
+    $('#trColl').dataset.go = t.tuneShop ? 'shop' : 'garage';
+    $('#trDetail').hidden = true;
+    $$('#trBook .stk').forEach(b => { b.onclick = () => stickerTap(b.dataset.stk, b); });
+    $$('#trophies [data-say]').forEach(b => { b.onclick = () => { A.sfx.tap(); A.speak(b.dataset.say); }; });
+    $('#trHero').onclick = () => { A.sfx.tick(); A.speak('You have ' + state.stars + ' stars! ' + nx.left + ' more for ' + nx.prize + '!'); };
+    $('#trShow').onclick = openProud;
+    show('trophies');
+    metric('trophies');
+    if (fresh.length) {
+      // Celebrate what's new since last time, best first, then remember it so it only happens once.
+      const top = fresh[0], word = top.tier >= 2 ? MEDAL_WORD[top.tier] + ' medal' : 'new sticker';
+      T.markSeen(state); M.touch(state); save(); sync();
+      A.sfx.sparkle();
+      A.speak('Wow! ' + (fresh.length > 1 ? fresh.length + ' new! ' : '') + 'A ' + word + ' for ' + kidLabel(LG_SKILL[top.id] || top) + '!');
+      const el = $('#trBook [data-stk="' + top.id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); confetti(el); }
+      if (top.tier >= 2) setTimeout(() => { if (document.body.dataset.screen === 'trophies') A.playCheer(); }, 3800);
+    } else A.speak(T.sayShelf(sh));
+  }
+  function stickerTap(id, el) {
+    const sk = LG_SKILL[id]; if (!sk) return;
+    const x = T.sticker(state, sk);
+    el.classList.remove('zoom'); void el.offsetWidth; el.classList.add('zoom');
+    A.sfx.pop(); A.speak(T.saySticker(x, kidLabel(sk)));
+    $('#tdIco').textContent = x.tier ? x.icon : '❔';
+    $('#tdName').textContent = kidLabel(sk) + (x.medal ? ' ' + x.medal : '');
+    // One dot per thing to learn in this skill: filled = knows it for sure (mastered), half = learning.
+    const st = state.skills[id] || { items: {} };
+    $('#tdDots').innerHTML = M.allItems(sk).map(i => { const it = st.items[i]; const c = !it || !it.s ? '' : (it.b || 0) >= T.MASTERED ? ' on' : ' half'; return '<i class="' + c + '"></i>'; }).join('');
+    const ready = M.isReady(state, id) && !quietNow();
+    $('#tdPlay').hidden = !ready;
+    $('#tdPlay').onclick = () => startPractice(id);
+    $('#trDetail').hidden = false;
+  }
+  // "Show my grown-up": a big, simple card read aloud. Linked to a parent account, it is also sent (privately,
+  // inside the child's synced progress) to the parent website as a proud moment.
+  function openProud() {
+    const sh = T.shelf(state), o = $('#proud'), linked = !!state.cloudId;
+    const best = sh.stickers.filter(x => x.tier >= 2).sort((a, b) => b.tier - a.tier || b.mastered - a.mastered).slice(0, 3);
+    $('#pcStars').textContent = '⭐ ' + state.stars;
+    $('#pcMedals').innerHTML = [['🥇', sh.gold], ['🥈', sh.silver - sh.gold], ['🥉', sh.bronze - sh.silver], ['🌟', sh.found]].map(m => '<span><i>' + m[0] + '</i><b>' + m[1] + '</b></span>').join('');
+    $('#pcBest').innerHTML = best.map(x => '<span class="pc-stk t' + x.tier + '">' + x.icon + '<small>' + x.medal + '</small></span>').join('');
+    $('#pcNote').textContent = linked ? '' : 'Ask a grown-up to sign in under Grown-ups to send this to their phone.';
+    $('#pcSend').hidden = !linked; $('#pcSendLbl').textContent = 'Send to my grown-up'; $('#pcSend').disabled = false;
+    o.hidden = false;
+    A.sfx.fanfare();
+    const words = 'Look what I did! ' + T.sayShelf(sh) + (best.length ? ' My best: ' + best.map(x => kidLabel(LG_SKILL[x.id] || x)).join(', ') + '!' : '');
+    setTimeout(() => A.speak(words), 500);
+    $('#pcClose').onclick = () => { o.hidden = true; A.stop(); };
+    $('#pcSend').onclick = () => {
+      const m = T.addProud(state);
+      M.touch(state); save(); sync(true);
+      $('#pcSend').disabled = true; $('#pcSendLbl').textContent = 'Sent! 💌';
+      A.sfx.sparkle(); A.speak('Sent! Your grown-up will see it.');
+      metric('proud:sent');
+    };
+  }
+
+  // ---------- Buddy voices (VOICE-01..04) ----------
+  function openVoices() {
+    const cur = A.character();
+    $('#voiceGrid').innerHTML = A.CHARACTERS.map(c => '<button class="vbtn' + (c.id === cur ? ' on' : '') + '" data-voice="' + c.id + '" aria-pressed="' + (c.id === cur) + '"><span class="vico">' + c.icon + '</span><span class="vnm">' + esc(c.name) + '</span></button>').join('') +
+      '<button class="vbtn grown" id="vGrown" hidden><span class="vico">💛</span><span class="vnm">My grown-up</span></button>';
+    A.clips().then(l => { const b = $('#vGrown'); if (b && l.length) { b.hidden = false; b.onclick = () => { A.sfx.tap(); A.playCheer(); }; } });
+    const best = A.voices()[0];
+    $('#voiceNote').textContent = best && best.quality < 3 ? 'Grown-ups: Settings › Voice lists the best voices on this device.' : '';
+    $$('#voiceGrid [data-voice]').forEach(b => {
+      b.onclick = () => {
+        state.settings.voice = b.dataset.voice; A.setCharacter(b.dataset.voice); state.metaAt = Date.now(); M.touch(state); save();
+        $$('#voiceGrid [data-voice]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+        b.classList.remove('zoom'); void b.offsetWidth; b.classList.add('zoom');
+        A.preview(b.dataset.voice);
+      };
+    });
+    show('voices');
+    A.speak('Pick a buddy voice!');
   }
 
   // ---------- Tune Shop (Street racers theme): spend street cash on paint, wheels, wings, neon, vinyl, stance ----------
@@ -1155,7 +1355,17 @@
 
   // ---------- Wire up ----------
   const API = {
-    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
+    openJobs, startJob, setLook,
+    // Test hook: show one job task on a given item (tests/jobs.mjs).
+    showTask(taskId, item) {
+      clearTimeout(timer);
+      const t = J.TASKS[taskId];
+      session = { kind: 'practice', skill: t.skill, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
+      show('play'); setRoad();
+      const st = M.skillState(state, t.skill);
+      q = J.make(taskId, item, state, st.level); q.tries = 0; q.locked = false; window.Q = q; render();
+    },
+    openShop, tapDrum, startPractice, openTrophies, openVoices, openProud, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
     renameProfile(id, name) {
@@ -1189,6 +1399,7 @@
   // Test and debug hooks.
   Object.defineProperty(window, 'state', { get: () => state });
   window.LGSession = () => session;
+  window.__jobCtxRight = el => jobCtx.right(el);
 
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-go]');
@@ -1199,8 +1410,11 @@
     else if (go === 'race') startRace();
     else if (go === 'quest') openQuest();
     else if (go === 'garage') openGarage();
+    else if (go === 'trophies') openTrophies();
+    else if (go === 'voices') openVoices();
     else if (go === 'shop') openShop();
     else if (go === 'wash') openWash();
+    else if (go === 'jobs') openJobs();
     else if (go === 'stories') openStories();
     else if (go === 'gate') openGate();
     else if (go.startsWith('gate:')) openGate(go.slice(5));
@@ -1219,6 +1433,6 @@
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),
     '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
-    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#quest': openQuest, '#grownups': () => openGate('children') };
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#quest': openQuest, '#grownups': () => openGate('children'), '#trophies': openTrophies, '#voices': openVoices };
   if (startAt[location.hash]) startAt[location.hash]();
 })();

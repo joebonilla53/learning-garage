@@ -1,15 +1,64 @@
-// Voice (Web Speech API) and small synthesized sound effects (Web Audio). No audio files, works offline.
+// Voice (Web Speech API: best voice on the device, fun buddy voices, recorded grown-up cheers) and small synthesized sound effects (Web Audio). No audio files, works offline.
 (function () {
   let rate = 0.85, soundOn = true, seqToken = 0;
-  function voice() {
-    const voices = ('speechSynthesis' in window) ? speechSynthesis.getVoices() : [];
-    return voices.find(v => /en.US/i.test(v.lang) && /female|samantha|karen|moira|tessa|victoria|zira|aria|jenny/i.test(v.name))
-      || voices.find(v => /en.US/i.test(v.lang)) || voices.find(v => /^en/i.test(v.lang));
+
+  // ---------- Voices (docs/TROPHY-ROOM.md, VOICE-01..04) ----------
+  // The best voice a device offers, ranked: cloud "Natural"/neural voices (Edge, Android Google, Chrome OS), Apple
+  // Premium/Enhanced, Google US English, then any US English voice. Ranking from the Readium Speech voice list.
+  const MALE = /\b(guy|eric|andrew|brian|christopher|roger|steffan|davis|tony|jason|evan|nathan|tom|alex|aaron|david|mark|daniel|fred|ralph|junior)\b|english [346] \(natural\)|-iom-|-iol-|-tpd-/i;
+  const KID = /\b(ana|joelle|junior)\b/i;
+  function quality(v) {
+    const n = v.name || '';
+    if (/natural|neural|online|premium|siri/i.test(n)) return 3;
+    if (/enhanced|google us english|-network|\b(ava|zoe|samantha|allison|jenny|aria|michelle|emma)\b/i.test(n)) return 2;
+    return 1;
   }
-  function utter(text, r) {
+  function score(v) {
+    const lang = (v.lang || '').replace('_', '-');
+    let s = /^en-US/i.test(lang) ? 100 : /^en/i.test(lang) ? 40 : 0;
+    if (!s) return 0;
+    s += quality(v) * 30;
+    if (v.localService === false) s += 2; // cloud voices are the neural ones; they need the internet
+    if (/novelty|whisper|bad news|bells|boing|bubbles|cellos|zarvox|trinoids|albert|jester|organ|superstar|wobble|hysterical/i.test(v.name || '')) s -= 200;
+    return s;
+  }
+  function allVoices() { return ('speechSynthesis' in window && speechSynthesis.getVoices) ? speechSynthesis.getVoices() || [] : []; }
+  // Ranked list for the grown-ups' voice picker: [{ name, lang, quality: 3 natural | 2 good | 1 basic, male, kid }].
+  function voices() {
+    return allVoices().filter(v => score(v) > 0).sort((a, b) => score(b) - score(a))
+      .map(v => ({ name: v.name, lang: v.lang, quality: quality(v), male: MALE.test(v.name), kid: KID.test(v.name) }));
+  }
+  // The voice name a grown-up picked lives on this device only (voice names differ from device to device).
+  const VOICE_KEY = 'lgVoiceName';
+  const pickedName = () => { try { return localStorage.getItem(VOICE_KEY) || ''; } catch (e) { return ''; } };
+  function setVoiceName(n) { try { if (n) localStorage.setItem(VOICE_KEY, n); else localStorage.removeItem(VOICE_KEY); } catch (e) {} }
+
+  // Fun buddy voices. Each one tunes pitch and speed of the best voice (and prefers a deeper or brighter voice
+  // when the device has both). Pitch stays in a range where letter sounds are still clear. Some cloud voices
+  // (Edge "Natural") ignore pitch, so there only speed changes.
+  const CHARACTERS = [
+    { id: 'coach', icon: '😊', name: 'Friendly coach', pitch: 1.1, speed: 1, want: 'female', hello: "Hi! I'm your coach. Let's learn together!" },
+    { id: 'racer', icon: '🏁', name: 'Race announcer', pitch: 0.9, speed: 1.12, want: 'male', hello: 'And they are off! What a driver! Let us go!' },
+    { id: 'robot', icon: '🤖', name: 'Robot buddy', pitch: 0.6, speed: 0.9, want: 'male', beep: true, hello: 'Beep boop. I am Robot Buddy. Learning mode on.' },
+    { id: 'mouse', icon: '🐭', name: 'Tiny mouse', pitch: 1.7, speed: 1.08, want: 'female', hello: "Squeak! I'm tiny but I'm fast! Let's play!" },
+    { id: 'truck', icon: '🚚', name: 'Big truck', pitch: 0.6, speed: 0.88, want: 'male', hello: 'Honk honk! I am a big strong truck. Let us roll!' }
+  ];
+  let character = CHARACTERS[0];
+  function setCharacter(id) { character = CHARACTERS.find(c => c.id === id) || CHARACTERS[0]; }
+  function voice(ch = character) {
+    const all = allVoices(), name = pickedName();
+    if (name) { const v = all.find(x => x.name === name); if (v) return v; }
+    const ranked = all.filter(v => score(v) > 0).sort((a, b) => score(b) - score(a));
+    if (!ranked.length) return null;
+    // Within the best quality level, prefer the voice that suits the character.
+    const top = ranked.filter(v => score(v) >= score(ranked[0]) - 30 && !KID.test(v.name));
+    const want = ch.want === 'male' ? top.find(v => MALE.test(v.name)) : top.find(v => !MALE.test(v.name));
+    return want || ranked[0];
+  }
+  function utter(text, r, ch = character) {
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = 'en-US'; u.rate = r || rate; u.pitch = 1.1;
-    const v = voice(); if (v) u.voice = v;
+    u.lang = 'en-US'; u.rate = Math.max(0.5, Math.min(1.6, (r || rate) * ch.speed)); u.pitch = ch.pitch;
+    const v = voice(ch); if (v) { try { u.voice = v; u.lang = v.lang || 'en-US'; } catch (e) { /* not a real device voice */ } }
     return u;
   }
   // Says one thing, cutting off anything still talking.
@@ -18,8 +67,20 @@
     window.LGLastSpoken = text;
     if (!('speechSynthesis' in window)) return;
     speechSynthesis.cancel();
+    if (character.beep) robotBeep();
     speechSynthesis.speak(utter(text, r));
   }
+  // Plays a sample line in one character's voice (the voice picker).
+  function preview(id) {
+    const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
+    seqToken++;
+    window.LGLastSpoken = ch.hello;
+    if (!('speechSynthesis' in window)) return;
+    speechSynthesis.cancel();
+    if (ch.beep) robotBeep();
+    speechSynthesis.speak(utter(ch.hello, null, ch));
+  }
+  function robotBeep() { tone(880, 0, 0.06, 'square', 0.05); tone(660, 0.08, 0.06, 'square', 0.05); }
   // Says parts one after another with a pause between (for "cup ... cake").
   function speakParts(parts, gap = 450, r) {
     const token = ++seqToken;
@@ -37,6 +98,66 @@
       speechSynthesis.speak(u);
     };
     next();
+  }
+
+  // ---------- Grown-up cheers: short clips a parent records, kept on this device only (IndexedDB) ----------
+  const DB = 'lg-voice', STORE = 'clips', MAX_CLIPS = 5, MAX_MS = 5000;
+  function db() {
+    return new Promise((res, rej) => {
+      if (!window.indexedDB) return rej(new Error('no storage'));
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore(STORE, { keyPath: 't' });
+      r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error);
+    });
+  }
+  async function tx(mode, fn) {
+    const d = await db();
+    return new Promise((res, rej) => { const t = d.transaction(STORE, mode), out = fn(t.objectStore(STORE)); t.oncomplete = () => res(out && out.result); t.onerror = () => rej(t.error); });
+  }
+  const clips = () => tx('readonly', s => s.getAll()).then(l => (l || []).sort((a, b) => a.t - b.t)).catch(() => []);
+  const deleteClip = t => tx('readwrite', s => s.delete(t)).catch(() => {});
+  let rec = null;
+  async function startRecording() {
+    if (!navigator.mediaDevices || !window.MediaRecorder) throw new Error('This device cannot record.');
+    if ((await clips()).length >= MAX_CLIPS) throw new Error('You have ' + MAX_CLIPS + ' cheers. Delete one to record another.');
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const mr = new MediaRecorder(stream), chunks = [];
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    const done = new Promise(res => { mr.onstop = () => { stream.getTracks().forEach(t => t.stop()); res(new Blob(chunks, { type: mr.mimeType || 'audio/webm' })); }; });
+    mr.start();
+    const stopTimer = setTimeout(() => { if (mr.state === 'recording') mr.stop(); }, MAX_MS);
+    rec = { mr, done, stopTimer };
+    return MAX_MS;
+  }
+  async function stopRecording() {
+    if (!rec) return null;
+    const r = rec; rec = null; clearTimeout(r.stopTimer);
+    if (r.mr.state === 'recording') r.mr.stop();
+    const blob = await r.done;
+    if (!blob.size) return null;
+    const clip = { t: Date.now(), blob };
+    await tx('readwrite', s => s.put(clip));
+    return clip;
+  }
+  let clipTurn = 0, playing = null;
+  function playBlob(blob) {
+    return new Promise(res => {
+      try {
+        if (playing) playing.pause();
+        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        const a = new Audio(URL.createObjectURL(blob)); playing = a;
+        a.onended = a.onerror = () => { URL.revokeObjectURL(a.src); res(true); };
+        a.play().catch(() => res(false));
+      } catch (e) { res(false); }
+    });
+  }
+  // Plays the next grown-up cheer in turn (not random). Resolves false when there are none.
+  async function playCheer() {
+    const list = await clips();
+    if (!list.length || !soundOn) return false;
+    const c = list[clipTurn++ % list.length];
+    seqToken++;
+    return playBlob(c.blob);
   }
 
   let ctx = null;
@@ -111,6 +232,8 @@
     }
   };
   window.LGAudio = { speak, speakParts, sfx, tone, setRate: r => { rate = r; }, setSound: on => { soundOn = on; },
+    voices, voice: () => { const v = voice(); return v ? v.name : ''; }, setVoiceName, pickedName, CHARACTERS, setCharacter,
+    character: () => character.id, preview, clips, deleteClip, startRecording, stopRecording, playCheer, playBlob, MAX_CLIPS,
     stop: () => { seqToken++; if ('speechSynthesis' in window) speechSynthesis.cancel(); } };
   if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 })();
