@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="tablet.css">
 <link rel="stylesheet" href="shared/editions.css">
 <link rel="stylesheet" href="css/jobs.css">
+<link rel="stylesheet" href="css/racer.css">
 </head>
 <body data-theme="cars">
 
@@ -32,8 +33,11 @@
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
   <p class="next-reward" id="nextReward"></p>
   <div class="missions" id="missions" aria-label="Today's missions"></div>
-  <div class="playrow"><button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
-  <button class="btn jobtown" id="jobsBtn" data-go="jobs"><span class="jt-pair" aria-hidden="true"><img src="img/jobs/w/firefighter-f-m.webp" alt=""><img src="img/jobs/w/astronaut-m-m.webp" alt=""><img src="img/jobs/w/doctor-f-d.webp" alt=""></span><span class="jt-lbl">Job Town</span></button></div>
+  <div class="playrow">
+    <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
+    <button class="btn jobtown" id="jobsBtn" data-go="jobs"><span class="jt-pair" aria-hidden="true"><img src="img/jobs/w/firefighter-f-m.webp" alt=""><img src="img/jobs/w/astronaut-m-m.webp" alt=""><img src="img/jobs/w/doctor-f-d.webp" alt=""></span><span class="jt-lbl">Job Town</span></button>
+    <button class="btn quest" id="questBtn" data-go="quest"><span class="ico">🏎️</span> Quest Race</button>
+  </div>
   <div class="strands">
     <button class="strand s-letters" id="strand-letters" data-go="strand:letters"><span class="ico">🔤</span>Letters<span class="meter"><div></div></span></button>
     <button class="strand s-sounds" id="strand-sounds" data-go="strand:sounds"><span class="ico">👂</span>Sounds<span class="meter"><div></div></span></button>
@@ -95,6 +99,37 @@
   <button class="btn green" data-go="home"><span class="ico">🏠</span> Home</button>
 </section>
 
+<!-- QUEST RACE: drive the cars you own; steer into the right letter, word or number (docs/QUEST-RACE.md) -->
+<section id="racer" class="screen">
+  <div class="rpick" id="rPick">
+    <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+    <h1>Quest Race</h1>
+    <h2 class="rh">1 · Pick your car</h2>
+    <div class="rcars" id="rCars"></div>
+    <h2 class="rh">2 · Pick your quest</h2>
+    <div class="rquests" id="rQuests"></div>
+    <button class="btn green rgo" id="rGo"><span class="ico">🏁</span> Race!</button>
+    <p class="shop-credits"><a href="img/cars/credits.html">3D car credits</a></p>
+  </div>
+  <div class="rrace" id="rRace" hidden>
+    <canvas id="rCanvas" aria-label="Race track. Drag left or right to steer."></canvas>
+    <div class="rhud" id="rHud">
+      <button class="home-btn rexit" data-go="home" aria-label="Stop racing">🏠</button>
+      <button class="rcard" id="rCard" aria-label="Hear it again"></button>
+      <div class="rplace" id="rPlace"></div>
+      <div class="rslots" id="rSlots" aria-label="Quest items"></div>
+    </div>
+    <div class="rpop" id="rPop" hidden></div>
+    <div class="rtip" id="rTip" hidden><span>👆</span> Slide your finger to steer!</div>
+    <div class="rcount" id="rCount" hidden></div>
+    <div class="rdone" id="rDone" hidden>
+      <div class="rd-medal">🥇</div><h2 class="rd-title"></h2>
+      <div class="rd-items"></div><p class="rd-score"></p><p class="rd-note"></p>
+      <div class="rd-btns"><button class="btn green" data-go="quest"><span class="ico">🏎️</span> Race again</button><button class="btn" data-go="home"><span class="ico">🏠</span> Home</button></div>
+    </div>
+  </div>
+</section>
+
 <!-- PRIZES -->
 <section id="garage" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
@@ -145,6 +180,7 @@
   <div class="shop-tabs" id="shopTabs"></div>
   <p class="progress" id="shopNote"></p>
   <div class="shop-grid" id="shopGrid"></div>
+  <p class="shop-credits"><a href="img/cars/credits.html">3D car credits</a></p>
 </section>
 
 <!-- WHO IS PLAYING -->
@@ -210,6 +246,7 @@
 <script src="js/washart.js"></script>
 <script src="js/stories.js"></script>
 <script src="js/report.js"></script>
+<script src="js/racer.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

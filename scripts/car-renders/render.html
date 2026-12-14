@@ -1,0 +1,109 @@
+<!doctype html><html><body style="margin:0;background:transparent">
+<script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+const q = new URLSearchParams(location.search);
+const W = +q.get('w') || 1200, H = +q.get('h') || 600;
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(W, H); renderer.setPixelRatio(1);
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = +(q.get('exp') || 1.0);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const pm = new THREE.PMREMGenerator(renderer);
+scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(3, 8, 4); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); scene.add(sun); scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.6));
+window.go = async () => {
+  const g = await new GLTFLoader().loadAsync('/models/' + q.get('m') + '/scene.gltf');
+  const car = g.scene; scene.add(car);
+  car.updateMatrixWorld(true);
+  // Charger ships one wheel at the origin: copy it to the four corners.
+  if (q.get('m').startsWith('charger')) {
+    const parts = []; car.traverse(o => { if (/charger70_wheel_16x8_wheel|RTTire_16x8/.test(o.name)) parts.push(o); });
+    parts.forEach(w => { [[0.75,-1.40,0.355,1],[-0.75,-1.40,0.355,-1],[0.75,1.57,0.355,1],[-0.75,1.57,0.355,-1]].forEach(([x,y,z,sd], i) => {
+      const c = i ? w.clone(true) : w; if (i) w.parent.add(c); c.position.set(x, y, z); c.scale.x = Math.abs(c.scale.x || 1) * sd; }); });
+    car.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (/^charger70(_main)?$/.test(m.name)) { m.color.set(q.get('paint') || '#0b0b0d'); m.metalness = 0.6; m.roughness = 0.25; }
+      if (/Lamp\.002|chrome/.test(m.name)) { m.color.set('#7f868f'); m.metalness = 1; m.roughness = 0.3; }
+      if (/charger70_black|charger70_susp|tire|tread/.test(m.name)) { m.color.set('#141416'); m.map = null; m.roughness = 0.85; m.metalness = 0; }
+      if (/^Lamp\.001$|wheel/.test(m.name)) { m.color.set('#2a2b2f'); m.metalness = 0.8; m.roughness = 0.35; }
+      if (m.emissive && !/beam|light|signal|Lamp$/.test(m.name)) m.emissive.set(0x000000); }); });
+    // A real '70 Charger has a black full-width grille (with the hidden-headlight doors) inside the chrome loop.
+    // The model paints it with the body material, so move those triangles (by position) to a black material.
+    const grille = new THREE.MeshStandardMaterial({ color: 0x0e0f11, metalness: 0.3, roughness: 0.5 });
+    car.traverse(o => { if (!o.isMesh || Array.isArray(o.material) || !/^charger70_main$/.test(o.material.name)) return;
+      const g = o.geometry, pos = g.attributes.position, idx = g.index ? g.index.array : [...Array(pos.count).keys()], keep = [], blk = [];
+      // grille opening, plus the radiator support and wheel wells seen through it (black on the real car too)
+      const S = 0.878786, inGrille = (x, y, z) => { x *= S; y *= S; z *= S; return Math.abs(x) < 0.8 && ((y < 0 && z > 0.49 && z < 0.71) || (y > -2.0 && y < -0.9 && z > 0.25 && z < 0.88)); };
+      for (let i = 0; i < idx.length; i += 3) { let hit = false, x = 0, y = 0, z = 0;
+        for (let j = 0; j < 3; j++) { const a = pos.getX(idx[i + j]), b = pos.getY(idx[i + j]), c = pos.getZ(idx[i + j]); hit = hit || inGrille(a, b, c); x += a / 3; y += b / 3; z += c / 3; }
+        (hit || inGrille(x, y, z) ? blk : keep).push(idx[i], idx[i + 1], idx[i + 2]); }
+      if (!blk.length) return;
+      g.setIndex([...keep, ...blk]); g.clearGroups(); g.addGroup(0, keep.length, 0); g.addGroup(keep.length, blk.length, 1);
+      o.material = [o.material, grille]; });
+  }
+  car.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true;
+    (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (m.transparent && !/glass|window|lamp|light|beam|shadow/i.test(m.name)) { m.transparent = false; m.alphaTest = 0.5; m.depthWrite = true; }
+      if (/glass|window/i.test(m.name)) { m.transparent = true; m.opacity = Math.max(m.opacity, 0.55); m.color && m.color.multiplyScalar(0.35); }
+      if (/shadow/i.test(m.name)) o.visible = false;
+    }); } });
+  // mats = per-model fixes: {"material name regex": {"color": "#hex", "metalness": n, "roughness": n}}, e.g. dark wheels, black trim.
+  const fixes = Object.entries(JSON.parse(q.get('mats') || '{}')).map(([k, v]) => [new RegExp(k), v]);
+  car.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => fixes.forEach(([re, v]) => { if (!re.test(m.name)) return;
+    if (v.color) { m.color.set(v.color); if (v.map === false) m.map = null; } if (v.metalness != null) m.metalness = v.metalness; if (v.roughness != null) m.roughness = v.roughness; m.needsUpdate = true; })); });
+  // Paint: plain paint materials get a new colour; texture-painted bodies (one texture for the whole car) get the
+  // paint-coloured pixels (by hue) replaced in the shader, keeping the texture's light and shade.
+  if (q.get('paint') && q.get('pm')) {
+    const re = new RegExp(q.get('pm')), tgt = new THREE.Color(q.get('paint')), srcHue = q.get('hue'), ref = +(q.get('ref') || 0.25);
+    car.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (!re.test(m.name)) return;
+      if (srcHue == null || !m.map) { m.color.copy(tgt); return; }
+      // gm = grey remaps for the same texture: [[sRGB grey 0-255, new colour], ...] e.g. tinted glass, black trim.
+      const lin = v => Math.pow(v / 255, 2.2), greys = JSON.parse(q.get('gm') || '[]').map(([g, hex]) => { const t = new THREE.Color(hex);
+        return `\n            if (sat < 0.08 && abs(mx - ${lin(g).toFixed(5)}) < ${(lin(g) * 0.12 + 0.002).toFixed(5)}) diffuseColor.rgb = vec3(${t.r.toFixed(4)}, ${t.g.toFixed(4)}, ${t.b.toFixed(4)});`; }).join('');
+      m.onBeforeCompile = sh => { sh.uniforms.uT = { value: tgt }; sh.uniforms.uH = { value: +srcHue / 360 }; sh.uniforms.uR = { value: ref };
+        sh.fragmentShader = 'uniform vec3 uT; uniform float uH; uniform float uR;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+          { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
+            float h = 0.0; if (d > 1e-4) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
+            float sat = mx > 0.0 ? d / mx : 0.0; float dh = abs(h - uH); dh = min(dh, 1.0 - dh);
+            float k = (1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(0.25, 0.45, sat);
+            float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            diffuseColor.rgb = mix(c, clamp(uT * (lum / uR), 0.0, 1.0), k);${greys} }`); };
+      m.needsUpdate = true; }); });
+  }
+  if (q.get('hide')) { const re = new RegExp(q.get('hide')); const kill = []; car.traverse(o => { if (re.test(o.name) || (o.isMesh && [].concat(o.material).some(m => re.test(m.name)))) kill.push(o); }); kill.forEach(o => o.visible = false); }
+  const fitBox = () => { const b = new THREE.Box3(); car.updateMatrixWorld(true); car.traverse(o => { if (o.isMesh && o.visible) { const bb = new THREE.Box3().setFromObject(o, true), sz = bb.getSize(new THREE.Vector3());
+      if (sz.y < 0.004 * Math.max(sz.x, sz.z) && Math.max(sz.x, sz.z) > 0.5 * (b.isEmpty() ? 0 : 1)) return; b.union(bb); } }); return b; };
+  let box = new THREE.Box3().setFromObject(car, true), size = box.getSize(new THREE.Vector3());
+  // longest horizontal axis = length; rotate so the car's length runs along X
+  if (size.z > size.x) car.rotation.y = Math.PI / 2;
+  car.rotation.y += (+q.get('rot') || 0) * Math.PI / 180;
+  car.updateMatrixWorld(true);
+  box = fitBox(); size = box.getSize(new THREE.Vector3());
+  const s = 4.4 / size.x; car.scale.multiplyScalar(s); car.updateMatrixWorld(true);
+  box = fitBox(); const c = box.getCenter(new THREE.Vector3());
+  car.position.sub(new THREE.Vector3(c.x, box.min.y, c.z)); car.updateMatrixWorld(true);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.ShadowMaterial({ opacity: 0.45 }));
+  ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  sun.shadow.camera.left = -4; sun.shadow.camera.right = 4; sun.shadow.camera.top = 4; sun.shadow.camera.bottom = -4;
+  const az = (+q.get('az') || 35) * Math.PI / 180, el = (+q.get('el') || 12) * Math.PI / 180, dist = +q.get('d') || 7.5;
+  const cam = new THREE.PerspectiveCamera(+q.get('fov') || 30, W / H, 0.1, 100);
+  cam.position.set(Math.sin(az) * Math.cos(el) * dist * (q.get('flip') ? -1 : 1), Math.sin(el) * dist + 0.6, Math.cos(az) * Math.cos(el) * dist);
+  cam.lookAt(0, +(q.get('ty') || 0.55), 0);
+  renderer.render(scene, cam);
+  // Crop to the car (and its shadow) and centre it on a 8:3 card, ground at the bottom, then export WebP.
+  const gl = renderer.getContext(), px = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+  let x0 = W, x1 = 0, y0 = H, y1 = 0;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  const OW = +(q.get('ow') || 640), OH = Math.round(OW * 3 / 8), cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+  const k = Math.min(OW * 0.97 / cw, OH * 0.97 / ch), out = document.createElement('canvas'); out.width = OW; out.height = OH;
+  const ctx = out.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  // readPixels is bottom-up: y0 here is the bottom of the car on screen.
+  ctx.drawImage(renderer.domElement, x0, H - 1 - y1, cw, ch, (OW - cw * k) / 2, OH - ch * k - OH * 0.015, cw * k, ch * k);
+  return out.toDataURL('image/webp', +(q.get('qual') || 0.82));
+};
+window.ready = true;
+</script></body></html>

@@ -52,7 +52,7 @@ const mod = await page.evaluate(() => {
   const ids = ['shapes.puzzle', 'feelings.faces', 'feelings.stories', 'feelings.kind', 'wonder.living', 'wonder.float', 'wonder.weather', 'wonder.motion', 'music.beat', 'music.sounds'];
   return { missing: ids.filter(id => !LG_SKILL[id] || !LG_SKILL[id].std || !LG_SKILL[id].levels.length), strands: LG_STRANDS.filter(s => s.explore).map(s => s.id).join(','), total: LG_SKILLS.length };
 });
-check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total >= 29, mod.missing.join(','));
+check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total === 30, mod.missing.join(','));
 check('MOD-01 Feelings, Wonder and Music areas on home', mod.strands === 'feelings,wonder,music' && await page.evaluate(() => ['feelings', 'wonder', 'music'].every(s => !!document.querySelector('#home [data-go="strand:' + s + '"]'))));
 
 // MOD-02: echo beats judge the count and the grouping, not exact timing.
@@ -114,6 +114,32 @@ await page.evaluate(() => { LGApp.startPractice('shapes.puzzle'); });
 await page.waitForFunction(() => window.Q && Q.skill === 'shapes.puzzle');
 await page.click(`#opts .opt[data-key="${await page.evaluate(() => Q.answer)}"]`);
 check('MOD-06 puzzle: the piece fills the hole', await page.evaluate(() => !document.querySelector('#visual svg.hole [stroke-dasharray]')));
+await page.evaluate(() => LGApp.goHome(true));
+
+// MOT-01..04 Ramps and roads: no arrows, only one ramp question, the car starts at the TOP of the ramp (rolling down),
+// and on the right answer both ramp cars roll and stay inside their card (Joe, 2026-12-13: the car went up and fell off).
+const mot = await page.evaluate(() => {
+  const p = LGModel.freshProfile(), items = LG_SKILL['wonder.motion'].levels.flatMap(l => l.items);
+  const html = items.map(i => LGGames.make('wonder.motion', i, p, 2)).map(q => q.options.map(o => o.html).join('')).join('');
+  return { items, arrows: /[➡⬅]|harrow/.test(html), steep: LGGames.make('wonder.motion', 'steep', p, 2) };
+});
+check('MOT-01 Ramps and roads: no arrow pictures, one ramp question (no gentle/slower twin)', !mot.arrows && mot.items.join() === 'pull,wall,steep,bumpy', mot.items.join());
+check('MOT-02 ramp question says the cars roll DOWN, steep is right', /roll down/i.test(mot.steep.say) && mot.steep.answer === 'steep' && mot.steep.compare);
+await page.evaluate(() => { const s = LGApp.state; s.skills['wonder.motion'] = { level: 2, recent: [], items: { pull: { s: 9, c: 9, b: 5, d: '2099-01-01', due: '2099-01-01', h: '1' }, wall: { s: 9, c: 9, b: 5, d: '2099-01-01', due: '2099-01-01', h: '1' }, bumpy: { s: 9, c: 9, b: 5, d: '2099-01-01', due: '2099-01-01', h: '1' } } }; });
+let rampSeen = false;
+for (let i = 0; i < 25 && !rampSeen; i++) {
+  await page.evaluate(() => { LGApp.goHome(true); LGApp.startPractice('wonder.motion'); });
+  await page.waitForFunction(() => window.Q && Q.skill === 'wonder.motion');
+  rampSeen = await page.evaluate(() => Q.item === 'steep');
+}
+if (rampSeen) {
+  const up = await page.evaluate(() => ['steep', 'gentle'].map(k => { const sc = document.querySelector('#opts .mscene.' + k), r = sc.getBoundingClientRect(), c = sc.querySelector('.mcar').getBoundingClientRect();
+    return { mid: (r.bottom - (c.top + c.bottom) / 2) / r.height, left: (c.left - r.left) / r.width }; }));
+  check('MOT-03 the car starts at the top of the ramp (steep car higher than gentle, both near the left/top end)', up[0].mid > 0.45 && up[0].mid > up[1].mid + 0.1 && up[0].left < 0.2 && up[1].left < 0.2, JSON.stringify(up));
+  await page.click('#opts .opt[data-key="steep"]');
+  const rolled = await page.evaluate(() => Array.from(document.querySelectorAll('#opts .mscene')).every(sc => sc.classList.contains('go')));
+  check('MOT-04 right answer: both ramp cars roll so the child can compare', rolled);
+} else check('MOT-03 ramp question came up', false);
 await page.evaluate(() => LGApp.goHome(true));
 
 // MOD-07: combo badge shows in the play bar after two in a row.
