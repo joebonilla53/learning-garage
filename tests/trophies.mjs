@@ -42,6 +42,7 @@ const said = () => page.evaluate(() => window.__said.slice());
 // No live cloud in tests (Firebase SDK is never fetched).
 await page.route(base + 'shared/config.js', r => r.fulfill({ contentType: 'text/javascript', body: 'window.LG_CONFIG = { firebase: {} };' }));
 // Fake device voices so ranking is testable everywhere (a basic voice, a good one, two natural cloud voices).
+await page.addInitScript(() => { window.LG_NO_HANDS_ON = true; }); // plain multiple choice for the PACE checks
 await page.addInitScript(() => {
   const list = [
     { name: 'Microsoft David - English (United States)', lang: 'en-US', localService: true },
