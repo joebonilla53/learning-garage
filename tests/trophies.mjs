@@ -155,15 +155,16 @@ check('TROPHY-07 grown-ups see every learning objective with proof of mastery', 
 check('PACE-03 rewards text says stars are for first tries and theme prizes every 25', /first try/.test(await page.textContent('#parentBody')) && /Every 25 stars wins a theme prize/.test(await page.textContent('#parentBody')));
 
 // PACE-01: a right answer after a miss earns praise but no star; a first-try right answer earns one.
-await page.evaluate(() => { localStorage.removeItem('lgVoiceName'); LGApp.startPractice('letters.names'); });
-await page.waitForFunction(() => window.Q && !Q.locked);
+await page.evaluate(() => { localStorage.removeItem('lgVoiceName'); LGApp.goHome(true); LGApp.startPractice('letters.names'); });
+await page.waitForFunction(() => window.Q && !Q.locked && Q.options && Q.options.length >= 2);
 let s0 = await page.evaluate(() => state.stars);
-await page.click(`#opts .opt[data-key="${await page.evaluate(() => Q.options.find(o => o.key !== Q.answer).key)}"]`);
+const wrongKey = await page.evaluate(() => Q.options.find(o => o.key !== Q.answer).key);
+await page.click(`#opts .opt[data-key="${wrongKey}"]`);
 await wait(900);
-await page.click(`#opts .opt[data-key="${await page.evaluate(() => Q.answer)}"]`);
+const rightKey = await page.evaluate(() => Q.answer);
+await page.click(`#opts .opt[data-key="${rightKey}"]`);
 check('PACE-01 right after a miss: no star', await page.evaluate(() => state.stars) === s0);
-await page.waitForFunction(() => window.Q && !Q.locked && Q.tries === 0 || (window.Q && !Q.locked), null, { timeout: 5000 });
-await wait(1500);
+await page.waitForFunction(() => window.Q && !Q.locked && Q.options && Q.options.length >= 2 && Q.tries === 0, null, { timeout: 15000 });
 s0 = await page.evaluate(() => state.stars);
 await page.click(`#opts .opt[data-key="${await page.evaluate(() => Q.answer)}"]`);
 check('PACE-01 right on the first try: one star', await page.evaluate(() => state.stars) === s0 + 1);
