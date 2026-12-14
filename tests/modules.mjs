@@ -52,7 +52,7 @@ const mod = await page.evaluate(() => {
   const ids = ['shapes.puzzle', 'feelings.faces', 'feelings.stories', 'feelings.kind', 'wonder.living', 'wonder.float', 'wonder.weather', 'wonder.motion', 'music.beat', 'music.sounds'];
   return { missing: ids.filter(id => !LG_SKILL[id] || !LG_SKILL[id].std || !LG_SKILL[id].levels.length), strands: LG_STRANDS.filter(s => s.explore).map(s => s.id).join(','), total: LG_SKILLS.length };
 });
-check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total === 30, mod.missing.join(','));
+check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total === 31, mod.missing.join(','));
 check('MOD-01 Feelings, Wonder and Music areas on home', mod.strands === 'feelings,wonder,music' && await page.evaluate(() => ['feelings', 'wonder', 'music'].every(s => !!document.querySelector('#home [data-go="strand:' + s + '"]'))));
 
 // MOD-02: echo beats judge the count and the grouping, not exact timing.
