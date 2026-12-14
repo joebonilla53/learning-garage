@@ -68,7 +68,7 @@
 
   // ---------- Home ----------
   function goHome(silent) {
-    clearTimeout(timer); session = null; A.stop();
+    clearTimeout(timer); session = null; A.stop(); if (window.LGRacer) LGRacer.stop();
     applyCloudChild(); applyTheme(); refreshStars();
     LG_STRANDS.forEach(s => {
       const el = $('#strand-' + s.id + ' .meter > div');
@@ -239,6 +239,44 @@
     show('play'); setRoad();
     later(nextQuestion, 1500);
   }
+  // Quest Race (js/racer.js, docs/QUEST-RACE.md): drive a car you own and steer into the right letter, word or number.
+  // Answers are recorded on the quest's skill exactly like practice (first try only), so the dashboard and Trophy Room see them.
+  let quest = null;
+  function openQuest() {
+    clearTimeout(timer); session = null; A.stop();
+    quest = { kind: 'quest', combo: 0, nitro: 0, prizes: [], levelUp: null, t: Date.now() };
+    show('racer'); refreshStars();
+    window.LGRacer.open({
+      state: () => state, speak: t => A.speak(t), tone: (...a) => A.tone(...a), soundOn: () => state.settings.sound !== false,
+      sfx: n => A.sfx[n] && A.sfx[n](), metric,
+      vibrate: ms => { if (navigator.vibrate && state.settings.sound !== false) try { navigator.vibrate(ms); } catch (e) { /* not supported */ } },
+      record(skill, item, ok) {
+        const r = M.record(state, skill, item, ok);
+        if (r.levelUp) quest.levelUp = skill;
+        const b = M.nitro(state, quest, ok);
+        let stars = 0;
+        if (ok) { stars = 1 + b.bonus; quest.prizes.push(...M.addStars(state, stars)); metric('right:' + LG_SKILL[skill].strand); refreshStars(); }
+        metric('skill:' + LG_SKILL[skill].strand);
+        save();
+        return { stars };
+      },
+      done(sum) {
+        const today = M.dayKey();
+        state.quests = (state.quests || []).concat([Object.assign({ t: Date.now(), date: today, secs: Math.round((Date.now() - quest.t) / 1000) }, sum)]).slice(-120);
+        metric('finish:quest'); M.touch(state); save(); refreshStars(); sync(true);
+      },
+      afterRace() {
+        const q2 = quest, milestones = M.takeMilestones();
+        const lvl = () => {
+          if (!q2.levelUp) return checkMissions();
+          const sk = LG_SKILL[q2.levelUp], n = state.skills[q2.levelUp].level; q2.levelUp = null;
+          celebrate('🏆', 'Level up!', kidLabel(sk) + ': ' + sk.levels[n - 1].name, () => checkMissions());
+        };
+        setTimeout(() => showMilestones(milestones, () => { if (q2.prizes.length) return prize(q2.prizes[0], lvl); lvl(); }), 1600);
+      }
+    });
+  }
+
   // Check-up: 4 questions per strand at the child's current levels, first try only, no hints.
   function startCheckup() {
     const plan = [];
@@ -1159,6 +1197,7 @@
     if (go === 'home') goHome(true);
     else if (go === 'drive') startDrive();
     else if (go === 'race') startRace();
+    else if (go === 'quest') openQuest();
     else if (go === 'garage') openGarage();
     else if (go === 'shop') openShop();
     else if (go === 'wash') openWash();
@@ -1180,6 +1219,6 @@
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),
     '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
-    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#grownups': () => openGate('children') };
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#quest': openQuest, '#grownups': () => openGate('children') };
   if (startAt[location.hash]) startAt[location.hash]();
 })();

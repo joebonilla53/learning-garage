@@ -1,0 +1,137 @@
+// Automated checks for Quest Race (js/racer.js, docs/QUEST-RACE.md, REQ RACE-01..10).
+// Run: npm install && npx playwright install chromium && npm test
+// Drives races on a phone-sized screen with the test hooks (LGRacer.debug). Exits non-zero on any failure.
+import { chromium } from 'playwright';
+import http from 'node:http';
+import { readFile, mkdir } from 'node:fs/promises';
+import { extname, join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const server = http.createServer(async (req, res) => {
+  const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
+  if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+  try {
+    const body = await readFile(file);
+    res.writeHead(200, { 'content-type': types[extname(file)] || 'application/octet-stream' });
+    res.end(body);
+  } catch { res.writeHead(404); res.end(); }
+});
+await new Promise(r => server.listen(0, r));
+const base = `http://127.0.0.1:${server.address().port}/`;
+
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push({ name, ok: !!ok });
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail ? '  (' + detail + ')' : ''}`);
+};
+
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
+// Joe judges on an Android phone in Chrome, about 412 x 745.
+const page = await browser.newPage({ viewport: { width: 412, height: 745 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+const errors = [];
+page.on('pageerror', e => errors.push(e.message));
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+const wait = ms => page.waitForTimeout(ms);
+const activeScreen = () => page.$eval('.screen.active', e => e.id);
+await mkdir(join(root, 'test-results'), { recursive: true });
+const shot = (name, fullPage = false) => page.screenshot({ path: join(root, 'test-results', name + '.png'), fullPage });
+
+const D = 'LGRacer.debug';
+const toGate = async (lane) => {   // drive until the current checkpoint is passed, steering to lane('right'|'wrong'|n)
+  for (let k = 0; k < 200; k++) {
+    const r = await page.evaluate(lane => { const d = LGRacer.debug, g = d.game(); if (!g) return 'gone';
+      const before = g.step, tries = g.gate ? g.gate.tries : 0;
+      d.lane(lane === 'right' ? d.rightLane() : lane === 'wrong' ? d.wrongLane() : lane); d.step(0.1);
+      return g.phase === 'done' ? 'done' : (g.step > before || (g.gate && g.gate.tries > tries)) ? 'passed' : ''; }, lane);
+    if (r) return r;
+  }
+  return 'stuck';
+};
+
+await page.goto(base + 'index.html');
+await page.evaluate(() => { localStorage.clear(); });
+await page.reload();
+await page.evaluate(() => { LGApp.updateProfile({ name: 'Racer', theme: 'street' });
+  state.garage.push('street:car:gt-blue'); state.ride = Object.assign({}, LGCars.PRESETS['gt-blue'][0], { paint: 'red', neon: 'blue' }); });
+await page.evaluate(() => document.querySelector('.screen.active [data-go="home"]') ? document.querySelector('.screen.active [data-go="home"]').click() : LGApp && 0);
+check('RACE-01 home has a Quest Race button', await page.isVisible('#questBtn'));
+check('RACE-01 Quest Race button is on the first phone screen, above the menu', await page.evaluate(() => document.getElementById('questBtn').getBoundingClientRect().bottom <= document.getElementById('kidnav').getBoundingClientRect().top));
+await page.click('#questBtn');
+check('RACE-02 pick screen lists the cars the child owns (tuned ride first)', await page.evaluate(() => {
+  const b = [...document.querySelectorAll('#rCars .rcar')]; return b.length === 3 && b[0].textContent.includes('My Skyline') && b.some(x => x.textContent.includes('orange Supra')); }));
+check('RACE-02 locked prize cars are not offered', await page.evaluate(() => !document.querySelector('#rCars').textContent.includes('RX-7')));
+check('RACE-03 every car has a chase picture for every paint', await page.evaluate(async () => {
+  const specs = Object.values(LGCars.PRESETS).map(p => p[0]).concat(Object.keys(LGCars.PAINT).map(paint => ({ shape: 'coupe', paint })));
+  const res = await Promise.all(specs.map(s => fetch(LGRacer.spriteFor(s)).then(r => r.ok)));
+  return res.every(Boolean); }));
+check('RACE-04 a new child gets only quests they are ready for', await page.evaluate(() =>
+  [...document.querySelectorAll('#rQuests .rquest')].map(b => b.dataset.id).every(id => LGModel.isReady(state, id))));
+await shot('quest-pick');
+
+// A race of Letter Hunt: all right first try.
+await page.evaluate(() => { document.querySelector('#rQuests .rquest[data-id="letters.names"]').click(); });
+const stars0 = await page.evaluate(() => state.stars);
+await page.click('#rGo');
+await page.waitForFunction(() => LGRacer.debug.game());
+await wait(600);
+check('RACE-05 race starts with a countdown, no clock', await page.isVisible('#rCount') && !(await page.$('#rHud .clock')));
+await shot('quest-countdown');
+let r = await toGate('right');
+const g1 = await page.evaluate(() => { const g = LGRacer.debug.game(); return { step: g.step, stars: state.stars, rec: (state.skills['letters.names'] || { items: {} }).items }; });
+check('RACE-06 driving into the right sign collects it, records it and pays a star', r === 'passed' && g1.step === 1 && g1.stars === stars0 + 1 && Object.values(g1.rec).some(i => i.s === 1 && i.c === 1));
+// Wrong first: recorded wrong, no star, the checkpoint comes again without the wrong sign.
+await page.evaluate(() => LGRacer.debug.step(1));
+r = await toGate('wrong');
+const g2 = await page.evaluate(() => { const g = LGRacer.debug.game(); return { step: g.step, stars: state.stars, left: g.gate && g.gate.tokens.filter(Boolean).length, tries: g.gate && g.gate.tries }; });
+check('RACE-07 a wrong sign: no star, same checkpoint again with fewer signs', r === 'passed' && g2.step === 1 && g2.stars === stars0 + 1 && g2.left === 2 && g2.tries === 1, JSON.stringify(g2));
+await shot('quest-wrong');
+r = await toGate('right');
+const g3 = await page.evaluate(() => ({ step: LGRacer.debug.game().step, stars: state.stars }));
+check('RACE-07 right on the second try moves on with no star', r === 'passed' && g3.step === 2 && g3.stars === stars0 + 1);
+for (let k = 0; k < 6 && r !== 'done'; k++) { await page.evaluate(() => LGRacer.debug.step(1)); r = await toGate('right'); }
+for (let k = 0; k < 60 && r !== 'done'; k++) r = await page.evaluate(() => { LGRacer.debug.step(0.5); const g = LGRacer.debug.game(); return g && g.phase === 'done' ? 'done' : ''; });
+await wait(1800);
+const fin = await page.evaluate(() => ({ q: state.quests && state.quests[state.quests.length - 1], shown: !document.getElementById('rDone').hidden }));
+check('RACE-08 finish card shows, race saved with place and score', fin.shown && fin.q && fin.q.skill === 'letters.names' && fin.q.n === 6 && fin.q.c === 5 && fin.q.place === 1, JSON.stringify(fin.q));
+await shot('quest-finish');
+await page.evaluate(() => { document.getElementById('celebrate').hidden = true; document.getElementById('milestone').hidden = true; });
+
+// Place comes only from answers: all wrong first try = 3rd.
+await page.evaluate(() => { document.querySelector('#rDone [data-go="quest"]').click(); });
+await page.evaluate(() => { const b = document.querySelector('#rQuests .rquest[data-id="letters.names"]'); if (b) b.click(); });
+await page.click('#rGo');
+await page.waitForFunction(() => LGRacer.debug.game() && LGRacer.debug.game().phase === 'count');
+r = '';
+for (let k = 0; k < 14 && r !== 'done'; k++) { r = await toGate('wrong'); if (r !== 'done') r = await toGate('right'); await page.evaluate(() => LGRacer.debug.step(1)); }
+for (let k = 0; k < 60 && r !== 'done'; k++) r = await page.evaluate(() => { LGRacer.debug.step(0.5); const g = LGRacer.debug.game(); return g && g.phase === 'done' ? 'done' : ''; });
+const last = await page.evaluate(() => state.quests[state.quests.length - 1]);
+check('RACE-09 no first-try answers = 3rd place and no stars', last.c === 0 && last.place === 3 && last.stars === 0, JSON.stringify(last));
+await page.evaluate(() => { document.getElementById('celebrate').hidden = true; document.getElementById('milestone').hidden = true; });
+
+// Spell It: three words, each recorded once.
+await page.evaluate(() => { state.skills['letters.sounds'] = { level: 2, recent: [], items: {} }; document.querySelector('[data-go="home"]').click(); });
+await page.click('#questBtn');
+check('RACE-10 Spell It opens once letter sounds reach level 2', await page.evaluate(() => !!document.querySelector('#rQuests .rquest[data-id="words.spell"]')));
+await page.evaluate(() => document.querySelector('#rQuests .rquest[data-id="words.spell"]').click());
+await page.click('#rGo');
+await page.waitForFunction(() => LGRacer.debug.game());
+r = '';
+for (let k = 0; k < 14 && r !== 'done'; k++) { r = await toGate('right'); if (k === 1) await shot('quest-spell'); await page.evaluate(() => LGRacer.debug.step(1)); }
+for (let k = 0; k < 60 && r !== 'done'; k++) r = await page.evaluate(() => { LGRacer.debug.step(0.5); const g = LGRacer.debug.game(); return g && g.phase === 'done' ? 'done' : ''; });
+const sp = await page.evaluate(() => ({ q: state.quests[state.quests.length - 1], sk: state.skills['words.spell'] }));
+check('RACE-10 a spelled word is one answer on words.spell', sp.q.skill === 'words.spell' && sp.q.n === 3 && sp.q.c === 3 && Object.keys(sp.sk.items).length === 3, JSON.stringify(sp.q));
+check('RACE-10 parents see the new skill with its standard', await page.evaluate(() => LG_SKILL['words.spell'].std.includes('L.K.2d')));
+await page.evaluate(() => { document.getElementById('celebrate').hidden = true; document.getElementById('milestone').hidden = true; });
+await page.click('#rDone [data-go="home"]');
+check('RACE: home stops the race', await page.evaluate(() => !LGRacer.debug.game() && document.querySelector('.screen.active').id === 'home'));
+check('RACE: progress survives a merge', await page.evaluate(() => LGModel.merge(state, JSON.parse(JSON.stringify(Object.assign({}, state, { quests: [] })))).quests.length === state.quests.length));
+check('RACE: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+
+await browser.close();
+server.close();
+const nFailed = results.filter(r => !r.ok).length;
+console.log(`\n${results.length - nFailed} of ${results.length} quest race checks passed`);
+process.exit(nFailed ? 1 : 0);

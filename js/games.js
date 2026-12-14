@@ -188,6 +188,17 @@
         options: opts.map(w => opt(w, picTile(w), 'pic3')), answer: item, cols: 3,
         praise: item.split('').join(', ') + '. ' + item + '! You read it!', hint: 'Sound it out: ' + item.split('').join(', ') + '.' };
     },
+    // Standard-screen version of the spelling quest: one sound is missing; the Quest Race builds the whole word.
+    'words.spell'(item) {
+      const at = Math.floor(Math.random() * item.length), ans = item[at].toUpperCase();
+      const pos = at === 0 ? 'starts with' : at === item.length - 1 ? 'ends with' : 'has in the middle';
+      const pool = 'ABCDEFGHIJLMNOPRSTUVW'.split('').filter(l => l !== ans && !(SAME_SOUND.includes(l) && SAME_SOUND.includes(ans)));
+      const others = at === 1 ? pickN(['A', 'E', 'I', 'O', 'U'].filter(v => v !== ans), 3) : pickN(pool, 3);
+      return { say: item + '. Which letter does ' + item + ' ' + (at === 1 ? 'have in the middle' : pos.replace('s with', ' with')) + '?', prompt: 'Fill in the word',
+        visual: '<div class="bigq">' + PIC[item] + '</div><div class="bigq word">' + item.split('').map((c, i) => '<span>' + (i === at ? '_' : c) + '</span>').join('') + '</div>',
+        options: shuffle([ans, ...others]).map(l => opt(l, '<b>' + l.toLowerCase() + '</b>', 'letter')), answer: ans,
+        praise: item.split('').join(', ') + '. ' + item + '!', hint: 'Say it slowly: ' + item + '.' };
+    },
     'numbers.count'(item, p) {
       const n = +item, [emoji, name] = pick(theme(p).things);
       return { mode: 'count', n, say: 'How many ' + name + '? Tap each one and count!', prompt: 'Tap each one to count!', emoji, name,

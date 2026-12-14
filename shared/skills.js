@@ -62,6 +62,13 @@
       levels: [{ name: 'Short a', items: ['cat','hat','bat','rat','map','van','can','pan','bag','cap'] },
                { name: 'Short i and o', items: ['pig','six','lip','pin','bin','dog','fox','box','pot','hot'] },
                { name: 'Short e and u', items: ['bed','hen','pen','net','web','ten','leg','bus','sun','bug','cup','nut','tub'] }] },
+    // Quest Race spelling quest (docs/QUEST-RACE.md): hears a picture word and builds it sound by sound.
+    { id: 'words.spell', domain: 'literacy', strand: 'words', label: 'Spell short words', icon: '✏️', std: 'L.K.2d, RF.K.2d, RF.K.3a',
+      desc: 'Hears a short picture word, splits it into its sounds and picks the letter for each one, first to last ("cat" = c, a, t). Counted right only when every letter is right on the first try.',
+      prereq: ['letters.sounds', 2],
+      levels: [{ name: 'Short a', items: ['cat','hat','map','van','can','bag','cap','jam'] },
+               { name: 'Short i and o', items: ['pig','pin','lip','six','dog','fox','box','pot','mop'] },
+               { name: 'Short e and u', items: ['pen','hen','ten','bed','net','sun','bus','bug','cup','nut'] }] },
 
     // ---------- Numbers ----------
     { id: 'numbers.count', domain: 'math', strand: 'numbers', label: 'Counting things', icon: '🔢', std: 'K.CC.4, K.CC.5',
