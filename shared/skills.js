@@ -62,6 +62,13 @@
       levels: [{ name: 'Short a', items: ['cat','hat','bat','rat','map','van','can','pan','bag','cap'] },
                { name: 'Short i and o', items: ['pig','six','lip','pin','bin','dog','fox','box','pot','hot'] },
                { name: 'Short e and u', items: ['bed','hen','pen','net','web','ten','leg','bus','sun','bug','cup','nut','tub'] }] },
+    // Quest Race spelling quest (docs/QUEST-RACE.md): hears a picture word and builds it sound by sound.
+    { id: 'words.spell', domain: 'literacy', strand: 'words', label: 'Spell short words', icon: '✏️', std: 'L.K.2d, RF.K.2d, RF.K.3a',
+      desc: 'Hears a short picture word, splits it into its sounds and picks the letter for each one, first to last ("cat" = c, a, t). Counted right only when every letter is right on the first try.',
+      prereq: ['letters.sounds', 2],
+      levels: [{ name: 'Short a', items: ['cat','hat','map','van','can','bag','cap','jam'] },
+               { name: 'Short i and o', items: ['pig','pin','lip','six','dog','fox','box','pot','mop'] },
+               { name: 'Short e and u', items: ['pen','hen','ten','bed','net','sun','bus','bug','cup','nut'] }] },
 
     // ---------- Numbers ----------
     { id: 'numbers.count', domain: 'math', strand: 'numbers', label: 'Counting things', icon: '🔢', std: 'K.CC.4, K.CC.5',
@@ -138,9 +145,9 @@
       levels: [{ name: 'Name the weather', items: ['sunny','rainy','snowy','cloudy','windy','stormy'] },
                { name: 'Get ready for it', items: ['w-sunny','w-rainy','w-snowy','w-hot','w-cold','w-stormy'] }] },
     { id: 'wonder.motion', domain: 'science', strand: 'wonder', label: 'Ramps and roads', icon: '🛞', std: 'NGSS K-PS2-1, K-PS2-2',
-      desc: 'Predicts how a car moves: pull brings it close, a wall stops it, a steeper ramp goes faster, a bumpy road slows it.',
+      desc: 'Predicts how a car moves: pull brings it close, a wall stops it, a car rolls down a steeper ramp faster, a bumpy road slows it.',
       levels: [{ name: 'Pull and stop', items: ['pull','wall'] },
-               { name: 'Ramps and roads', items: ['steep','gentle','bumpy'] }] },
+               { name: 'Ramps and roads', items: ['steep','bumpy'] }] },
 
     // ---------- Music (beat and listening; beat keeping is linked to reading readiness) ----------
     { id: 'music.beat', domain: 'arts', strand: 'music', label: 'Echo beats', icon: '🥁', std: 'NCAS MU:Pr4.2.K, MU:Re7.2.K; steady beat',

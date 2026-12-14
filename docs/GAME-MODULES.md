@@ -29,7 +29,7 @@ This builds on the project's Research Source of Truth (REQ ids STD, COMP, CHAR, 
 | Module | Skills (ids) | What the child does | Standard |
 |---|---|---|---|
 | 💛 Feelings | `feelings.faces`, `feelings.stories`, `feelings.kind` | Find the face for a feeling; hear a short story and pick how you'd feel; pick a kind or calm choice (help, breathe, share, take turns, say sorry) | Head Start ELOF social-emotional; CASEL |
-| 🔬 Wonder | `wonder.living`, `wonder.float`, `wonder.weather`, `wonder.motion` | Living or not (with tricky ones: robot, fire, seed); predict sink or float, then watch it splash in; name the weather and pick what you need; predict how a car moves (bigger push, steeper ramp, wall, bumpy road) using the child's own car in the Street theme | NGSS K-LS1-1, K-ESS2-1, K-ESS3-2, K-PS2-1, K-PS2-2 |
+| 🔬 Wonder | `wonder.living`, `wonder.float`, `wonder.weather`, `wonder.motion` | Living or not (with tricky ones: robot, fire, seed); predict sink or float, then watch it splash in; name the weather and pick what you need; predict how a car moves (pull toward you, wall, car rolling down a steep vs gentle ramp, bumpy road) using the child's own car in the Street theme | NGSS K-LS1-1, K-ESS2-1, K-ESS3-2, K-PS2-1, K-PS2-2 |
 | 🥁 Music | `music.beat`, `music.sounds` | Echo beats: the drum plays 2 to 4 beats, then groups like "boom boom, boom"; the child taps it back on a big drum (a wheel in the Street theme). Sound detective: high or low, up or down, fast or slow, loud or soft | NCAS music K; steady beat |
 | 🧩 Puzzle pieces | `shapes.puzzle` (in Numbers & shapes) | Pick the piece that fits the hole; level 2 needs turning it in your head | K.G.4, K.G.6; spatial reasoning |
 
@@ -74,3 +74,11 @@ Existing checks updated: every game (now 29) plays and records answers; drive co
 - Co-play cards: "Do it together" prompts after a Feelings or Music game (Four Pillars: social interaction).
 - Drag-to-fit puzzles and a free-play "beat maker" that rewards nothing, just for fun.
 - Spanish audio (COMP-10).
+
+## Ramps and roads redo (MOT-01..04, 2026-12-13)
+Joe flagged that "Which ramp makes the car go faster?" drew the car going UP the ramp (where steeper is slower) and the car fell off the card after the answer; he also found the arrow pictures and the steep/gentle twin questions redundant.
+- MOT-01 No arrows. Every card is one drawing: push = child behind the car, pull = child holding a rope, wall = brick wall, roads = asphalt vs grass. The "gentle ramp is slower" twin question is gone; level 2 is `steep`, `bumpy`.
+- MOT-02 The ramp question says both cars roll down. Both boards are the same length; the steep one is propped on three blocks, the gentle one on one (the classic kindergarten ramp test: higher start = faster roll, goes farther).
+- MOT-03 The car starts at the top of the ramp, nose downhill. Scenes keep a 5:3 box so slopes and car tilt match.
+- MOT-04 On the right answer the car rolls along the drawing and stops inside the card. For the ramp and road questions both cards roll so the child sees the steep car (or smooth road car) go farther.
+Tests: tests/modules.mjs (MOT-01..04).

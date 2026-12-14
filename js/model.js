@@ -475,6 +475,7 @@
     out.drives = union(a.drives, b.drives).slice(-120);
     out.races = union(a.races, b.races);
     out.checkups = union(a.checkups, b.checkups);
+    if (a.quests || b.quests) out.quests = union(a.quests, b.quests).slice(-120);
     out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
     // Trophy Room: stickers already celebrated, and proud moments sent to grown-ups (js/trophies.js).
     if (typeof window !== 'undefined' && window.LGTrophies) window.LGTrophies.mergeInto(out, a, b);
