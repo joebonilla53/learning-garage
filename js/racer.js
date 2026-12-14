@@ -711,7 +711,7 @@
     rightLane: () => { const g = game; if (!g || !g.gate) return -1; const ans = g.gate.step.word ? g.gate.step.answer : g.gate.step.q.answer; return g.gate.tokens.findIndex(t => t && t.key === ans); },
     wrongLane: () => { const g = game; if (!g || !g.gate) return -1; const ans = g.gate.step.word ? g.gate.step.answer : g.gate.step.q.answer; return g.gate.tokens.findIndex(t => t && t.key !== ans); },
     hold: false,
-    step: sec => { debug.hold = true; for (let k = 0; k < sec * 30 && game; k++) { if (game.phase === 'count') { clearTimeout(game.cd); game.phase = 'race'; el.count.hidden = true; nextGate(true); } update(1 / 30); } if (game) paint(performance.now() / 1000); },
+    step: (sec, draw = true) => { debug.hold = true; for (let k = 0; k < sec * 30 && game; k++) { if (game.phase === 'count') { clearTimeout(game.cd); game.phase = 'race'; el.count.hidden = true; nextGate(true); } update(1 / 30); } if (game && draw) paint(performance.now() / 1000); },
     start
   };
   window.LGRacer = { open, stop, QUESTS, ownedCars, questChoices, spriteFor, debug };

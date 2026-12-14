@@ -184,7 +184,7 @@ else {
   check('RACE-11 the 3D road and cars are drawn', lit > 40, lit + ' colours');
   let r = '';
   for (let k = 0; k < 400 && r !== 'done'; k++) r = await p3.evaluate(() => { const d = LGRacer.debug, g = d.game(); if (!g) return 'done';
-    d.lane(d.rightLane()); d.step(0.2); return g.phase === 'done' ? 'done' : ''; });
+    d.lane(d.rightLane()); d.step(0.2, false); return g.phase === 'done' ? 'done' : ''; });   // no 3D frame per step: software WebGL on CI is slow
   await p3.waitForTimeout(400);
   check('RACE-11 a 3D race finishes and saves the quest', r === 'done' && await p3.evaluate(() => (state.quests || []).length === 1));
   await p3.screenshot({ path: join(root, 'test-results', 'quest-3d.png') });
