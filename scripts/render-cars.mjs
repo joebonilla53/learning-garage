@@ -14,15 +14,18 @@ const models = process.argv[2];
 if (!models) { console.error('Give the folder with the unzipped models.'); process.exit(1); }
 const only = process.argv[3] ? new RegExp(process.argv[3]) : null;
 
-// Paint colours must match LGCars.PAINT keys in js/cars.js.
-const PAINT = { orange: '#ff7a00', black: '#1c1d22', blue: '#1f5fd6', red: '#d81b2a', white: '#eef1f5', silver: '#a9b2bd', lime: '#7cdb1e',
+// Paint colours must match LGCars.PAINT keys in js/cars.js (silver is a shade darker here so it reads as silver, not white).
+const PAINT = { orange: '#ff7a00', black: '#1c1d22', blue: '#1f5fd6', red: '#d81b2a', white: '#eef1f5', silver: '#8b939d', lime: '#7cdb1e',
   yellow: '#ffc400', purple: '#7b2ff0', pink: '#ff3d9a', teal: '#00b3a4', gold: '#c9a227' };
 // pm = which material is the paint; hue = the paint's hue when it is baked into one texture (recoloured in the shader).
+// gm = grey remaps inside a one-texture car (glass, wheels, trim); mats = per-material fixes. Both keep black trim,
+// tinted glass and darker wheels so light paints (white, silver) don't turn the whole car one flat colour.
+const GUN = { color: '#3b3f45', metalness: 0.85, roughness: 0.35 };
 const CARS = {
-  supra: { m: 'supra_mk4_mikefarrant', pm: 'Mk4', hue: 0, ref: 0.2 },
-  r34: { m: 'r34_valvetin', rot: 180, pm: 'Scene', hue: 240, ref: 0.1 },
-  rx7: { m: 'rx7fd_lexyc16', pm: '^Material\\.007$' },
-  z350: { m: '350z_blueberry12', pm: '^black_paint$' },
+  supra: { m: 'supra_mk4_mikefarrant', pm: 'Mk4', hue: 0, ref: 0.2, gm: [[0x6a, '#0b0d11'], [0xc5, '#4a4f56'], [0x48, '#121316']] },
+  r34: { m: 'r34_valvetin', rot: 180, pm: 'Scene', hue: 240, ref: 0.1, gm: [[0x66, '#34373c'], [0x48, '#0b0d11']] },
+  rx7: { m: 'rx7fd_lexyc16', pm: '^Material\\.007$', mats: { '^Material\\.014$': GUN } },
+  z350: { m: '350z_blueberry12', pm: '^black_paint$', mats: { '^rims$': { color: '#202328', metalness: 0.6, roughness: 0.45 } } },
   charger: { m: 'charger70_szymonpasterczyk', pm: '^charger70(_main)?$' },
   eclipse: { m: 'eclipse_azura_mk2design', pm: '^Azura_Body$' },
   evo: { m: 'evo9_justgame' },        // rally livery is one texture: original colours only
@@ -46,6 +49,8 @@ for (const [id, c] of Object.entries(CARS)) {
     const page = await browser.newPage({ viewport: { width: 1400, height: 700 } });
     page.on('pageerror', e => console.log('ERR', id, e.message));
     const q = { m: c.m, w: 1400, h: 700, rot: c.rot || 0 };
+    if (c.gm) q.gm = JSON.stringify(c.gm);
+    if (c.mats) q.mats = JSON.stringify(c.mats);
     if (hex) Object.assign(q, { paint: hex, pm: c.pm }, c.hue != null ? { hue: c.hue, ref: c.ref } : {});
     await page.goto(`http://127.0.0.1:${srv.address().port}/render.html?` + new URLSearchParams(q));
     await page.waitForFunction(() => window.ready);
