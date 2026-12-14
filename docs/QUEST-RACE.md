@@ -90,8 +90,11 @@ lean in corners, neon underglow and nitro flames. The road, rails, lamps, trees,
 - `js/race3d.js` builds the scene from the track (`create()` returns render/resize/screenOf/dispose).
 - `js/car3d.js` is the one place for car prep: paint recolour, trim rules (glass dark, wheels gunmetal, grille black),
   Charger wheels and grille, scaling every car to 4.4 m, nose forward, wheels on the ground. New looks or cars go here.
-- `img/race3d/<id>.glb`: phone-sized models (0.2 to 1 MB each, 4.2 MB total), built by
-  `scripts/build-race-models.mjs` (meshopt + 1024 px WebP, names kept). Re-run it when the roster changes.
+- `img/race3d/<id>.glb`: 19 phone-sized models (0.04 to 2 MB each; a race loads 3), built by
+  `scripts/build-race-models.mjs` (meshopt + 1024 px WebP, names kept; the 5 most detailed meshes are simplified 0.05%).
+  Re-run it when the roster changes. The Dec 2026 roster models are zipped in the project files (jdm-cars/models/).
+- Street-racer looks (`spec.look`, from js/cars.js PHOTO looks): movie Charger (black, chrome blower through the hood,
+  open headlights, polished wheels) and street Supra, Skyline and Eclipse (paint + vinyl decal bands drawn in the paint shader).
 - Loading: the Race button shows "Loading cars..." while the three models load (once; then cached by the service worker).
 - Fallback: no WebGL, or any load error, races on the 2D road with the chase pictures (`img/race/`).
   `window.LG_RACE_2D = true` forces 2D (the rule tests use it).

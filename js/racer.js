@@ -319,7 +319,7 @@
       el.go.classList.add('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Loading cars…');
       try {
         r3mod = r3mod || await import(new URL('race3d.js', ME).href);
-        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, neon: (C.NEON[s.neon] || [null])[0] }; };
+        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; };
         r3 = await r3mod.create({ canvas: $('#rGL'), world, W: WORLDS[world], segs, SEG, S: buildSprites.cache[world], L: buildLayers.cache[world],
           cars: [id(car.spec), ...rivals.map(r => Object.assign(id(r.spec), { neon: null }))], base: new URL('../', ME).href,
           playerZ: () => PLAYER_Z, lanes: LANES, startZ: (Math.floor(PLAYER_Z / SEG) + 5) * SEG });

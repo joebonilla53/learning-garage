@@ -197,7 +197,7 @@ export async function create(opts) {
   const blobTex = canvasTex(radial(128, 'rgba(0,0,0,0.55)', 'rgba(0,0,0,0)'));
   async function car(spec) {
     const gl = await loader.loadAsync(opts.base + 'img/race3d/' + spec.id + '.glb');
-    const g = prepare(THREE, gl.scene, spec.id, spec.paint);
+    const g = prepare(THREE, gl.scene, spec.id, spec.paint, spec.look);
     g.traverse(o => { if (o.isMesh) { o.castShadow = true; } });
     const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.4), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false }));
     blob.rotation.x = -Math.PI / 2; blob.position.y = 0.03; g.add(blob);

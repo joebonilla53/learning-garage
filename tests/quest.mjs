@@ -154,9 +154,18 @@ else {
       g.traverse(o => { let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; if (o.isMesh && v) b.union(new T.Box3().setFromObject(o, true)); });
       const s = b.getSize(new T.Vector3());
       out[id] = { len: +s.z.toFixed(2), wid: +s.x.toFixed(2), floor: +b.min.y.toFixed(2) }; }
+    // Street-racer looks: decals compile and draw; the movie Charger gets its blower.
+    const r = new T.WebGLRenderer(), sc = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 50); cam.position.set(0, 2, 8); sc.add(new T.DirectionalLight());
+    for (const [id, look] of [['charger', 'movie'], ['r34', 'street'], ['supra', 'street'], ['eclipse', 'street']]) {
+      const g = C.prepare(T, (await L.loadAsync('img/race3d/' + id + '.glb')).scene, id, null, look); sc.add(g); r.render(sc, cam); sc.remove(g);
+      let blower = 0; g.traverse(o => { if (o.geometry && o.geometry.type === 'CylinderGeometry') blower++; });
+      out[id + '-' + look] = { blower, err: r.info.programs.some(p => p.diagnostics && !p.diagnostics.runnable) }; }
+    r.dispose();
     return out; });
+  const looks = Object.entries(sizes).filter(([k]) => k.includes('-')); looks.forEach(([k]) => delete sizes[k]);
+  check('RACE-11 street-racer looks draw (decals, movie Charger blower)', looks.length === 4 && looks.every(([k, v]) => !v.err && (k === 'charger-movie' ? v.blower > 3 : true)), JSON.stringify(looks));
   const bad = Object.entries(sizes).filter(([, v]) => Math.abs(v.len - 4.4) > 0.05 || v.wid < 1.4 || v.wid > 2.4 || Math.abs(v.floor) > 0.05);
-  check('RACE-11 every 3D car model loads at real size on the ground', Object.keys(sizes).length >= 8 && !bad.length, JSON.stringify(bad.length ? bad : Object.keys(sizes)));
+  check('RACE-11 every 3D car model loads at real size on the ground', Object.keys(sizes).length >= 19 && !bad.length, JSON.stringify(bad.length ? bad : Object.keys(sizes)));
   await p3.evaluate(() => { LGApp.updateProfile({ name: 'Racer', theme: 'street' });
     state.garage.push('street:car:gt-blue'); state.ride = Object.assign({}, LGCars.PRESETS['gt-blue'][0], { paint: 'red', neon: 'blue' });
     document.querySelector('[data-go=home]') && document.querySelector('[data-go=home]').click(); });
