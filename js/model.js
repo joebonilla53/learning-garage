@@ -90,7 +90,7 @@
   // Very new emoji (Emoji 13+) may not draw on older Fire tablets; skip those in collections.
   const NEW_EMOJI = ['🪨','🦭','🪸','🦤'];
   Object.values(THEMES).forEach(t => { t.collect = t.collect.filter(c => !NEW_EMOJI.includes(c[0])); });
-  const STARS_PER_PRIZE = 10;
+  const STARS_PER_PRIZE = 25; // one theme prize (car, animal...) per 25 stars (PACE-03, was 10)
 
   // ---------- Dates ----------
   const pad = n => String(n).padStart(2, '0');
@@ -301,7 +301,7 @@
   // ---------- Pit Crew missions: three small daily goals, a few bonus stars each, no penalty for skipping ----------
   // Picked from the date so every device shows the same three. Progress is read from the day's own counts,
   // so nothing new needs syncing except which ones were already paid out (p.missions).
-  const MISSION_STARS = 2, MISSION_ALL_BONUS = 2, NITRO_EVERY = 5, NITRO_MAX = 3;
+  const MISSION_STARS = 1, MISSION_ALL_BONUS = 2, NITRO_EVERY = 5, NITRO_MAX = 3;
   const STRAND_MISSION = { letters: 'Letters', sounds: 'Sounds', words: 'Words', numbers: 'Numbers', feelings: 'Feelings', wonder: 'Wonder', music: 'Music' };
   function dayHash(key) { let h = 7; for (const ch of key) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h; }
   function strandAnswers(d, strandId) { return Object.entries((d && d.sk) || {}).reduce((a, [id, v]) => a + (SKILL[id] && SKILL[id].strand === strandId ? v[0] : 0), 0); }
@@ -435,6 +435,20 @@
     const out = JSON.parse(JSON.stringify(a));
     const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
+    if (meta.look || a.look || b.look) out.look = Object.assign({}, meta.look || a.look || b.look);
+    // Job Town (docs/JOB-TOWN.md): shifts per job only go up; the shift log is the union of both copies (newest 120).
+    if (a.jobs || b.jobs) {
+      out.jobs = {};
+      [a.jobs || {}, b.jobs || {}].forEach(j => Object.entries(j).forEach(([id, r]) => {
+        const o = out.jobs[id];
+        if (!o || r.shifts > o.shifts) out.jobs[id] = Object.assign({}, r);
+      }));
+    }
+    if (a.jobLog || b.jobLog) {
+      const seen = new Map();
+      [...(a.jobLog || []), ...(b.jobLog || [])].forEach(e => seen.set(e.t + ':' + e.job, e));
+      out.jobLog = [...seen.values()].sort((x, y) => x.t - y.t).slice(-120);
+    }
     // When a grown-up's choices from the parent website (theme, prize plan) were last applied to each copy.
     if (a.themeAt || b.themeAt) out.themeAt = Math.max(a.themeAt || 0, b.themeAt || 0);
     if (a.rewardsPlanAt || b.rewardsPlanAt) out.rewardsPlanAt = Math.max(a.rewardsPlanAt || 0, b.rewardsPlanAt || 0);
@@ -477,6 +491,8 @@
     out.checkups = union(a.checkups, b.checkups);
     if (a.quests || b.quests) out.quests = union(a.quests, b.quests).slice(-120);
     out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
+    // Trophy Room: stickers already celebrated, and proud moments sent to grown-ups (js/trophies.js).
+    if (typeof window !== 'undefined' && window.LGTrophies) window.LGTrophies.mergeInto(out, a, b);
     return out;
   }
 

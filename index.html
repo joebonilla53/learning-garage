@@ -17,6 +17,7 @@
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="tablet.css">
 <link rel="stylesheet" href="shared/editions.css">
+<link rel="stylesheet" href="css/jobs.css">
 <link rel="stylesheet" href="css/racer.css">
 </head>
 <body data-theme="cars">
@@ -30,10 +31,11 @@
   <button class="mascot poke" id="homeMascot" aria-label="Say hi">🚙</button>
   <h1 id="homeTitle">Learning Garage</h1>
   <p class="tagline" id="homeTagline" data-ed-tagline hidden></p>
-  <p class="next-reward" id="nextReward"></p>
+  <button class="next-reward" id="nextReward" data-go="trophies" aria-label="My trophy room"></button>
   <div class="missions" id="missions" aria-label="Today's missions"></div>
   <div class="playrow">
     <button class="btn drive" data-go="drive"><span class="ico">🚦</span> <span id="driveLabel">Today's Drive</span></button>
+    <button class="btn jobtown" id="jobsBtn" data-go="jobs"><span class="jt-pair" aria-hidden="true"><img src="img/jobs/w/firefighter-f-m.webp" alt=""><img src="img/jobs/w/astronaut-m-m.webp" alt=""><img src="img/jobs/w/doctor-f-d.webp" alt=""></span><span class="jt-lbl">Job Town</span></button>
     <button class="btn quest" id="questBtn" data-go="quest"><span class="ico">🏎️</span> Quest Race</button>
   </div>
   <div class="strands">
@@ -75,6 +77,14 @@
   <div id="feedback" class="feedback"></div>
   <div id="opts" class="opts"></div>
   <div id="levelLabel" class="progress"></div>
+</section>
+
+<!-- JOB TOWN: pick a look and a job, then a hands-on shift (docs/JOB-TOWN.md) -->
+<section id="jobs" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1>Job Town</h1>
+  <div class="joblook" id="jobLook"></div>
+  <div class="jobgrid" id="jobGrid"></div>
 </section>
 
 <!-- FINISH -->
@@ -207,10 +217,54 @@
   <p class="mhint">Go show a grown-up! 🎁</p>
   <button class="btn green" id="mOk"><span class="ico">🙌</span> Yay!</button>
 </div>
+<!-- TROPHY ROOM (docs/TROPHY-ROOM.md): stickers for every skill, medals from real mastery, show and send to grown-ups -->
+<section id="trophies" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span class="starbox">⭐ <span class="starCount">0</span></span></div>
+  <h1 id="trophyTitle">My Trophy Room</h1>
+  <button class="tr-hero" id="trHero" aria-label="Hear how many stars I have"></button>
+  <div class="tr-medals" id="trMedals"></div>
+  <div class="tr-actions">
+    <button class="btn green tr-show" id="trShow"><span class="ico">📣</span> Show my grown-up</button>
+    <button class="btn small tr-voice" data-go="voices"><span class="ico">🎙️</span> Buddy voice</button>
+  </div>
+  <div id="trBook" class="tr-book"></div>
+  <div id="trDetail" class="tr-detail" hidden aria-live="polite"><span class="td-ico" id="tdIco"></span><span class="td-body"><b id="tdName"></b><span class="td-dots" id="tdDots"></span></span><button class="td-play" id="tdPlay" aria-label="Play this">▶</button></div>
+  <h2 class="tr-h">🏅 Driver badges</h2>
+  <div id="trBadges" class="tr-badges"></div>
+  <h2 class="tr-h" id="trPrizeH">🎁 Real prizes</h2>
+  <div id="trPrizes" class="tr-prizes"></div>
+  <button class="btn small tr-coll" id="trColl"><span class="ico" id="trCollIco">🚗</span> <span id="trCollLbl">My collection</span></button>
+</section>
+
+<!-- PROUD CARD: big and simple, read aloud, sent to grown-ups when the child is linked to a parent account -->
+<div id="proud" class="proud" hidden role="dialog" aria-label="Show my grown-up">
+  <div class="proud-card">
+    <div class="pc-top">🏆</div>
+    <div class="pc-stars" id="pcStars"></div>
+    <div class="pc-medals" id="pcMedals"></div>
+    <div class="pc-best" id="pcBest"></div>
+    <p class="pc-note" id="pcNote"></p>
+    <div class="pc-btns">
+      <button class="btn green" id="pcSend"><span class="ico">💌</span> <span id="pcSendLbl">Send to my grown-up</span></button>
+      <button class="btn small" id="pcClose"><span class="ico">👍</span> Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- BUDDY VOICES: pick a fun voice; each plays a sample -->
+<section id="voices" class="screen">
+  <div class="topbar"><button class="home-btn" data-go="trophies" aria-label="Back to my trophies">🏆</button><button class="home-btn" data-go="home" aria-label="Home">🏠</button></div>
+  <h1>Buddy voice</h1>
+  <p class="progress">Tap a buddy to hear them!</p>
+  <div class="voice-grid" id="voiceGrid"></div>
+  <p class="progress small" id="voiceNote"></p>
+</section>
+
 <!-- KIDS' MENU: always on screen except during a game and in the grown-ups area (NAV-04). Icons first, for pre-readers. -->
 <nav id="kidnav" class="kidnav" aria-label="Main">
   <button data-go="home" data-for="home"><span class="ico" aria-hidden="true">🏠</span><span class="lbl">Home</span></button>
   <button data-go="drive" data-for="drive"><span class="ico" aria-hidden="true">🚦</span><span class="lbl">Play</span></button>
+  <button data-go="trophies" data-for="trophies" id="navTrophies"><span class="ico" aria-hidden="true">🏅</span><span class="lbl">Trophies</span></button>
   <button data-go="garage" data-for="garage" id="navPrizes"><span class="ico" aria-hidden="true">🏆</span><span class="lbl">Prizes</span></button>
   <button data-go="shop" data-for="shop" id="navShop" hidden><span class="ico" aria-hidden="true">🔧</span><span class="lbl">Shop</span></button>
   <button data-go="profiles" data-for="profiles"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Players</span></button>
@@ -228,8 +282,11 @@
 <script src="shared/skills.js"></script>
 <script src="js/cars.js"></script>
 <script src="js/model.js"></script>
+<script src="js/trophies.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
+<script src="js/jobart.js" onerror="void 0"></script>
+<script src="js/jobs.js"></script>
 <script src="js/fun.js"></script>
 <script src="js/washart.js"></script>
 <script src="js/stories.js"></script>
