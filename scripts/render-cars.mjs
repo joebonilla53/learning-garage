@@ -50,7 +50,7 @@ const CARS = {
   cyber: { m: 'cybertruck_lexyc16' },   // bare steel: stock only
   civic: { m: 'civicfd2_claries' },     // paint is in a texture: stock only
   s15: { m: 's15_sidewalknz' },         // drift livery texture: stock only
-  huracan: { m: 'huracan_sdc', f: 'scene.glb', rot: 270 },   // race livery: stock only
+  huracan: { m: 'huracan_sdc', f: 'scene.glb', rot: 45 },    // race livery: stock only (model sits 45 degrees off its axes)
   willys: { m: 'willys_ranger08', rot: 180 }                  // army jeep: stock only
 };
 
