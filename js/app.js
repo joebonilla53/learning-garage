@@ -48,13 +48,14 @@
     // Story time shows for Bible-story themes, and for any child when the family has Bible stories on.
     const stories = !!S && (bibleOn() || !!t.bible);
     $('#storyBtn').hidden = !stories; $('#home .row3').classList.toggle('four', stories);
-    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = !!t.tuneShop;
+    $('#navShop').hidden = !t.tuneShop; $('#navPrizes').hidden = true; // the Trophy Room holds the collection now
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
     $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'Player');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
+    A.setCharacter(state.settings.voice || 'coach');
   }
   function refreshStars() {
     $$('.starCount').forEach(e => { e.textContent = state.stars; });
@@ -499,11 +500,12 @@
       buddy(q.tries > 1 ? 'proud' : 'cheer');
       if (q.tries > 1) session.comebacks = (session.comebacks || 0) + 1;
       if (navigator.vibrate && state.settings.sound !== false) try { navigator.vibrate(25); } catch (e) { /* not supported */ }
-      const prizes = M.addStars(state, 1 + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
+      // Stars are for first-try answers only (PACE-01): a right answer after a miss earns effort praise, not a star.
+      const prizes = M.addStars(state, (q.tries === 1 ? 1 : 0) + (boost ? boost.bonus : 0)), milestones = M.takeMilestones(); refreshStars();
       if (boost && boost.bonus) nitroBurst();
       // Effort praise (FUN-02): after a miss, praise sticking with it; first try, sometimes name the strategy.
       const effort = q.tries > 1 ? F.praise(q.skill, q.mode, q.tries) : (Math.random() < 0.35 ? F.praise(q.skill, q.mode, 1) : '');
-      fb.textContent = '⭐ ' + (q.tries === 1 ? pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort);
+      fb.textContent = q.tries === 1 ? '⭐ ' + pick(['Yes!', 'Great!', 'You got it!', 'Super!']) : '💪 ' + effort;
       fb.className = 'feedback good';
       A.speak((q.tries > 1 ? effort + ' ' : effort ? effort + ' ' : Math.random() < 0.3 ? pick(theme().cheers) + ' ' : '') + q.praise);
       if (q.parts) clapParts();
@@ -679,6 +681,8 @@
       setTimeout(step, 500);
     }
     if (rc.effort && s.kind === 'drive') setTimeout(() => A.speak(rc.effort), 2200);
+    // A cheer a grown-up recorded on this device (VOICE-04), after the effort line, only on the finish screen.
+    if (s.kind === 'drive') setTimeout(() => { if (document.body.dataset.screen === 'finish') A.playCheer(); }, 5200);
   }
 
   // ---------- Job Town (docs/JOB-TOWN.md): pick a look and a job, then play a 5-task shift ----------
@@ -957,6 +961,114 @@
     });
     show('garage');
     A.speak('Your ' + t.place + '!');
+  }
+
+  // ---------- Trophy Room (docs/TROPHY-ROOM.md, TROPHY-01..06) ----------
+  // One sticker per skill. The sticker is found by playing; bronze, silver and gold come only from items the child
+  // recalled on separate days (mastery), so medals can't be farmed in one sitting. Nothing is ever taken away.
+  const T = window.LGTrophies;
+  const MEDAL_WORD = ['', '', 'bronze', 'silver', 'gold'];
+  function stickerHtml(x, fresh) {
+    const pct = x.total ? Math.round(x.mastered / x.total * 100) : 0;
+    return '<button class="stk t' + x.tier + (fresh ? ' fresh' : '') + '" data-stk="' + x.id + '" style="--pct:' + pct + '" aria-label="' + esc(kidLabel(LG_SKILL[x.id] || x)) + ', ' + (x.tier >= 2 ? MEDAL_WORD[x.tier] + ' medal' : x.tier ? 'found' : 'not found yet') + '">' +
+      '<span class="stk-ring" aria-hidden="true"></span><span class="stk-ico" aria-hidden="true">' + (x.tier ? x.icon : '❔') + '</span>' +
+      (x.medal ? '<span class="stk-medal" aria-hidden="true">' + x.medal + '</span>' : '') + (fresh ? '<span class="stk-new" aria-hidden="true">NEW</span>' : '') + '</button>';
+  }
+  function openTrophies() {
+    if (!T) return openGarage();
+    const t = theme(), sh = T.shelf(state), fresh = T.upgrades(state), freshIds = new Set(fresh.map(x => x.id));
+    const nx = M.nextReward(state), got = Math.round((M.REWARD_STEP - nx.left) / M.REWARD_STEP * 100);
+    $('#trophyTitle').textContent = state.name ? state.name + "'s Trophies" : 'My Trophies';
+    $('#trHero').innerHTML = '<span class="trh-stars">⭐ ' + state.stars + '</span>' +
+      '<span class="trh-road" aria-hidden="true"><i style="width:' + got + '%"></i><span class="trh-car" style="left:' + got + '%">' + art(t.mover) + '</span><span class="trh-gift">🎁</span></span>' +
+      '<span class="trh-goal">' + nx.left + ' more ⭐ for <b>' + esc(nx.prize) + '</b></span>';
+    const medal = (ico, n, word) => '<button class="trm" data-say="' + n + ' ' + word + '"><span>' + ico + '</span><b>' + n + '</b></button>';
+    $('#trMedals').innerHTML = medal('🥇', sh.gold, 'gold') + medal('🥈', sh.silver - sh.gold, 'silver') + medal('🥉', sh.bronze - sh.silver, 'bronze') + medal('🌟', sh.found, 'stickers found');
+    $('#trBook').innerHTML = sh.groups.map(g => '<section class="tr-page" style="--sc:' + (g.color || '#888') + '"><h2><span aria-hidden="true">' + g.icon + '</span> ' + esc(g.label) +
+      ' <small>' + g.stickers.filter(x => x.tier >= 2).length + '/' + g.stickers.length + '</small></h2><div class="stks">' + g.stickers.map(x => stickerHtml(x, freshIds.has(x.id))).join('') + '</div></section>').join('');
+    // Driver badges: earned every 100 stars; the ones still ahead show as outlines.
+    $('#trBadges').innerHTML = M.BADGES.map((b, i) => { const at = (i + 1) * M.REWARD_STEP, have = state.stars >= at;
+      return '<button class="trb' + (have ? '' : ' locked') + '" data-say="' + (have ? esc(b[0]) + '!' : at + ' stars for ' + esc(b[0])) + '"><span>' + (have ? b[1] : '🔒') + '</span><small>' + (have ? esc(b[0]) : at + ' ⭐') + '</small></button>'; }).join('');
+    const earned = (state.earned || []).slice().reverse();
+    $('#trPrizes').innerHTML = earned.length ? earned.map(e => '<div class="trp' + (e.given ? ' given' : '') + '"><span class="trp-at">' + e.at + ' ⭐</span><span class="trp-nm">' + esc(e.prize) + '</span><span class="trp-st">' + (e.given ? '✅' : '🎁') + '</span></div>').join('')
+      : '<p class="progress">Your first real prize comes at ' + M.REWARD_STEP + ' stars!</p>';
+    const have = state.garage.filter(g => g.startsWith(state.theme + ':')).length;
+    $('#trCollIco').innerHTML = art(t.mover); $('#trCollLbl').textContent = 'My ' + t.place + ' · ' + have;
+    $('#trColl').dataset.go = t.tuneShop ? 'shop' : 'garage';
+    $('#trDetail').hidden = true;
+    $$('#trBook .stk').forEach(b => { b.onclick = () => stickerTap(b.dataset.stk, b); });
+    $$('#trophies [data-say]').forEach(b => { b.onclick = () => { A.sfx.tap(); A.speak(b.dataset.say); }; });
+    $('#trHero').onclick = () => { A.sfx.tick(); A.speak('You have ' + state.stars + ' stars! ' + nx.left + ' more for ' + nx.prize + '!'); };
+    $('#trShow').onclick = openProud;
+    show('trophies');
+    metric('trophies');
+    if (fresh.length) {
+      // Celebrate what's new since last time, best first, then remember it so it only happens once.
+      const top = fresh[0], word = top.tier >= 2 ? MEDAL_WORD[top.tier] + ' medal' : 'new sticker';
+      T.markSeen(state); M.touch(state); save(); sync();
+      A.sfx.sparkle();
+      A.speak('Wow! ' + (fresh.length > 1 ? fresh.length + ' new! ' : '') + 'A ' + word + ' for ' + kidLabel(LG_SKILL[top.id] || top) + '!');
+      const el = $('#trBook [data-stk="' + top.id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); confetti(el); }
+      if (top.tier >= 2) setTimeout(() => { if (document.body.dataset.screen === 'trophies') A.playCheer(); }, 3800);
+    } else A.speak(T.sayShelf(sh));
+  }
+  function stickerTap(id, el) {
+    const sk = LG_SKILL[id]; if (!sk) return;
+    const x = T.sticker(state, sk);
+    el.classList.remove('zoom'); void el.offsetWidth; el.classList.add('zoom');
+    A.sfx.pop(); A.speak(T.saySticker(x, kidLabel(sk)));
+    $('#tdIco').textContent = x.tier ? x.icon : '❔';
+    $('#tdName').textContent = kidLabel(sk) + (x.medal ? ' ' + x.medal : '');
+    // One dot per thing to learn in this skill: filled = knows it for sure (mastered), half = learning.
+    const st = state.skills[id] || { items: {} };
+    $('#tdDots').innerHTML = M.allItems(sk).map(i => { const it = st.items[i]; const c = !it || !it.s ? '' : (it.b || 0) >= T.MASTERED ? ' on' : ' half'; return '<i class="' + c + '"></i>'; }).join('');
+    const ready = M.isReady(state, id) && !quietNow();
+    $('#tdPlay').hidden = !ready;
+    $('#tdPlay').onclick = () => startPractice(id);
+    $('#trDetail').hidden = false;
+  }
+  // "Show my grown-up": a big, simple card read aloud. Linked to a parent account, it is also sent (privately,
+  // inside the child's synced progress) to the parent website as a proud moment.
+  function openProud() {
+    const sh = T.shelf(state), o = $('#proud'), linked = !!state.cloudId;
+    const best = sh.stickers.filter(x => x.tier >= 2).sort((a, b) => b.tier - a.tier || b.mastered - a.mastered).slice(0, 3);
+    $('#pcStars').textContent = '⭐ ' + state.stars;
+    $('#pcMedals').innerHTML = [['🥇', sh.gold], ['🥈', sh.silver - sh.gold], ['🥉', sh.bronze - sh.silver], ['🌟', sh.found]].map(m => '<span><i>' + m[0] + '</i><b>' + m[1] + '</b></span>').join('');
+    $('#pcBest').innerHTML = best.map(x => '<span class="pc-stk t' + x.tier + '">' + x.icon + '<small>' + x.medal + '</small></span>').join('');
+    $('#pcNote').textContent = linked ? '' : 'Ask a grown-up to sign in under Grown-ups to send this to their phone.';
+    $('#pcSend').hidden = !linked; $('#pcSendLbl').textContent = 'Send to my grown-up'; $('#pcSend').disabled = false;
+    o.hidden = false;
+    A.sfx.fanfare();
+    const words = 'Look what I did! ' + T.sayShelf(sh) + (best.length ? ' My best: ' + best.map(x => kidLabel(LG_SKILL[x.id] || x)).join(', ') + '!' : '');
+    setTimeout(() => A.speak(words), 500);
+    $('#pcClose').onclick = () => { o.hidden = true; A.stop(); };
+    $('#pcSend').onclick = () => {
+      const m = T.addProud(state);
+      M.touch(state); save(); sync(true);
+      $('#pcSend').disabled = true; $('#pcSendLbl').textContent = 'Sent! 💌';
+      A.sfx.sparkle(); A.speak('Sent! Your grown-up will see it.');
+      metric('proud:sent');
+    };
+  }
+
+  // ---------- Buddy voices (VOICE-01..04) ----------
+  function openVoices() {
+    const cur = A.character();
+    $('#voiceGrid').innerHTML = A.CHARACTERS.map(c => '<button class="vbtn' + (c.id === cur ? ' on' : '') + '" data-voice="' + c.id + '" aria-pressed="' + (c.id === cur) + '"><span class="vico">' + c.icon + '</span><span class="vnm">' + esc(c.name) + '</span></button>').join('') +
+      '<button class="vbtn grown" id="vGrown" hidden><span class="vico">💛</span><span class="vnm">My grown-up</span></button>';
+    A.clips().then(l => { const b = $('#vGrown'); if (b && l.length) { b.hidden = false; b.onclick = () => { A.sfx.tap(); A.playCheer(); }; } });
+    const best = A.voices()[0];
+    $('#voiceNote').textContent = best && best.quality < 3 ? 'Grown-ups: Settings › Voice lists the best voices on this device.' : '';
+    $$('#voiceGrid [data-voice]').forEach(b => {
+      b.onclick = () => {
+        state.settings.voice = b.dataset.voice; A.setCharacter(b.dataset.voice); state.metaAt = Date.now(); M.touch(state); save();
+        $$('#voiceGrid [data-voice]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
+        b.classList.remove('zoom'); void b.offsetWidth; b.classList.add('zoom');
+        A.preview(b.dataset.voice);
+      };
+    });
+    show('voices');
+    A.speak('Pick a buddy voice!');
   }
 
   // ---------- Tune Shop (Street racers theme): spend street cash on paint, wheels, wings, neon, vinyl, stance ----------
@@ -1253,7 +1365,7 @@
       const st = M.skillState(state, t.skill);
       q = J.make(taskId, item, state, st.level); q.tries = 0; q.locked = false; window.Q = q; render();
     },
-    openShop, tapDrum, startPractice, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
+    openShop, tapDrum, startPractice, openTrophies, openVoices, openProud, openWash, scrub: el => scrub(el), openStories, openStory, get story() { return story; },
     get state() { return state; }, get store() { return store; }, save, applyTheme, goHome, refreshStars,
     addProfile, removeProfile, switchProfile, updateProfile, openParent, startCheckup, linkCloudChild, autoLink, playAccountChild, pullCloud, sync,
     renameProfile(id, name) {
@@ -1298,6 +1410,8 @@
     else if (go === 'race') startRace();
     else if (go === 'quest') openQuest();
     else if (go === 'garage') openGarage();
+    else if (go === 'trophies') openTrophies();
+    else if (go === 'voices') openVoices();
     else if (go === 'shop') openShop();
     else if (go === 'wash') openWash();
     else if (go === 'jobs') openJobs();
@@ -1319,6 +1433,6 @@
   const startAt = { '#drive': startDrive, '#words': () => startPractice('words.sight'), '#count': () => startPractice('numbers.count'),
     '#letters': () => startPractice('letters.sounds'),
     '#feelings': () => startPractice('feelings.faces'), '#wonder': () => startPractice('wonder.float'), '#beat': () => startPractice('music.beat'),
-    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#quest': openQuest, '#grownups': () => openGate('children') };
+    '#sounds': () => startPractice('music.sounds'), '#puzzle': () => startPractice('shapes.puzzle'), '#motion': () => startPractice('wonder.motion'), '#test': startRace, '#wash': openWash, '#stories': openStories, '#race': startRace, '#quest': openQuest, '#grownups': () => openGate('children'), '#trophies': openTrophies, '#voices': openVoices };
   if (startAt[location.hash]) startAt[location.hash]();
 })();

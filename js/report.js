@@ -254,8 +254,8 @@
   function rewards(p, app) {
     const earned = (p.earned || []).slice().sort((a, b) => a.at - b.at), waiting = earned.filter(e => !e.given), given = earned.filter(e => e.given);
     const nx = M.nextReward(p), plan = M.rewardPlan(p);
-    let h = '<div class="card2"><h3>How rewards work</h3><p class="small">Every correct answer earns a star. Every <b>' + M.REWARD_STEP + ' stars</b> your child gets a big celebration on screen and is told to come and show you, and it lands here for you to hand over.' +
-      ' Around ' + M.REWARD_STEP + ' stars is roughly a week of daily play.</p>';
+    let h = '<div class="card2"><h3>How rewards work</h3><p class="small">A star is earned for each answer right <b>on the first try</b> (a right answer after a miss gets praise, not a star). Every <b>' + M.REWARD_STEP + ' stars</b> your child gets a big celebration on screen and is told to come and show you, and it lands here for you to hand over.' +
+      ' Around ' + M.REWARD_STEP + ' stars is about a week of one Today\'s Drive a day.</p>';
     h += '<p><b>Next:</b> ' + esc(nx.prize) + ' at ' + nx.at + ' ⭐ (' + nx.left + ' to go)</p>' + meter((M.REWARD_STEP - nx.left) / M.REWARD_STEP, '#f9a825') + '</div>';
     h += '<div class="card2"><h3>Waiting to be given</h3>' + (waiting.length ? waiting.map(e => '<div class="kidrow"><span>🎁 <b>' + esc(e.prize) + '</b> <span class="muted small">' + e.at + ' stars · ' + new Date(e.t).toLocaleDateString() + '</span></span>' +
       (app ? '<button class="pbtn" data-given="' + e.at + '">Mark as given</button>' : '') + '</div>').join('') : '<p class="muted small">Nothing waiting. Nice job keeping up!</p>') + '</div>';
@@ -268,11 +268,53 @@
         '<button class="pbtn ghost" data-act="rwAdd">Add a special prize</button></div>' +
         '<div class="row"><button class="pbtn" data-act="rwSave">Save prizes</button><button class="pbtn ghost" data-act="rwDefault">Use suggested prizes</button></div><p id="rwMsg" class="small"></p></div>';
     }
-    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every 10 stars still wins a theme prize.</li></ul></div>';
+    if (window.LGTrophies) h += '<div class="card2" id="trophyCard"><h3>🏆 Trophy Room: learning objectives</h3>' + (app ? '<div class="row"><button class="pbtn" data-act="trShare">Share trophy picture</button><span class="small muted">No name or photo on it. Sent only where you choose.</span></div>' : '') + LGTrophies.objectivesHtml(p) + '</div>';
+    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every ' + M.STARS_PER_PRIZE + ' stars wins a theme prize (a car, animal...).</li><li>Trophy Room medals come only from mastery: see below.</li></ul></div>';
     return h;
   }
   function tierRow(at, pr) {
     return '<div class="row tier"><input class="rwAt" type="number" min="100" step="100" value="' + esc(at) + '" aria-label="Stars"> <span class="muted small">stars</span><input class="rwPrize" maxlength="40" value="' + esc(pr) + '" aria-label="Prize"><button class="pbtn ghost danger" data-act="rwDel">✕</button></div>';
+  }
+
+  // ---------- Voice (docs/TROPHY-ROOM.md VOICE-01..04): best device voice, buddy voice, recorded grown-up cheers ----------
+  function voiceCard(p) {
+    const A = window.LGAudio; if (!A || !A.voices) return '';
+    const list = A.voices(), picked = A.pickedName(), using = A.voice();
+    const tag = v => v.quality === 3 ? ' ✨ natural' : v.quality === 2 ? ' · good' : '';
+    const ch = A.CHARACTERS.find(c => c.id === (p.settings.voice || 'coach')) || A.CHARACTERS[0];
+    let h = '<div class="card2" id="voiceCard"><details' + (sessionStorage.getItem('lgVoiceOpen') ? ' open' : '') + '><summary><h3 style="display:inline">Voice</h3> <span class="small muted">' + ch.icon + ' ' + esc(ch.name) + ' · ' + esc(using || 'device voice') + '</span></summary>';
+    h += '<p class="small">The app speaks with this device\'s own voices. The ones marked ✨ natural sound most like a real person (Edge, newer Android and Chromebooks have them; on iPad add an "Enhanced" or "Premium" voice in Settings › Accessibility › Spoken Content). Natural voices on Edge and Android need the internet.</p>';
+    h += '<label class="fld">Voice on this device<select id="voicePick"><option value="">Best available (now: ' + esc(using || 'none found') + ')</option>' +
+      list.slice(0, 40).map(v => '<option value="' + esc(v.name) + '"' + (v.name === picked ? ' selected' : '') + '>' + esc(v.name) + tag(v) + '</option>').join('') + '</select></label>';
+    h += '<div class="fld">Buddy voice <span class="muted small">(the child can change it in the Trophy Room)</span><div class="seg">' + A.CHARACTERS.map(c => '<button data-buddyvoice="' + c.id + '" class="' + ((p.settings.voice || 'coach') === c.id ? 'on' : '') + '">' + c.icon + ' ' + esc(c.name) + '</button>').join('') + '</div></div>';
+    h += '<div class="fld">Grown-up cheers <span class="muted small">(up to ' + A.MAX_CLIPS + ' clips of 5 seconds, e.g. "Way to go, buddy! I\'m so proud of you!". Played at the finish line and for new medals. Saved on this device only, never uploaded.)</span>' +
+      '<div class="row"><button class="pbtn" data-act="recCheer" id="recBtn">🎙️ Record a cheer</button><span class="small" id="recMsg" aria-live="polite"></span></div><div id="clipList" class="row"></div></div>';
+    return h + '</details></div>';
+  }
+  function wireVoice(el, app, again) {
+    const A = window.LGAudio; if (!A || !A.voices || !el.querySelector('#voiceCard')) return;
+    const msg = t => { const m = el.querySelector('#recMsg'); if (m) m.textContent = t; };
+    const listClips = () => A.clips().then(l => {
+      const box = el.querySelector('#clipList'); if (!box) return;
+      box.innerHTML = l.map((c, i) => '<button class="pbtn ghost" data-clipplay="' + c.t + '">▶ Cheer ' + (i + 1) + '</button><button class="pbtn ghost danger" data-clipdel="' + c.t + '" aria-label="Delete cheer ' + (i + 1) + '">✕</button>').join('');
+      box.querySelectorAll('[data-clipplay]').forEach(b => { b.onclick = () => { const c = l.find(x => String(x.t) === b.dataset.clipplay); if (c) A.playBlob(c.blob); }; });
+      box.querySelectorAll('[data-clipdel]').forEach(b => { b.onclick = () => A.deleteClip(+b.dataset.clipdel).then(listClips); });
+    });
+    listClips();
+    const det = el.querySelector('#voiceCard details');
+    det.ontoggle = () => { try { if (det.open) sessionStorage.setItem('lgVoiceOpen', '1'); else sessionStorage.removeItem('lgVoiceOpen'); } catch (e) {} };
+    const pick = el.querySelector('#voicePick');
+    pick.onchange = () => { A.setVoiceName(pick.value); A.speak('Hi! This is how I sound.'); };
+    el.querySelectorAll('[data-buddyvoice]').forEach(b => { b.onclick = () => { app.state.settings.voice = b.dataset.buddyvoice; A.setCharacter(b.dataset.buddyvoice); app.updateProfile({}); A.preview(b.dataset.buddyvoice); again(); }; });
+    const rb = el.querySelector('#recBtn');
+    rb.onclick = async () => {
+      if (rb.dataset.rec) { delete rb.dataset.rec; rb.textContent = '🎙️ Record a cheer'; const c = await A.stopRecording(); msg(c ? 'Saved.' : 'Nothing was recorded.'); listClips(); return; }
+      try {
+        const ms = await A.startRecording();
+        rb.dataset.rec = '1'; rb.textContent = '⏹ Stop'; msg('Recording… (up to ' + Math.round(ms / 1000) + ' seconds)');
+        setTimeout(async () => { if (rb.dataset.rec) { delete rb.dataset.rec; rb.textContent = '🎙️ Record a cheer'; const c = await A.stopRecording(); msg(c ? 'Saved.' : ''); listClips(); } }, ms + 200);
+      } catch (e) { msg((e && e.message) || 'Could not use the microphone.'); }
+    };
   }
 
   function settings(p, app) {
@@ -287,6 +329,7 @@
     h += '<div class="fld">Daily session length' + ((p.cloudSettings || {}).session_minutes ? ' <span class="muted small">(set to ' + p.cloudSettings.session_minutes + ' min on the parent website)</span>' : '') + '<div class="seg">' + [['short', 'Short (~5 min)'], ['normal', 'Normal (~10 min)'], ['long', 'Long (~15 min)']].map(([k, l]) => '<button data-len="' + k + '" class="' + (len === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Voice speed<div class="seg">' + [[0.7, 'Slow'], [0.85, 'Normal'], [1, 'Quick']].map(([k, l]) => '<button data-rate="' + k + '" class="' + ((p.settings.rate || 0.85) === k ? 'on' : '') + '">' + l + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Sound effects<div class="seg"><button data-sound="1" class="' + (p.settings.sound !== false ? 'on' : '') + '">On</button><button data-sound="0" class="' + (p.settings.sound === false ? 'on' : '') + '">Off</button></div></div></div>';
+    h += voiceCard(p);
     h += '<div class="card2"><h3>Children on this tablet</h3><p class="small">' + Object.keys(store.profiles).length + ' on this tablet. Add, rename, reset or remove a child in the Children tab.</p><button class="pbtn ghost" data-tab="children">Manage children</button></div>';
     const E = window.LGEdition;
     if (E) {
@@ -421,6 +464,8 @@
     on('[data-verse]', b => { window.LGEdition.setVerse(b.dataset.verse === '1'); again(); });
     on('[data-bible]', b => { window.LGEdition.setBibleStories(b.dataset.bible === '1'); app.applyTheme(); again(); });
     on('[data-sound]', b => { app.state.settings.sound = b.dataset.sound === '1'; app.updateProfile({}); again(); });
+    wireVoice(el, app, again);
+    on('[data-act="trShare"]', () => { const st = getComputedStyle(document.documentElement); LGTrophies.shareCard(app.state, { bg1: st.getPropertyValue('--bg1').trim(), bg2: st.getPropertyValue('--bg2').trim() }); });
     on('[data-act="add"]', () => { const n = el.querySelector('#newKid').value.trim().slice(0, 20); if (!n) return; app.addProfile(n, 'cars'); app.applyTheme(); again('children'); });
     on('[data-act="export"]', () => {
       const blob = new Blob([JSON.stringify(app.state, null, 1)], { type: 'application/json' });
