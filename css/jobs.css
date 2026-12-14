@@ -2,6 +2,7 @@
 
 /* ---------- Home: Today's Drive, Quest Race and Job Town in one row (racer.css sets the base) ---------- */
 body #home .playrow { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+body #home .playrow .btn, body #home .playrow .btn.drive { margin: 0; }
 body #home .playrow .btn { flex-direction: column; justify-content: center; text-align: center; gap: 2px; padding: 6px 4px; }
 body #home .playrow .btn.drive, body #home .playrow .btn.quest, body #home .btn.jobtown { font-size: clamp(.95rem, 3.9vw, 1.5rem); min-height: 96px; }
 .btn.jobtown { color: #fff; border: 0; background: linear-gradient(135deg, #ffb300, #e65100); }
@@ -11,12 +12,18 @@ body #home .playrow .btn.drive, body #home .playrow .btn.quest, body #home .btn.
 .btn.jobtown .jt-lbl { line-height: 1.05; }
 @media (max-height: 760px) {
   body #home .playrow .btn.drive, body #home .playrow .btn.quest, body #home .btn.jobtown { min-height: 66px; padding: 4px; }
-  body #home .btn.jobtown .jt-pair img { width: 30px; height: 30px; margin: 0 -6px; }
-  body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 36px; height: 36px; }
+  body #home .btn.jobtown .jt-pair img { width: 26px; height: 26px; margin: 0 -5px; }
+  body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 30px; height: 30px; }
+  body #home .playrow .btn .ico { font-size: 1.4rem; line-height: 1; }
+  body #home .playrow .btn { line-height: 1; }
 }
 @media (max-height: 680px) {
   body #home .playrow .btn.drive, body #home .playrow .btn.quest, body #home .btn.jobtown { min-height: 54px; font-size: 1rem; }
   body #home .btn.jobtown .jt-pair img:nth-child(3) { display:none; }
+  body #home .playrow .btn .ico { font-size: 1.15rem; }
+  body #home .playrow .btn.quest { white-space: nowrap; font-size: .95rem; }
+  body #home .btn.jobtown .jt-pair img { width: 24px; height: 24px; margin: 0 -3px; }
+  body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 28px; height: 28px; }
 }
 
 /* ---------- Job picker ---------- */
