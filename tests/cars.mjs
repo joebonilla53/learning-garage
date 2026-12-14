@@ -58,7 +58,7 @@ check('cars: chase sprites load for every preset', await page.evaluate(async () 
 
 check('cars: new kid machines are in the reward pool', await page.evaluate(() => {
   const names = LGModel.THEMES.street.collect.map(c => c[1]);
-  const need = ['fire truck', 'school bus', 'monster truck', 'ice cream truck', 'tow truck'];
+  const need = ['fire truck', 'school bus', 'mega truck', 'ice cream truck', 'tow truck'];
   return need.every(n => names.some(l => l.includes(n.split(' ')[0])));
 }));
 

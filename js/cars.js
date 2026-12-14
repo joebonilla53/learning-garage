@@ -176,7 +176,7 @@
   SHAPES.racer = Object.assign({}, SHAPES.exotic, { name: 'Race car', wing: 'lip' });
   SHAPES.tow = Object.assign({}, SHAPES.muscle, { name: 'Tow truck', wing: 'none' });
   SHAPES.icecream = Object.assign({}, SHAPES.lowrider, { name: 'Ice cream truck', wing: 'none' });
-  SHAPES.monster = Object.assign({}, SHAPES.muscle, { name: 'Monster truck', wing: 'none', tire: [74, 74], H: 148, sill: 26 });
+  SHAPES.mega = Object.assign({}, SHAPES.muscle, { name: 'Mega truck', wing: 'none', tire: [74, 74], H: 148, sill: 26 });
   SHAPES.bus = Object.assign({}, SHAPES.muscle, { name: 'School bus', wing: 'none', L: 575, H: 150, axles: [108, 445], sill: 24 });
 
   // ---------- Real 3D cars ----------
@@ -197,7 +197,7 @@
   const CHASE = {
     pickup: { file: 'charger', paints: true }, fire: { file: 'charger', paints: true }, police: { file: 'r34', paints: true },
     ambulance: { file: 'evo', paints: false }, taxi: { file: 'supra', paints: true }, racer: { file: 'eclipse', paints: true },
-    tow: { file: 'charger', paints: true }, icecream: { file: 'ae86', paints: false }, monster: { file: 'charger', paints: true },
+    tow: { file: 'charger', paints: true }, icecream: { file: 'ae86', paints: false }, mega: { file: 'charger', paints: true },
     bus: { file: 'charger', paints: true }, drift: { file: 'z350', paints: true }, wrx: { file: 'evo', paints: false },
     lowrider: { file: 'charger', paints: true }, muscle: { file: 'charger', paints: true }, exotic: { file: 'eclipse', paints: true },
     rally: { file: 'evo', paints: false }, coupe: { file: 'supra', paints: true }, gt: { file: 'r34', paints: true },
@@ -260,8 +260,8 @@
     'police-white': [P('police', 'white', 'black'), 'police interceptor'],
     'police-blue': [P('police', 'blue', 'black'), 'blue patrol car'],
     'racer-lime': [P('racer', 'lime', 'black', { wing: 'gt' }), 'lime race car'],
-    'monster-black': [P('monster', 'black', 'silver'), 'black monster truck'],
-    'monster-red': [P('monster', 'red', 'black'), 'red monster truck'],
+    'mega-black': [P('mega', 'black', 'silver'), 'black mega truck'],
+    'mega-red': [P('mega', 'red', 'black'), 'red mega truck'],
     'bus-yellow': [P('bus', 'yellow', 'black'), 'yellow school bus'],
     'bus-orange': [P('bus', 'orange', 'black'), 'orange school bus'],
     'tow-orange': [P('tow', 'orange', 'silver'), 'orange tow truck'],
