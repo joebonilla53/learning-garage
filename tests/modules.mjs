@@ -31,6 +31,8 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 // Fire HD 10 in portrait is about 800 x 1280 CSS pixels.
 const page = await browser.newPage({ viewport: { width: 800, height: 1280 }, reducedMotion: 'reduce' });
+// Job Town hands-on tasks (tests/jobs.mjs) off here: these checks drive the plain question form.
+await page.addInitScript(() => { window.LG_NO_HANDS_ON = true; });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -50,7 +52,7 @@ const mod = await page.evaluate(() => {
   const ids = ['shapes.puzzle', 'feelings.faces', 'feelings.stories', 'feelings.kind', 'wonder.living', 'wonder.float', 'wonder.weather', 'wonder.motion', 'music.beat', 'music.sounds'];
   return { missing: ids.filter(id => !LG_SKILL[id] || !LG_SKILL[id].std || !LG_SKILL[id].levels.length), strands: LG_STRANDS.filter(s => s.explore).map(s => s.id).join(','), total: LG_SKILLS.length };
 });
-check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total === 30, mod.missing.join(','));
+check('MOD-01 ten new skills, each with a standard', mod.missing.length === 0 && mod.total === 31, mod.missing.join(','));
 check('MOD-01 Feelings, Wonder and Music areas on home', mod.strands === 'feelings,wonder,music' && await page.evaluate(() => ['feelings', 'wonder', 'music'].every(s => !!document.querySelector('#home [data-go="strand:' + s + '"]'))));
 
 // MOD-02: echo beats judge the count and the grouping, not exact timing.
@@ -89,7 +91,7 @@ const jobs = await page.evaluate(() => {
   return { same: a === b, n: list.length, paid: r1 && r1.paid.length, all: r1 && r1.all, gained: mid - before, again: r2, merged: m.missions.done.length, dayMissions: p.days[day].missions };
 });
 check('MOD-04 missions: three a day, the same on every device', jobs.same && jobs.n === 3, JSON.stringify(jobs));
-check('MOD-04 missions: each pays 2 stars once, plus 2 for all three', jobs.paid === 3 && jobs.all && jobs.gained === 3 * 2 + 2 && jobs.again === null && jobs.dayMissions === 3, JSON.stringify(jobs));
+check('MOD-04 missions: each pays 1 star once (PACE-02), plus 2 for all three', jobs.paid === 3 && jobs.all && jobs.gained === 3 * 1 + 2 && jobs.again === null && jobs.dayMissions === 3, JSON.stringify(jobs));
 check('MOD-04 missions: merge keeps payouts from both copies', jobs.merged === 4, JSON.stringify(jobs));
 check('MOD-04 home shows three mission chips', await page.evaluate(() => { LGApp.goHome(true); return document.querySelectorAll('#missions .mission').length === 3; }));
 // PHN-02 (docs/HOME-PHONE.md): each job chip has a word and an "x/y" count, not just an icon and an empty bar.

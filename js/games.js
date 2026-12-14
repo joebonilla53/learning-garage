@@ -523,10 +523,13 @@
     }
   });
 
+  // Body and health is played hands-on only (Job Town doctor and nurse tasks, js/jobs.js), also in check-ups.
+  MAKERS['wonder.body'] = (item, p, level) => window.LGJobs.make(window.LGJobs.CARE[item] ? 'nurse.care' : 'doctor.body', item, p, level);
+
   function make(skillId, item, p, level) {
     const q = MAKERS[skillId](item, p, level);
     q.skill = skillId; q.item = item;
     return q;
   }
-  window.LGGames = { make, PIC, KEYWORD, shuffle, pick, pickN, rand, esc, beatTimes, beatMatches, playSound, BEAT_MS };
+  window.LGGames = { make, MAKERS, PIC, STARTS, LIVING, FLOAT, WEATHER, FACE, COLORS, KEYWORD, shuffle, pick, pickN, rand, esc, beatTimes, beatMatches, playSound, BEAT_MS };
 })();

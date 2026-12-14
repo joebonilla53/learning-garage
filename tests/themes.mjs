@@ -29,6 +29,8 @@ const check = (name, ok, detail = '') => {
 
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage({ viewport: { width: 800, height: 1280 }, reducedMotion: 'reduce' });
+// Job Town hands-on tasks (tests/jobs.mjs) off here: these checks drive the plain question form.
+await page.addInitScript(() => { window.LG_NO_HANDS_ON = true; });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
