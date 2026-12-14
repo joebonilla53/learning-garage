@@ -1,14 +1,15 @@
 /* Quest Race (js/racer.js, docs/QUEST-RACE.md): home button, car + quest pick, race HUD, finish card. */
 
-/* Home: Today's Drive and Quest Race side by side. */
-#home .playrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 640px; margin: 10px auto; }
+/* Home: Today's Drive on top, Job Town + Quest Race side by side (docs/JOB-TOWN.md + QUEST-RACE.md). */
+#home .playrow { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 640px; margin: 8px auto; }
 #home .playrow .btn { margin: 0; width: 100%; white-space: normal; line-height: 1.05; padding: 8px 10px; gap: 8px; }
-body #home .playrow .btn.drive, #home .btn.quest { font-size: clamp(1.05rem, 4.6vw, 1.7rem); white-space: normal; min-height: 110px; }
-body #home .playrow .btn .ico { font-size: 1.9rem; }
+body #home .playrow .btn.drive { grid-column: 1 / -1; font-size: clamp(1.05rem, 4.6vw, 1.55rem); min-height: 72px; }
+body #home .playrow .btn.jobtown, body #home .playrow .btn.quest { min-height: 58px; font-size: clamp(.95rem, 4vw, 1.35rem); padding: 6px 8px; }
+body #home .playrow .btn .ico { font-size: 1.7rem; }
 #home .btn.quest { color: #fff; border: 0;
   background: linear-gradient(135deg, #00b8d4, #3d1a8c 70%); box-shadow: 0 7px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,229,255,.35); }
-#home .btn.quest .ico { font-size: 2.2rem; }
-@media (max-height: 760px) { body #home .playrow { margin: 6px auto; } body #home .playrow .btn.drive, body #home .playrow .btn.quest { min-height: 58px; padding: 4px 8px; } body #home .playrow .btn .ico { font-size: 1.5rem; } }
+#home .btn.quest .ico { font-size: 1.9rem; }
+@media (max-height: 760px) { body #home .playrow { margin: 6px auto; gap: 6px; } body #home .playrow .btn.drive { min-height: 52px; padding: 4px 8px; } body #home .playrow .btn.jobtown, body #home .playrow .btn.quest { min-height: 48px; } body #home .playrow .btn .ico { font-size: 1.45rem; } }
 
 /* Pick screen */
 #racer { padding: 0; }
@@ -89,4 +90,24 @@ body #home .playrow .btn .ico { font-size: 1.9rem; }
 #racer .rd-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
 #racer .rd-btns .btn { min-height: 64px; font-size: 1.3rem; padding: 0 20px; }
 body[data-screen="racer"] #kidnav { display: none; }
-@media (max-height: 680px) { body #home .playrow { margin: 4px auto; gap: 8px; } body #home .playrow .btn.drive, body #home .playrow .btn.quest { min-height: 50px; font-size: 1.05rem; } body #home .playrow .btn .ico { font-size: 1.3rem; } }
+@media (max-height: 680px) { body #home .playrow { margin: 4px auto; gap: 6px; } body #home .playrow .btn.drive, body #home .playrow .btn.jobtown, body #home .playrow .btn.quest { min-height: 46px; font-size: 1.05rem; } body #home .playrow .btn .ico { font-size: 1.3rem; } body #home .btn.jobtown .jt-pair img { width: 28px; height: 28px; } body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 32px; height: 32px; } }
+body #home .btn.jobtown { flex-direction: row; gap: 6px; min-height: 0; }
+body #home .btn.jobtown .jt-pair img { width: 36px; height: 36px; margin: 0 -6px; }
+body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 42px; height: 42px; }
+body #home .btn.jobtown .jt-pair img:nth-child(3) { display: none; }
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) {
+  body #home .playrow { margin: 4px auto; gap: 5px; }
+  body #home .playrow .btn.drive { min-height: 48px; margin: 0; font-size: 1.2rem; padding: 4px 8px; }
+  body #home .playrow .btn.jobtown, body #home .playrow .btn.quest { min-height: 44px; font-size: .9rem; }
+  body #home .playrow .btn .ico { font-size: 1.35rem; }
+  body #home .btn.jobtown .jt-pair img { width: 26px; height: 26px; }
+  body #home .btn.jobtown .jt-pair img:nth-child(2) { width: 30px; height: 30px; }
+}
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 680px) {
+  body #home .playrow .btn.drive { min-height: 42px; }
+  body #home .playrow .btn.jobtown, body #home .playrow .btn.quest { min-height: 38px; font-size: .85rem; }
+  body #home .strands.explore { margin-top: 6px; gap: 6px; }
+  body #home .row3 { margin-top: 6px; }
+  body .missions { padding: 4px 6px 5px; margin: 0; }
+  body .missions .mission { min-height: 38px; }
+}
