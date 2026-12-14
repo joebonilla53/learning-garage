@@ -167,6 +167,17 @@
       markers: [], mirror: [355, 92], mirrorChrome: true, handles: [[252, 84]], exhaust: [16, 18],
       deck: [5, 110, 87.5], roof: [196, 222, 121], door: [238, 358] }
   };
+  // Kid-friendly street machines (same SVG pipeline as the sports cars above).
+  SHAPES.pickup = Object.assign({}, SHAPES.muscle, { name: 'Pickup truck', wing: 'none' });
+  SHAPES.fire = Object.assign({}, SHAPES.rally, { name: 'Fire truck', wing: 'gt' });
+  SHAPES.police = Object.assign({}, SHAPES.gt, { name: 'Police car', wing: 'gt' });
+  SHAPES.ambulance = Object.assign({}, SHAPES.rally, { name: 'Ambulance', wing: 'gt' });
+  SHAPES.taxi = Object.assign({}, SHAPES.drift, { name: 'Taxi cab', wing: 'lip' });
+  SHAPES.racer = Object.assign({}, SHAPES.exotic, { name: 'Race car', wing: 'lip' });
+  SHAPES.tow = Object.assign({}, SHAPES.muscle, { name: 'Tow truck', wing: 'none' });
+  SHAPES.icecream = Object.assign({}, SHAPES.lowrider, { name: 'Ice cream truck', wing: 'none' });
+  SHAPES.mega = Object.assign({}, SHAPES.muscle, { name: 'Mega truck', wing: 'none', tire: [74, 74], H: 148, sill: 26 });
+  SHAPES.bus = Object.assign({}, SHAPES.muscle, { name: 'School bus', wing: 'none', L: 575, H: 150, axles: [108, 445], sill: 24 });
 
   // ---------- Real 3D cars ----------
   // Studio renders of Joe's Sketchfab 3D models (CC BY 4.0, credits in img/cars/credits.html), made by
@@ -182,6 +193,22 @@
     rally: { file: 'evo', name: 'Lancer Evolution', paints: false, wing: 'gt' },
     hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof' }
   };
+  // Quest Race chase renders for drawn-only shapes (side view stays SVG; race uses the nearest 3D model).
+  const CHASE = {
+    pickup: { file: 'charger', paints: true }, fire: { file: 'charger', paints: true }, police: { file: 'r34', paints: true },
+    ambulance: { file: 'evo', paints: false }, taxi: { file: 'supra', paints: true }, racer: { file: 'eclipse', paints: true },
+    tow: { file: 'charger', paints: true }, icecream: { file: 'ae86', paints: false }, mega: { file: 'charger', paints: true },
+    bus: { file: 'charger', paints: true }, drift: { file: 'z350', paints: true }, wrx: { file: 'evo', paints: false },
+    lowrider: { file: 'charger', paints: true }, muscle: { file: 'charger', paints: true }, exotic: { file: 'eclipse', paints: true },
+    rally: { file: 'evo', paints: false }, coupe: { file: 'supra', paints: true }, gt: { file: 'r34', paints: true },
+    rotary: { file: 'rx7', paints: true }, hatch: { file: 'ae86', paints: false }
+  };
+  function raceSprite(spec) {
+    const s = Object.assign({}, STARTER, spec || {}), ph = PHOTO[s.shape], ch = CHASE[s.shape];
+    const file = ph ? ph.file : ch ? ch.file : PHOTO.coupe.file;
+    const paints = ph ? ph.paints : ch ? ch.paints : PHOTO.coupe.paints;
+    return 'img/race/' + file + '-' + (paints ? (PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp';
+  }
   const IMG_BASE = (document.currentScript && document.currentScript.src || '').replace(/js\/cars\.js(\?.*)?$/, '') || '';
   const photoSrc = s => { const ph = PHOTO[s.shape]; return IMG_BASE + 'img/cars/' + ph.file + '-' + (ph.paints ? (PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp'; };
 
@@ -226,7 +253,27 @@
     'coupe-black': [P('coupe', 'black', 'silver', { neon: 'purple' }), 'midnight Supra with neon'],
     'exotic-red': [P('eclipse', 'red', 'silver'), 'red Eclipse'],
     'hatch-orange': [P('z350', 'orange', 'silver'), 'orange 350Z'],
-    'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R']
+    'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R'],
+    'pickup-red': [P('pickup', 'red', 'black'), 'red pickup truck'],
+    'pickup-silver': [P('pickup', 'silver', 'chrome'), 'silver farm pickup'],
+    'fire-red': [P('fire', 'red', 'silver', { vinyl: 'checker' }), 'red fire truck'],
+    'police-white': [P('police', 'white', 'black'), 'police interceptor'],
+    'police-blue': [P('police', 'blue', 'black'), 'blue patrol car'],
+    'racer-lime': [P('racer', 'lime', 'black', { wing: 'gt' }), 'lime race car'],
+    'mega-black': [P('mega', 'black', 'silver'), 'black mega truck'],
+    'mega-red': [P('mega', 'red', 'black'), 'red mega truck'],
+    'bus-yellow': [P('bus', 'yellow', 'black'), 'yellow school bus'],
+    'bus-orange': [P('bus', 'orange', 'black'), 'orange school bus'],
+    'tow-orange': [P('tow', 'orange', 'silver'), 'orange tow truck'],
+    'icecream-pink': [P('icecream', 'pink', 'white', { vinyl: 'checker' }), 'pink ice cream truck'],
+    'ambulance-white': [P('ambulance', 'white', 'silver'), 'white ambulance'],
+    'taxi-yellow': [P('taxi', 'yellow', 'silver'), 'yellow taxi cab'],
+    'drift-blue': [P('drift', 'blue', 'silver', { wing: 'duck' }), 'blue slide car'],
+    'wrx-gold': [P('wrx', 'orange', 'gold'), 'gold rally wagon'],
+    'lowrider-teal': [P('lowrider', 'teal', 'chrome', { stance: 'low' }), 'teal lowrider'],
+    'muscle-silver': [P('muscle', 'silver', 'chrome'), 'silver muscle machine'],
+    'exotic-pearl': [P('exotic', 'white', 'silver', { wing: 'lip' }), 'pearl white supercar'],
+    'coupe-pink': [P('coupe', 'pink', 'silver', { neon: 'pink' }), 'pink speed coupe']
   };
 
 
@@ -522,6 +569,6 @@
   ];
   const CASH_PER_STAR = 100;
 
-  window.LGCars = { SHAPES, PHOTO, photoSrc, PAINT, RIMS, WINGS, NEON, VINYL, STANCE, PRESETS, SHOP, STARTER, CASH_PER_STAR, render, art, isCar,
+  window.LGCars = { SHAPES, PHOTO, CHASE, photoSrc, raceSprite, PAINT, RIMS, WINGS, NEON, VINYL, STANCE, PRESETS, SHOP, STARTER, CASH_PER_STAR, render, art, isCar,
     setRide(spec) { ride = Object.assign({}, STARTER, spec || {}); }, getRide: () => Object.assign({}, ride) };
 })();
