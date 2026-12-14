@@ -82,6 +82,8 @@ await page.click('.stab[data-tab="neon"]'); await page.click('#shopGrid .part[da
 await page.click('.stab[data-tab="rims"]'); await page.click('#shopGrid .part[data-part="gold"]');
 await page.click('.stab[data-tab="vinyl"]'); await page.click('#shopGrid .part[data-part="stripes"]');
 check('street: neon, rims and vinyl fitted', await page.evaluate(() => state.ride.neon === 'blue' && state.ride.rims === 'gold' && state.ride.vinyl === 'stripes'));
+const goldHex = await page.evaluate(() => LGCars.RIMS.gold[0]);
+check('street: gold rims show on the shop car picture', (await page.$eval('#shopCar svg', el => el.outerHTML)).includes(goldHex));
 await shot('street-shop-tuned');
 await page.click('.stab[data-tab="cars"]');
 check('street: un-won cars are locked silhouettes', await page.evaluate(() => document.querySelectorAll('#shopGrid .part.locked').length === 20 - 1 - state.garage.filter(g => g.startsWith('street:')).length));
