@@ -770,6 +770,109 @@ body .washbay { background:
   .tabs button { padding: 12px 12px; font-size: .95rem; }
 }
 
+/* ---------- Trophy Room (docs/TROPHY-ROOM.md) ---------- */
+button.next-reward { display:flex; background:none; border:none; color: rgba(255,255,255,.9); font-family: inherit; line-height: inherit; width: 100%; cursor: pointer; padding: 0; }
+#trophies h1 { font-size: 2rem; margin: 0 0 8px; }
+.tr-hero { display:flex; flex-direction:column; align-items:center; gap: 8px; width:100%; border:none; color:#fff; font-family:inherit; cursor:pointer;
+  background: rgba(0,0,0,.22); border-radius: 26px; padding: 14px 16px 12px; }
+.trh-stars { font-size: 2.6rem; font-weight: 900; color: #ffd54f; text-shadow: 0 3px 0 rgba(0,0,0,.3); line-height: 1; }
+.trh-road { position: relative; display:block; width: 100%; height: 18px; border-radius: 10px; background: rgba(255,255,255,.14); margin: 26px 0 4px; }
+.trh-road i { display:block; height:100%; border-radius: 10px; background: linear-gradient(90deg, #ffd54f, #ffb300); }
+.trh-car { position:absolute; top: -22px; transform: translateX(-50%); font-size: 2rem; line-height: 1; width: 52px; }
+.trh-car svg { width: 52px; height: auto; display:block; }
+.trh-gift { position:absolute; right: -6px; top: -12px; font-size: 1.8rem; }
+.trh-goal { font-size: 1.05rem; font-weight: 800; } .trh-goal b { color: #ffd54f; }
+.tr-medals { display:grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.trm { border:none; border-radius: 20px; background: rgba(255,255,255,.12); color:#fff; font-family: inherit; padding: 8px 4px; display:flex; flex-direction:column; align-items:center; cursor:pointer; }
+.trm span { font-size: 2.2rem; line-height: 1.1; } .trm b { font-size: 1.5rem; font-weight: 900; }
+.tr-actions { display:grid; grid-template-columns: 2fr 1fr; gap: 10px; align-items: stretch; }
+.tr-actions .btn { margin: 0; min-height: 76px; font-size: 1.25rem; }
+.tr-actions .btn .ico { font-size: 1.9rem; }
+.tr-actions .tr-voice { flex-direction: column; gap: 2px; font-size: 1rem; background: linear-gradient(135deg, #7e57c2, #4527a0); }
+.tr-book { margin-top: 14px; display:flex; flex-direction:column; gap: 12px; }
+.tr-page { background: rgba(255,255,255,.08); border-radius: 24px; padding: 10px 12px 12px; border-top: 6px solid var(--sc); }
+.tr-page h2, .tr-h { font-size: 1.2rem; font-weight: 900; margin: 0 0 8px; display:flex; align-items:center; gap: 8px; }
+.tr-page h2 small { margin-left:auto; font-size: .95rem; opacity: .8; }
+.tr-h { margin: 18px 4px 8px; }
+.stks { display:grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 10px; }
+.stk { position: relative; aspect-ratio: 1; border: none; border-radius: 50%; cursor: pointer; font-family: inherit; padding: 0;
+  background: rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; }
+.stk .stk-ico { font-size: 2.2rem; line-height: 1; filter: grayscale(1); opacity: .45; }
+.stk .stk-ring { position:absolute; inset: 0; border-radius: 50%; border: 3px dashed rgba(255,255,255,.35); }
+.stk.t1, .stk.t2, .stk.t3, .stk.t4 { background: #fff; box-shadow: 0 4px 0 rgba(0,0,0,.25); }
+.stk.t1 .stk-ico, .stk.t2 .stk-ico, .stk.t3 .stk-ico, .stk.t4 .stk-ico { filter:none; opacity: 1; }
+/* The ring fills with real mastery (share of items known for sure). */
+.stk.t1 .stk-ring, .stk.t2 .stk-ring, .stk.t3 .stk-ring, .stk.t4 .stk-ring { inset: -4px; border: none;
+  background: conic-gradient(var(--ring, #4caf50) calc(var(--pct) * 1%), rgba(255,255,255,.25) 0);
+  -webkit-mask: radial-gradient(circle, transparent 62%, #000 63%); mask: radial-gradient(circle, transparent 62%, #000 63%); }
+.stk.t2 { --ring: #cd7f32; } .stk.t3 { --ring: #b0bec5; } .stk.t4 { --ring: #ffc107; box-shadow: 0 0 0 3px #ffd54f, 0 4px 0 rgba(0,0,0,.25), 0 0 18px rgba(255,213,79,.6); }
+.stk-medal { position:absolute; right: -6px; top: -6px; font-size: 1.5rem; line-height: 1; filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); }
+.stk-new { position:absolute; bottom: -8px; left: 50%; transform: translateX(-50%); background: #ff3d00; color:#fff; font-size: .7rem; font-weight: 900; padding: 2px 6px; border-radius: 8px; letter-spacing: .5px; }
+.stk.fresh { animation: stkfresh 1.4s ease-in-out 3; }
+@keyframes stkfresh { 0%,100% { transform: scale(1) rotate(0); } 30% { transform: scale(1.18) rotate(-8deg); } 60% { transform: scale(1.08) rotate(6deg); } }
+.stk.zoom, .vbtn.zoom { animation: zoom .6s; }
+.tr-detail { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 5; display:flex; align-items:center; gap: 12px; margin-top: 10px;
+  background: #fff; color: var(--ink); border-radius: 22px; padding: 10px 12px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.td-ico { font-size: 2.4rem; line-height: 1; }
+.td-body { flex: 1; display:flex; flex-direction:column; gap: 6px; min-width: 0; } .td-body b { font-size: 1.15rem; }
+.td-dots { display:flex; flex-wrap: wrap; gap: 4px; }
+.td-dots i { width: 13px; height: 13px; border-radius: 50%; background: #e0e0e0; }
+.td-dots i.half { background: linear-gradient(90deg, #66bb6a 50%, #e0e0e0 50%); } .td-dots i.on { background: #43a047; }
+.td-play { flex: none; width: 64px; height: 64px; border-radius: 50%; border: none; font-size: 1.8rem; color:#fff; background: linear-gradient(135deg, #66bb6a, #2e7d32); cursor:pointer; box-shadow: 0 4px 0 rgba(0,0,0,.2); }
+.tr-badges { display:grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.trb { border:none; border-radius: 16px; background: rgba(255,255,255,.14); color:#fff; font-family:inherit; padding: 6px 2px; display:flex; flex-direction:column; align-items:center; gap: 2px; cursor:pointer; }
+.trb span { font-size: 1.9rem; line-height: 1.1; } .trb small { font-size: .68rem; font-weight: 800; line-height: 1.1; text-align:center; }
+.trb.locked { opacity: .5; } .trb.locked span { font-size: 1.3rem; padding: 4px 0; }
+.tr-prizes { display:flex; flex-direction:column; gap: 8px; }
+.trp { display:flex; align-items:center; gap: 10px; background: rgba(255,255,255,.12); border-radius: 16px; padding: 10px 14px; font-weight: 800; }
+.trp-at { color:#ffd54f; white-space: nowrap; } .trp-nm { flex: 1; } .trp-st { font-size: 1.4rem; }
+.tr-coll { margin-top: 16px !important; }
+
+/* Proud card ("Show my grown-up") */
+.proud { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.72); display:flex; align-items:center; justify-content:center; padding: 16px; }
+.proud-card { width: min(440px, 100%); max-height: 100%; overflow:auto; background: linear-gradient(160deg, var(--bg1), var(--bg2)); border: 4px solid #ffd54f;
+  border-radius: 32px; padding: 18px 16px; text-align:center; box-shadow: 0 0 40px rgba(255,213,79,.45); animation: popin .4s ease-out; }
+@keyframes popin { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+.pc-top { font-size: 4rem; line-height: 1; animation: drive 3s ease-in-out infinite; }
+.pc-stars { font-size: 3rem; font-weight: 900; color: #ffd54f; margin: 4px 0 10px; text-shadow: 0 3px 0 rgba(0,0,0,.3); }
+.pc-medals { display:grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.pc-medals span { background: rgba(255,255,255,.14); border-radius: 18px; padding: 6px 0; display:flex; flex-direction:column; align-items:center; }
+.pc-medals i { font-style: normal; font-size: 2.2rem; line-height: 1.1; } .pc-medals b { font-size: 1.6rem; font-weight: 900; }
+.pc-best { display:flex; justify-content:center; gap: 12px; margin: 14px 0 6px; min-height: 8px; }
+.pc-stk { position: relative; width: 74px; height: 74px; border-radius: 50%; background:#fff; font-size: 2.4rem; display:flex; align-items:center; justify-content:center; box-shadow: 0 0 0 4px #ffc107; }
+.pc-stk.t2 { box-shadow: 0 0 0 4px #cd7f32; } .pc-stk.t3 { box-shadow: 0 0 0 4px #b0bec5; }
+.pc-stk small { position:absolute; right: -8px; top: -8px; font-size: 1.5rem; }
+.pc-note { font-size: 1rem; font-weight: 700; opacity: .9; margin: 6px 0; }
+.pc-btns .btn { margin: 10px 0 0; min-height: 72px; font-size: 1.3rem; }
+
+/* Buddy voices */
+.voice-grid { display:grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+.vbtn { border:none; border-radius: 26px; background: rgba(255,255,255,.14); color:#fff; font-family: inherit; min-height: 128px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap: 6px; cursor:pointer; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
+.vbtn .vico { font-size: 3.2rem; line-height: 1; } .vbtn .vnm { font-size: 1.15rem; font-weight: 900; }
+.vbtn.on { background: #fff; color: var(--ink); box-shadow: 0 0 0 4px #ffd54f, 0 5px 0 rgba(0,0,0,.25); }
+.vbtn.grown { background: linear-gradient(135deg, #ec407a, #ad1457); }
+#voices .small { font-size: .9rem; opacity: .85; margin-top: 12px; }
+
+/* Grown-ups: objectives table (kid app dashboard) */
+.tr-table { width: 100%; border-collapse: collapse; margin: 10px 0 4px; font-size: .9rem; }
+.tr-table caption { text-align: left; font-weight: 800; padding: 6px 0; }
+.tr-table th, .tr-table td { text-align: left; padding: 6px 6px; border-top: 1px solid rgba(0,0,0,.08); vertical-align: top; }
+.tr-table thead th { font-size: .75rem; text-transform: uppercase; letter-spacing: .4px; opacity: .7; border-top: none; }
+.tr-table tbody th small { display:block; font-weight: 400; opacity: .75; font-size: .8rem; margin-top: 2px; }
+.tr-table td:nth-child(3) { white-space: nowrap; }
+.tr-bar { display:inline-block; vertical-align: middle; width: 52px; height: 8px; border-radius: 5px; background: rgba(0,0,0,.1); overflow:hidden; }
+.tr-bar i { display:block; height: 100%; background: #43a047; }
+.tr-table tr.t4 td:last-child { font-weight: 800; }
+
+/* Phones (Joe's ~412x745) */
+@media (max-width: 500px) {
+  #trophies h1 { font-size: 1.6rem; }
+  .trh-stars { font-size: 2.2rem; }
+  .stks { grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stk .stk-ico { font-size: 1.9rem; }
+  .tr-badges { grid-template-columns: repeat(3, 1fr); }
+  .tr-actions .btn { min-height: 68px; font-size: 1.1rem; }
+  .tr-table thead th:nth-child(2), .tr-table td:nth-child(2) { display:none; }
 /* Tune Shop on phones (Dec 2026): real 3D car pictures; nothing may run off the right edge. */
 .shop-grid > .part { min-width: 0; }
 .part .art.photo { width: 100%; max-width: 2.4em; height: auto; aspect-ratio: 8 / 3; }
