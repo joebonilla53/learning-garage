@@ -149,6 +149,11 @@
       levels: [{ name: 'Pull and stop', items: ['pull','wall'] },
                { name: 'Ramps and roads', items: ['steep','bumpy'] }] },
 
+    { id: 'wonder.body', domain: 'science', strand: 'wonder', label: 'My body and health', icon: '🩺', std: 'NHES 1.2.1, 7.2.1 (body parts, health helpers); Head Start ELOF P-PMP 4 (health practices)',
+      desc: 'Plays doctor, nurse and vet: finds body parts (head, arm, hand, tummy, leg, foot, eye, ear, nose, mouth), then picks the right helper tool and where it goes (bandage on a cut, thermometer for a fever).',
+      levels: [{ name: 'Body parts', items: ['head','arm','hand','tummy','leg','foot','eye','ear','nose','mouth'] },
+               { name: 'Health helpers', items: ['cut','fever','heart','bump','teeth','sneeze'] }] },
+
     // ---------- Music (beat and listening; beat keeping is linked to reading readiness) ----------
     { id: 'music.beat', domain: 'arts', strand: 'music', label: 'Echo beats', icon: '🥁', std: 'NCAS MU:Pr4.2.K, MU:Re7.2.K; steady beat',
       desc: 'Listens to a short beat, then taps it back on the drum: same number of taps, then the same groups.',

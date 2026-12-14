@@ -436,6 +436,20 @@
     const out = JSON.parse(JSON.stringify(a));
     const meta = (b.metaAt || 0) > (a.metaAt || 0) ? b : a;
     out.name = meta.name; out.theme = meta.theme; out.settings = Object.assign({}, meta.settings); out.metaAt = meta.metaAt;
+    if (meta.look || a.look || b.look) out.look = Object.assign({}, meta.look || a.look || b.look);
+    // Job Town (docs/JOB-TOWN.md): shifts per job only go up; the shift log is the union of both copies (newest 120).
+    if (a.jobs || b.jobs) {
+      out.jobs = {};
+      [a.jobs || {}, b.jobs || {}].forEach(j => Object.entries(j).forEach(([id, r]) => {
+        const o = out.jobs[id];
+        if (!o || r.shifts > o.shifts) out.jobs[id] = Object.assign({}, r);
+      }));
+    }
+    if (a.jobLog || b.jobLog) {
+      const seen = new Map();
+      [...(a.jobLog || []), ...(b.jobLog || [])].forEach(e => seen.set(e.t + ':' + e.job, e));
+      out.jobLog = [...seen.values()].sort((x, y) => x.t - y.t).slice(-120);
+    }
     // When a grown-up's choices from the parent website (theme, prize plan) were last applied to each copy.
     if (a.themeAt || b.themeAt) out.themeAt = Math.max(a.themeAt || 0, b.themeAt || 0);
     if (a.rewardsPlanAt || b.rewardsPlanAt) out.rewardsPlanAt = Math.max(a.rewardsPlanAt || 0, b.rewardsPlanAt || 0);

@@ -1,0 +1,211 @@
+/* Job Town (docs/JOB-TOWN.md): home button, job picker, and the hands-on task scenes. Loaded after app.css. */
+
+/* ---------- Home: Job Town button colours (layout of the play row lives in css/racer.css) ---------- */
+.btn.jobtown { color: #fff; border: 0; background: linear-gradient(135deg, #ffb300, #e65100); }
+.btn.jobtown .jt-pair { display:flex; align-items:flex-end; justify-content:center; }
+.btn.jobtown .jt-pair img { filter: drop-shadow(0 3px 3px rgba(0,0,0,.35)); }
+.btn.jobtown .jt-pair img:nth-child(2) { z-index: 1; }
+.btn.jobtown .jt-lbl { line-height: 1.05; }
+
+/* ---------- Job picker ---------- */
+#jobs h1 { margin: 0 0 6px; }
+.joblook { display:flex; align-items:center; justify-content:center; gap: 10px; flex-wrap: wrap; background: rgba(0,0,0,.25); border-radius: 22px; padding: 8px 12px; margin: 0 auto 12px; max-width: 520px; }
+.joblook .jl-q { font-weight: 900; font-size: 1.2rem; }
+.joblook .jl-g { width: 66px; height: 66px; border-radius: 50%; border: 4px solid rgba(255,255,255,.25); background: rgba(255,255,255,.12); padding: 0; cursor: pointer; }
+.joblook .jl-g img { width: 100%; height: 100%; }
+.joblook .jl-g.on { border-color: #ffd54f; background: rgba(255,213,79,.3); box-shadow: 0 0 0 4px rgba(255,213,79,.35); }
+.joblook .jl-tones { display:flex; gap: 8px; }
+.joblook .jl-t { width: 36px; height: 36px; border-radius: 50%; border: 3px solid rgba(255,255,255,.5); cursor: pointer; }
+.joblook .jl-t.on { border-color: #ffd54f; box-shadow: 0 0 0 3px #ffd54f; transform: scale(1.12); }
+.jobgrid { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 640px) { .jobgrid { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 980px) { .jobgrid { grid-template-columns: repeat(5, 1fr); } }
+.jobcard { position: relative; display:flex; flex-direction:column; align-items:center; gap: 2px; padding: 10px 6px 12px; border: none; border-radius: 24px; cursor:pointer; color:#fff;
+  background: radial-gradient(ellipse at 50% 30%, rgba(255,255,255,.22), transparent 60%), linear-gradient(160deg, var(--jc1), var(--jc2));
+  box-shadow: 0 6px 0 rgba(0,0,0,.3), 0 10px 18px rgba(0,0,0,.25); font-family: inherit; }
+.jobcard:active { transform: translateY(4px); box-shadow: 0 2px 0 rgba(0,0,0,.3); }
+.jobcard .jc-pair { display:flex; justify-content:center; }
+.jobcard .jc-pair img { width: 46%; max-width: 92px; aspect-ratio: 1; margin: 0 -3%; filter: drop-shadow(0 4px 4px rgba(0,0,0,.35)); transition: transform .2s, opacity .2s; }
+.jobcard .jc-pair img.me { transform: scale(1.1); z-index: 1; }
+.jobcard .jc-pair img.dim { opacity: .72; transform: scale(.9); }
+.jobcard .jc-name { font-weight: 900; font-size: 1.15rem; text-shadow: 0 2px 3px rgba(0,0,0,.4); }
+.jobcard .jc-rank { position: absolute; top: 6px; right: 8px; background: rgba(0,0,0,.35); border-radius: 999px; padding: 1px 8px; font-size: .8rem; font-weight: 800; }
+
+/* ---------- Play screen in a job task ---------- */
+body.jobplay #play .replay { display: none; }
+body.jobplay #play #opts { display: none; }
+body.jobplay #play .buddy .jworker { width: 64px; height: 64px; display:block; }
+body.jobplay #play .feedback { min-height: 1.8rem; font-size: 1.35rem; margin: 2px 0; }
+body.jobplay #play .prompt { font-size: 1.3rem; }
+#finishIcon .jworker { width: 140px; height: 140px; }
+.visual.jobhost { display:block; margin: 4px 0; min-height: 0; }
+
+.jscene { position: relative; display:flex; flex-direction:column; gap: 10px; border-radius: 26px; padding: 12px; overflow: hidden;
+  height: clamp(340px, calc(100dvh - 255px), 600px); user-select: none; -webkit-user-select: none; touch-action: none;
+  background: radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.2), transparent 65%), linear-gradient(170deg, var(--jc1, #345), var(--jc2, #123)); box-shadow: inset 0 0 0 3px rgba(255,255,255,.12); }
+.j3d { width: 100%; height: 100%; object-fit: contain; pointer-events: none; display:block; filter: drop-shadow(0 4px 4px rgba(0,0,0,.3)); }
+.j3d.jemo { display:flex; align-items:center; justify-content:center; font-size: 2.6rem; filter: none; }
+.j3d .art, .j3d svg { width: 100%; height: auto; }
+.jtray { display:flex; justify-content:center; align-items:center; gap: 12px; flex-wrap: wrap; min-height: 88px; margin-top: auto; padding: 8px; border-radius: 20px; background: rgba(0,0,0,.25); }
+.jd { cursor: grab; touch-action: none; transition: transform .15s, opacity .2s; }
+.jd.lifted { opacity: .35; }
+.jd.sel { transform: scale(1.12); box-shadow: 0 0 0 4px #ffd54f, 0 0 20px rgba(255,213,79,.7); border-radius: 18px; }
+.picking .jt:not(.full) { box-shadow: 0 0 0 3px rgba(255,213,79,.6); }
+.jt.hover { box-shadow: 0 0 0 5px #ffd54f, 0 0 24px rgba(255,213,79,.8) !important; transform: scale(1.04); }
+.jghost { position: fixed; z-index: 50; pointer-events: none; transform: scale(1.15); filter: drop-shadow(0 10px 12px rgba(0,0,0,.45)); }
+.jfly { position: fixed; z-index: 50; pointer-events: none; transition: transform .36s cubic-bezier(.3,.7,.4,1); display:flex; align-items:center; justify-content:center; }
+.jfly .j3d { width: 100%; height: 100%; }
+.jno { animation: jno .45s; }
+@keyframes jno { 0%,100% { transform: translateX(0); } 20% { transform: translateX(-10px); } 40% { transform: translateX(10px); } 60% { transform: translateX(-6px); } 80% { transform: translateX(6px); } }
+.jhint { animation: jhint 1.1s ease-in-out 3; }
+@keyframes jhint { 0%,100% { box-shadow: 0 0 0 0 rgba(255,235,59,0); } 50% { box-shadow: 0 0 0 8px rgba(255,235,59,.9), 0 0 30px rgba(255,235,59,.9); } }
+.jnum { display:block; font-size: 1.5rem; font-weight: 900; color: #1a2233; background: #fff; border-radius: 12px; padding: 0 10px; margin-top: -6px; box-shadow: 0 3px 0 rgba(0,0,0,.25); }
+.jnum.letter { font-size: 1.7rem; }
+
+/* Give N: a ten-frame box (two for 11 to 20), the goal above, the source and Done below */
+.jscene.give .jgoal { height: 22%; min-height: 70px; display:flex; justify-content:center; transition: transform .5s, opacity .5s; }
+.jscene.give .jgoal .j3d { width: auto; }
+.jscene.give .jgoal.fire .j3d { animation: flicker 1s ease-in-out infinite alternate; }
+@keyframes flicker { from { transform: scale(1) rotate(-2deg); } to { transform: scale(1.08) rotate(2deg); } }
+.jscene.give.win .jgoal.fire { transform: scale(0); opacity: 0; }
+.jscene.give.win .jgoal:not(.fire) { animation: hop .5s 2; }
+@keyframes hop { 50% { transform: translateY(-16px); } }
+.jbox { align-self: center; padding: 10px; border-radius: 20px; background: rgba(255,255,255,.14); border: 3px dashed rgba(255,255,255,.45); }
+.jframe { display:grid; grid-template-columns: repeat(5, 52px); gap: 6px; }
+.jframe.two { grid-template-columns: repeat(5, 40px); gap: 4px; }
+.jslot { width: 52px; height: 52px; border-radius: 12px; background: rgba(0,0,0,.25); display:flex; align-items:center; justify-content:center; padding: 4px; font-style: normal; }
+.jframe.two .jslot { width: 40px; height: 40px; }
+.jslot.on { background: rgba(255,255,255,.85); animation: popin .25s; }
+.jslot.pre { background: rgba(255,255,255,.55); }
+@keyframes popin { from { transform: scale(.4); } to { transform: scale(1); } }
+.jcount { text-align:center; font-size: 2rem; font-weight: 900; min-height: 2.4rem; text-shadow: 0 2px 4px rgba(0,0,0,.4); }
+.jsrc { width: 92px; height: 92px; border-radius: 22px; border: 4px solid #fff; background: rgba(255,255,255,.2); display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 6px; color:#fff; font-family: inherit; }
+.jsrc .j3d { height: 56px; }
+.jsrc small, .jout small { font-size: .7rem; font-weight: 800; }
+.jout { width: 92px; height: 92px; border-radius: 22px; border: 3px dashed #fff; display:flex; flex-direction:column; align-items:center; justify-content:center; padding: 6px; }
+.jout .j3d { height: 56px; }
+.jdone.btn { width: auto; min-height: 76px; margin: 0; padding: 10px 22px; font-size: 1.5rem; animation: none; }
+.jnums { display:flex; gap: 10px; justify-content:center; width: 100%; }
+.jnums .opt { min-height: 76px; min-width: 70px; flex: 1; max-width: 100px; }
+.jnums .opt b { font-size: 2.2rem; }
+
+/* Deliver: houses (or cubbies) above, a road, the thing to deliver in the tray */
+.jscene.deliver .jstage { display:grid; grid-template-columns: repeat(2, 1fr); gap: 12px; flex: 1; }
+.jhouse { display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius: 20px; background: rgba(255,255,255,.12); padding: 6px; min-height: 96px; transition: transform .15s; }
+.jhouse .j3d { height: 70px; width: auto; }
+.jhouse.got { background: rgba(102,187,106,.55); box-shadow: 0 0 0 4px #a5d6a7; }
+.jroad { height: 18px; border-radius: 9px; background: repeating-linear-gradient(90deg, #555 0 26px, #ffd54f 26px 40px); opacity: .8; }
+.jdriver { width: 96px; height: 96px; display:flex; align-items:center; justify-content:center; }
+.jdriver .j3d { width: 88px; height: 88px; }
+.jcard { display:flex; align-items:center; justify-content:center; width: 78px; height: 88px; border-radius: 16px; background: #fff; color: #1a2233; font-size: 3rem; font-weight: 900; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
+.jscene.class .jstage { grid-template-columns: repeat(2, 1fr); }
+.jcubby { display:flex; align-items:center; justify-content:center; width: 100%; height: 100%; min-height: 80px; font-size: 3rem; font-weight: 900; color: #fff; border-radius: 16px; background: #6d4c41; box-shadow: inset 0 6px 0 rgba(0,0,0,.3); }
+.jscene.class .jtray { gap: 8px; }
+
+/* Sort: bins up top, cards below */
+.jsky { position: absolute; top: 8px; right: 10px; width: 64px; height: 64px; }
+.jbins { display:grid; gap: 12px; flex: 1; }
+.jbins.b1 { grid-template-columns: 1fr; padding: 0 12%; }
+.jbins.b2 { grid-template-columns: 1fr 1fr; }
+.jbin { display:flex; flex-direction:column; align-items:center; border-radius: 22px; background: rgba(255,255,255,.14); border: 3px dashed rgba(255,255,255,.5); padding: 8px; min-height: 150px; transition: transform .15s; }
+.jbin > .j3d { height: 64px; width: auto; }
+.jbin small { font-weight: 900; font-size: 1.05rem; margin: 2px 0 4px; text-align:center; }
+.jbin .jin { display:flex; flex-wrap: wrap; justify-content:center; gap: 4px; }
+.jbin .jin span { width: 44px; height: 44px; animation: popin .25s; }
+.jbin.got { animation: hop .4s; }
+.jtray.cards { gap: 10px; }
+.jcardpic { width: 82px; display:flex; flex-direction:column; align-items:center; background: #fff; color: #1a2233; border-radius: 18px; padding: 6px 4px 4px; box-shadow: 0 5px 0 rgba(0,0,0,.25); }
+.jcardpic .j3d { width: 56px; height: 56px; filter: none; }
+.jcardpic small { font-size: .78rem; font-weight: 800; text-transform: capitalize; }
+
+/* Order: the track fills as the right numbers are tapped; the rider moves along */
+.jtrack { display:flex; justify-content:center; gap: 6px; padding: 8px; border-radius: 18px; background: rgba(0,0,0,.25); }
+.jtrack i { width: 52px; height: 52px; border-radius: 14px; border: 3px dashed rgba(255,255,255,.5); display:flex; align-items:center; justify-content:center; font-style: normal; font-size: 1.6rem; font-weight: 900; }
+.jtrack i.on { background: #fff; color: #1a2233; border: none; animation: popin .25s; }
+.jrider { width: 84px; height: 84px; margin-left: calc(8% + 70% * var(--prog, 0)); transition: margin-left .4s; }
+.jscene.order.rocket .jrider { margin-left: auto; margin-right: auto; transform: translateY(calc(var(--prog, 0) * -8px)); }
+.jscene.order.rocket.win .jrider { animation: launch 1.2s ease-in forwards; }
+@keyframes launch { to { transform: translateY(-420px) scale(.7); } }
+.jscene.order.sky .jrider { margin-left: calc(4% + 70% * var(--prog, 0)); transform: translateY(calc(var(--prog, 0) * -40px)) rotate(-10deg); }
+.jstones { display:flex; flex-wrap: wrap; justify-content:center; gap: 12px; margin-top: auto; padding: 10px; border-radius: 20px; background: rgba(0,0,0,.25); }
+.jstone { width: 76px; height: 76px; border-radius: 50%; border: none; background: radial-gradient(circle at 35% 30%, #fff, #cfd8dc); color: #1a2233; font-size: 2rem; font-weight: 900; box-shadow: 0 6px 0 rgba(0,0,0,.3); font-family: inherit; }
+.jscene.order.game .jstone { border-radius: 16px; background: linear-gradient(#7c4dff, #4527a0); color: #fff; }
+
+/* Build: a blueprint with outlines, shapes in the tray */
+.jplanbox { position: relative; flex: 1 1 0; min-height: 0; height: 100%; align-self: center; aspect-ratio: 1; max-width: 100%; }
+.jplan { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.jplan .placed { animation: popin .3s; }
+.jhole { position: absolute; border-radius: 10px; }
+.jscene.build.car .jplanbox { aspect-ratio: 100 / 70; }
+.jcarback { position: absolute; inset: 0 0 auto 0; height: 100%; opacity: .95; }
+.jcarback .j3d { width: 100%; height: 100%; }
+.jscene.build.win .jplanbox { animation: hop .5s 2; }
+.jscene.build.rocket.win .jplanbox { animation: launch 1.3s ease-in .3s forwards; }
+.jpc { width: 70px; height: 70px; }
+.jpiece { width: 100%; height: 100%; filter: drop-shadow(0 4px 3px rgba(0,0,0,.35)); }
+
+/* Pattern */
+.jseq { display:flex; flex-wrap: wrap; justify-content:center; align-items:center; gap: 6px; padding: 10px; border-radius: 20px; background: rgba(0,0,0,.25); flex: 1; align-content: center; }
+.jseq span { width: 52px; height: 52px; display:flex; align-items:center; justify-content:center; }
+.jseq .jblank { border-radius: 14px; border: 3px dashed #ffd54f; font-size: 1.8rem; font-weight: 900; color: #ffd54f; }
+.jseq .jblank.on { border: none; animation: popin .25s; }
+.jscene.pattern.lights .jseq span:not(.jblank) .j3d { filter: drop-shadow(0 0 8px currentColor); }
+.jpat { width: 80px; height: 80px; padding: 6px; border-radius: 20px; background: rgba(255,255,255,.18); }
+
+/* Spell */
+.jboard { display:flex; flex-direction:column; align-items:center; gap: 10px; flex: 1; justify-content:center; background: #2e5d3a; border: 8px solid #8d6e63; border-radius: 18px; padding: 10px; }
+.jboard .j3d.big { width: 110px; height: 110px; }
+.jboxes { display:flex; gap: 8px; }
+.jlbox { width: 64px; height: 72px; border-radius: 12px; border: 3px dashed rgba(255,255,255,.7); display:flex; align-items:center; justify-content:center; font-size: 2.8rem; font-weight: 900; }
+.jlbox.on { border: none; background: #fff; color: #1a2233; animation: popin .25s; }
+.jtile { width: 62px; height: 66px; border-radius: 14px; background: #ffd54f; color: #1a2233; font-size: 2.4rem; font-weight: 900; display:flex; align-items:center; justify-content:center; box-shadow: 0 5px 0 #c49000; }
+
+/* Care: a patient with invisible body-part spots; tools in the tray */
+.jfig { position: relative; flex: 1 1 0; min-height: 0; height: 100%; align-self: center; aspect-ratio: 1; max-width: 100%; }
+.jscene.care.person .jfig { aspect-ratio: 74 / 224; }
+.jfig .fig { width: 100%; height: 100%; }
+.jspot { position: absolute; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; }
+.jspot.on { width: 52px; height: 52px; margin: -26px 0 0 -26px; animation: popin .3s; }
+.jtool { width: 86px; display:flex; flex-direction:column; align-items:center; padding: 6px 4px 4px; border-radius: 18px; background: rgba(255,255,255,.18); }
+.jtool .j3d { width: 58px; height: 58px; }
+.jtool small { font-size: .78rem; font-weight: 800; }
+.jscene.care.win .jfig { animation: hop .5s 2; }
+
+/* Drop one thing on the right one (compare, feelings) */
+.jscene.drop .jstage { display:flex; justify-content:center; align-items:center; gap: 12px; flex: 1; }
+.jpatient { position: relative; flex: 1; max-width: 160px; display:flex; flex-direction:column; align-items:center; justify-content:center; border-radius: 22px; background: rgba(255,255,255,.14); padding: 10px; min-height: 140px; transition: transform .15s; }
+.jpatient > .j3d { height: 90px; }
+.jpatient .j3d.face { height: 96px; }
+.jpatient.got { background: rgba(102,187,106,.5); }
+.jtherm { display:flex; align-items:center; gap: 2px; margin-top: 6px; background: #fff; color: #c62828; border-radius: 12px; padding: 2px 8px; }
+.jtherm .j3d { width: 26px; height: 26px; }
+.jtherm b { font-size: 1.7rem; }
+.jbadge { position: absolute; top: 6px; right: 6px; width: 44px; height: 44px; animation: popin .3s; }
+.jthing { width: 96px; display:flex; flex-direction:column; align-items:center; }
+.jthing .j3d { width: 72px; height: 72px; }
+.jthing small { font-weight: 800; font-size: .8rem; }
+
+.jscene.win::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle, rgba(255,235,59,.35), transparent 60%); animation: fadein .4s; }
+.locked .jd { cursor: default; }
+
+/* Short phones (Joe's phone is about 412 x 745) */
+@media (max-height: 760px) and (max-width: 500px) {
+  body.jobplay #play .qhead { min-height: 44px; }
+  body.jobplay #play .buddy .jworker { width: 50px; height: 50px; }
+  .jscene { gap: 6px; padding: 8px; }
+  .jtray { min-height: 76px; padding: 6px; gap: 8px; }
+  .jframe { grid-template-columns: repeat(5, 46px); }
+  .jslot { width: 46px; height: 46px; }
+  .jstone { width: 66px; height: 66px; font-size: 1.7rem; }
+  .jtrack i { width: 46px; height: 46px; font-size: 1.4rem; }
+  .jbin { min-height: 120px; }
+  .jcardpic { width: 74px; }
+  .jcardpic .j3d { width: 48px; height: 48px; }
+}
+
+/* Short phones (Joe's ~412x745): with Job Town and Quest Race under Today's Drive, the four big
+   subject cards give back a little height so the home screen still fits without scrolling. */
+@media (orientation: portrait) and (max-width: 500px) and (max-height: 760px) {
+  body #home .strands:not(.explore) .strand { min-height: 76px; padding-top: 4px; padding-bottom: 4px; gap: 0; }
+  body #home .strands:not(.explore) .strand .ico { font-size: 1.7rem; line-height: 1.1; }
+}
