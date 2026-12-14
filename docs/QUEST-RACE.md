@@ -78,6 +78,24 @@ On the normal play screen it is a missing-letter question (picture + `c _ t`).
 | RACE-08 | Finish card; race saved in `state.quests` (skill, n, c, place, stars, items) and merged across devices | |
 | RACE-09 | Place only from answers: no first-try answers = 3rd, 0 stars | |
 | RACE-10 | Spell It: unlocked by letter sounds level 2, one record per word on `words.spell` | |
+| RACE-11 | Live 3D with the real Sketchfab models; every model loads 4.4 m long on the ground; a 3D race finishes and saves; no WebGL = same race on the 2D road | software WebGL (SwiftShader) in headless Chrome |
+
+## Live 3D (Joe, 2026-12-14: "use the 3d model from sketchfab for the racing games to look more realistic")
+
+The race now renders the real Sketchfab car models live with three.js r170 (`vendor/three/`, MIT), not pictures:
+the player's car and both rivals are 3D models with real lighting, reflections (room environment map), shadows,
+lean in corners, neon underglow and nitro flames. The road, rails, lamps, trees, buildings, water and signs are
+3D too, built from the same track data, so the race rules, quests and tests are unchanged.
+
+- `js/race3d.js` builds the scene from the track (`create()` returns render/resize/screenOf/dispose).
+- `js/car3d.js` is the one place for car prep: paint recolour, trim rules (glass dark, wheels gunmetal, grille black),
+  Charger wheels and grille, scaling every car to 4.4 m, nose forward, wheels on the ground. New looks or cars go here.
+- `img/race3d/<id>.glb`: phone-sized models (0.2 to 1 MB each, 4.2 MB total), built by
+  `scripts/build-race-models.mjs` (meshopt + 1024 px WebP, names kept). Re-run it when the roster changes.
+- Loading: the Race button shows "Loading cars..." while the three models load (once; then cached by the service worker).
+- Fallback: no WebGL, or any load error, races on the 2D road with the chase pictures (`img/race/`).
+  `window.LG_RACE_2D = true` forces 2D (the rule tests use it).
+- Phone budget: device pixel ratio capped at 1.75, one shadow-casting sun, instanced trees, posts and lamps.
 
 ## Data
 
@@ -88,4 +106,5 @@ On the normal play screen it is a missing-letter question (picture + `c _ t`).
 
 - More worlds and more quests (rhymes as picture signs, counting fuel cans, short words to picture).
 - Parent dashboard line for Quest Race history (the data is already saved).
-- More cars as the 3D roster grows (re-run the chase renderer).
+- More cars as the 3D roster grows: add the model to `scripts/build-race-models.mjs` and its rules to `js/car3d.js`
+  (and re-run the chase renderer for the 2D fallback).

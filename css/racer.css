@@ -90,3 +90,6 @@ body #home .playrow .btn .ico { font-size: 1.9rem; }
 #racer .rd-btns .btn { min-height: 64px; font-size: 1.3rem; padding: 0 20px; }
 body[data-screen="racer"] #kidnav { display: none; }
 @media (max-height: 680px) { body #home .playrow { margin: 4px auto; gap: 8px; } body #home .playrow .btn.drive, body #home .playrow .btn.quest { min-height: 50px; font-size: 1.05rem; } body #home .playrow .btn .ico { font-size: 1.3rem; } }
+#racer canvas[hidden] { display: none; }
+#racer #rCanvas { background: transparent; }
+#racer .rgo.loading { opacity: .75; pointer-events: none; }

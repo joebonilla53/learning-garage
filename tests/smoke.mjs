@@ -42,6 +42,12 @@ const home = () => page.click('.screen.active [data-go="home"]');
 
 // Answers the question on screen. right=false taps a wrong option.
 async function answer(right = true) {
+  // A star milestone can pop up between questions (bonus stars cross 100 mid-test): close it and carry on.
+  for (let k = 0; k < 3; k++) {
+    await page.waitForFunction(() => (window.Q && !window.Q.locked) || !document.getElementById('milestone').hidden);
+    if (await page.$eval('#milestone', e => e.hidden)) break;
+    await page.waitForFunction(() => !document.getElementById('mOk').disabled); await page.click('#mOk');
+  }
   await page.waitForFunction(() => window.Q && !window.Q.locked);
   const q = await page.evaluate(() => ({ mode: Q.mode, flashMs: Q.flashMs, answer: Q.answer, keys: Q.options.map(o => o.key), pattern: Q.pattern }));
   if (q.mode === 'beat') {
