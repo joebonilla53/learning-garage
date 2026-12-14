@@ -1,0 +1,92 @@
+/* Quest Race (js/racer.js, docs/QUEST-RACE.md): home button, car + quest pick, race HUD, finish card. */
+
+/* Home: Today's Drive and Quest Race side by side. */
+#home .playrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: 100%; max-width: 640px; margin: 10px auto; }
+#home .playrow .btn { margin: 0; width: 100%; white-space: normal; line-height: 1.05; padding: 8px 10px; gap: 8px; }
+body #home .playrow .btn.drive, #home .btn.quest { font-size: clamp(1.05rem, 4.6vw, 1.7rem); white-space: normal; min-height: 110px; }
+body #home .playrow .btn .ico { font-size: 1.9rem; }
+#home .btn.quest { color: #fff; border: 0;
+  background: linear-gradient(135deg, #00b8d4, #3d1a8c 70%); box-shadow: 0 7px 0 rgba(0,0,0,.35), 0 0 24px rgba(0,229,255,.35); }
+#home .btn.quest .ico { font-size: 2.2rem; }
+@media (max-height: 760px) { body #home .playrow { margin: 6px auto; } body #home .playrow .btn.drive, body #home .playrow .btn.quest { min-height: 58px; padding: 4px 8px; } body #home .playrow .btn .ico { font-size: 1.5rem; } }
+
+/* Pick screen */
+#racer { padding: 0; }
+#racer .rpick { padding: 12px 14px 90px; max-width: 900px; margin: 0 auto; }
+#racer .rpick h1 { margin: 4px 0 2px; }
+#racer .rh { font-size: 1.05rem; margin: 12px 4px 6px; opacity: .85; font-weight: 800; letter-spacing: .02em; }
+#racer .rcars { display: flex; gap: 10px; overflow-x: auto; padding: 4px 2px 10px; scroll-snap-type: x mandatory; }
+#racer .rcar { flex: 0 0 auto; width: 46%; max-width: 230px; scroll-snap-align: start; border-radius: 18px; padding: 8px 6px 10px; border: 3px solid transparent;
+  background: radial-gradient(120% 90% at 50% 100%, rgba(0,229,255,.18), rgba(255,255,255,.06)); color: inherit; display: flex; flex-direction: column; align-items: center; gap: 4px; cursor: pointer; }
+#racer .rcar .art { width: 100%; height: auto; }
+#racer .rcar span { font-weight: 800; font-size: .95rem; text-align: center; }
+#racer .rcar.on { border-color: var(--accent, #00e5ff); box-shadow: 0 0 18px rgba(0,229,255,.45); background: radial-gradient(120% 90% at 50% 100%, rgba(0,229,255,.32), rgba(255,255,255,.1)); }
+#racer .rquests { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#racer .rquest { border: 3px solid transparent; border-radius: 18px; padding: 10px 8px; color: #fff; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: pointer; min-height: 150px; }
+#racer .rquest .qi { font-size: 2.2rem; }
+#racer .rquest b { font-size: 1.1rem; }
+#racer .rquest small { font-size: .78rem; opacity: .92; line-height: 1.15; }
+#racer .rquest em { font-style: normal; font-size: .7rem; opacity: .8; margin-top: auto; }
+#racer .rquest.on { border-color: #fff; box-shadow: 0 0 0 3px var(--accent, #00e5ff), 0 0 22px rgba(255,255,255,.35); transform: translateY(-2px); }
+#racer .w-city { background: linear-gradient(160deg, #1c0a3d, #8a2a6e); }
+#racer .w-fuji { background: linear-gradient(160deg, #3b2f6e, #f08a5d); }
+#racer .w-coast { background: linear-gradient(160deg, #1677d2, #36b6c9); }
+#racer .rgo { display: block; width: 100%; max-width: 520px; margin: 16px auto 6px; min-height: 76px; font-size: 1.8rem; }
+#racer .rnone { grid-column: 1 / -1; text-align: center; }
+@media (max-width: 560px) { #racer .rquests { grid-template-columns: 1fr; } #racer .rquest { min-height: 0; flex-direction: row; text-align: left; gap: 10px; padding: 8px 12px; }
+  #racer .rquest .qi { font-size: 1.9rem; } #racer .rquest em { margin: 0 0 0 auto; text-align: right; max-width: 30%; } #racer .rquest small { flex: 1; } }
+
+/* Race: full-screen canvas with a small HUD on top */
+#racer .rrace { position: fixed; inset: 0; background: #000; z-index: 28; touch-action: none; user-select: none; -webkit-user-select: none; }
+#racer canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+#racer .rhud { position: absolute; left: 0; right: 0; top: 0; padding: calc(env(safe-area-inset-top, 0px) + 8px) 10px 0; display: grid;
+  grid-template-columns: auto 1fr auto; grid-template-areas: "exit card place" "slots slots slots"; gap: 8px; align-items: start; pointer-events: none; }
+#racer .rhud > * { pointer-events: auto; }
+#racer .rexit { grid-area: exit; }
+#racer .rcard { grid-area: card; justify-self: center; display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 6px 14px; border-radius: 18px; border: 0;
+  background: rgba(10,12,30,.72); color: #fff; backdrop-filter: blur(4px); box-shadow: 0 4px 16px rgba(0,0,0,.35); font: inherit; cursor: pointer; max-width: 100%; }
+#racer .rcard .bigq { font-size: 2.4rem; margin: 0; line-height: 1; min-height: 0; padding: 0; background: none; }
+#racer .rcard .bigq.letter { font-size: 2.6rem; font-weight: 900; }
+#racer .rc-say { font-weight: 800; font-size: 1.05rem; }
+#racer .rc-pic { font-size: 2.4rem; }
+#racer .rc-word { display: flex; gap: 6px; }
+#racer .rc-word i { width: 34px; height: 44px; border-radius: 10px; background: rgba(255,255,255,.12); border: 2px dashed rgba(255,255,255,.5); display: grid; place-items: center;
+  font: 900 1.7rem/1 "Andika", system-ui, sans-serif; font-style: normal; }
+#racer .rc-word i.got { background: #fff; color: #16213a; border: 2px solid #fff; }
+#racer .rc-word i.now { border-color: var(--accent, #00e5ff); box-shadow: 0 0 12px var(--accent, #00e5ff); animation: rnow 1s ease-in-out infinite; }
+@keyframes rnow { 50% { transform: translateY(-3px); } }
+#racer .rc-ear { font-size: 1.2rem; opacity: .8; }
+#racer .rc-wait { font-weight: 800; font-size: 1.2rem; padding: 0 6px; }
+#racer .rplace { grid-area: place; background: rgba(10,12,30,.72); color: #fff; border-radius: 14px; padding: 6px 10px; text-align: center; min-width: 58px; }
+#racer .rplace b { display: block; font-size: 1.5rem; line-height: 1; color: #ffd54f; }
+#racer .rplace small { font-size: .7rem; opacity: .8; }
+#racer .rslots { grid-area: slots; justify-self: center; display: flex; gap: 6px; }
+#racer .rslots i { min-width: 30px; height: 30px; padding: 0 6px; border-radius: 9px; background: rgba(10,12,30,.55); border: 2px solid rgba(255,255,255,.35);
+  display: grid; place-items: center; color: #16213a; font: 900 1rem/1 "Andika", system-ui, sans-serif; font-style: normal; }
+#racer .rslots i.got { background: #fff; border-color: #ffd54f; box-shadow: 0 0 10px rgba(255,213,79,.8); animation: rgot .5s ease-out; }
+@keyframes rgot { 0% { transform: scale(1.8); } 100% { transform: scale(1); } }
+#racer .rpop { position: absolute; left: 50%; top: 34%; transform: translateX(-50%); font: 900 2.4rem/1 system-ui, sans-serif; color: #ffd54f; text-shadow: 0 3px 0 #000, 0 0 18px rgba(255,213,79,.8); pointer-events: none; }
+#racer .rpop.go { animation: rpop 1.2s ease-out forwards; }
+@keyframes rpop { 0% { opacity: 0; transform: translate(-50%, 20px) scale(.6); } 20% { opacity: 1; transform: translate(-50%, 0) scale(1.15); } 100% { opacity: 0; transform: translate(-50%, -60px) scale(1); } }
+#racer .rtip { position: absolute; left: 50%; bottom: 30%; transform: translateX(-50%); background: rgba(10,12,30,.8); color: #fff; padding: 10px 16px; border-radius: 16px; font-weight: 800; font-size: 1.1rem; white-space: nowrap; pointer-events: none; }
+#racer .rtip span { display: inline-block; animation: rslide 1.2s ease-in-out infinite; }
+@keyframes rslide { 0%, 100% { transform: translateX(-14px); } 50% { transform: translateX(14px); } }
+#racer .rcount { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; pointer-events: none; }
+#racer .rcount b { font: 900 5rem/1 system-ui, sans-serif; color: #fff; text-shadow: 0 4px 0 rgba(0,0,0,.5); }
+#racer .lights { display: flex; gap: 12px; background: #111; padding: 10px 14px; border-radius: 20px; box-shadow: 0 6px 18px rgba(0,0,0,.5); }
+#racer .lights i { width: 34px; height: 34px; border-radius: 50%; background: #3a1010; }
+#racer .lights i.on { background: radial-gradient(circle at 35% 35%, #ff8a80, #e53935); box-shadow: 0 0 18px #ff1744; }
+#racer .lights.go i { background: radial-gradient(circle at 35% 35%, #b9f6ca, #00c853); box-shadow: 0 0 18px #00e676; }
+#racer .rdone { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 20px;
+  background: radial-gradient(circle at 50% 40%, rgba(20,16,50,.78), rgba(0,0,0,.88)); color: #fff; text-align: center; animation: rfade .4s ease-out; }
+@keyframes rfade { from { opacity: 0; } }
+#racer .rd-medal { font-size: 5rem; line-height: 1; animation: rgot .6s ease-out; }
+#racer .rd-title { margin: 0; font-size: 1.6rem; }
+#racer .rd-items { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 420px; }
+#racer .rd-items i { font: 900 1.3rem/1 "Andika", system-ui, sans-serif; font-style: normal; background: #fff; color: #16213a; border-radius: 10px; padding: 8px 10px; box-shadow: 0 0 10px rgba(255,213,79,.6); }
+#racer .rd-score { font-size: 1.15rem; font-weight: 800; color: #ffd54f; margin: 4px 0 0; }
+#racer .rd-note { opacity: .85; margin: 0 0 8px; max-width: 360px; }
+#racer .rd-btns { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+#racer .rd-btns .btn { min-height: 64px; font-size: 1.3rem; padding: 0 20px; }
+body[data-screen="racer"] #kidnav { display: none; }
+@media (max-height: 680px) { body #home .playrow { margin: 4px auto; gap: 8px; } body #home .playrow .btn.drive, body #home .playrow .btn.quest { min-height: 50px; font-size: 1.05rem; } body #home .playrow .btn .ico { font-size: 1.3rem; } }
