@@ -1095,7 +1095,7 @@
       h = theme().collect.map((c, i) => {
         const key = c[0].slice(4), spec = C2.PRESETS[key][0];
         const won = i === 0 || state.garage.includes(state.theme + ':' + c[0]); // the orange coupe is every driver's first car
-        const on = won && ride.shape === spec.shape && ride.paint === spec.paint;
+        const on = won && ride.shape === spec.shape && ride.paint === spec.paint && (ride.look || '') === (spec.look || '');
         return '<button class="part car' + (won ? '' : ' locked') + (on ? ' on' : '') + '" data-car="' + key + '" data-name="' + esc(c[1]) + '">' +
           C2.render(spec, 'art') + '<span class="pn">' + (won ? esc(c[1]) : '???') + '</span><span class="pp">' + (on ? 'Driving' : won ? 'Drive it' : '⭐ prize') + '</span></button>';
       }).join('');

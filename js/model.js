@@ -355,6 +355,7 @@
   // Buys a part (or just fits it if owned or free). Returns 'fitted', 'bought' or 'short'.
   function buyPart(p, kind, id, price) {
     const ride = p.ride || (p.ride = {});
+    if (kind === 'paint') delete ride.look;   // a new paint replaces a street-racer livery
     if (price > 0 && !owns(p, kind, id)) {
       if (cash(p) < price) return 'short';
       p.spent = (p.spent || 0) + price;

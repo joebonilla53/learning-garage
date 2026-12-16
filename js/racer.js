@@ -190,7 +190,7 @@
   let game = null, raf = 0, lastT = 0, imgs = {};
 
   function spriteFor(spec) {
-    const s = Object.assign({}, C.STARTER, spec || {}), ph = C.PHOTO[s.shape] || C.PHOTO.coupe;
+    const s = Object.assign({}, C.STARTER, spec || {}), ph = C.PHOTO[s.shape] && C.PHOTO[s.shape].race !== false ? C.PHOTO[s.shape] : C.PHOTO.coupe; // race: false = no chase sprites yet
     return 'img/race/' + ph.file + '-' + (ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp';
   }
   function loadImg(src) {
