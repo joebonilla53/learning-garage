@@ -174,14 +174,16 @@
   // a livery texture have one "stock" picture. These shapes draw as pictures; the drawn shapes above stay for old saves.
   // looks = famous street-racer liveries with their own picture (<file>-<look>.webp); picking a paint drops the look.
   const PHOTO = {
-    coupe: { file: 'supra', name: 'Supra', paints: true, wing: 'hoop', looks: { street: 'orange street racer' } },
-    gt: { file: 'r34', name: 'Skyline GT-R', paints: true, wing: 'gt', looks: { street: 'silver and blue street racer' } },
-    rotary: { file: 'rx7', name: 'RX-7', paints: true, wing: 'duck' },
-    z350: { file: 'z350', name: '350Z', paints: true, wing: 'lip' },
-    charger: { file: 'charger', name: 'Charger', paints: true, wing: 'none', looks: { movie: 'black Charger with a blower' } },
-    eclipse: { file: 'eclipse', name: 'Eclipse', paints: true, wing: 'gt', looks: { street: 'green and purple street racer' } },
-    rally: { file: 'evo', name: 'Lancer Evolution', paints: false, wing: 'gt' },
-    hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof' },
+    // overlay = side-view geometry (wheel positions, deck line) for Tune Shop parts on top of the WebP picture.
+    // Cars without one (the Dec 2026 roster) show paint, neon and stance only until their geometry is measured.
+    coupe: { file: 'supra', name: 'Supra', paints: true, wing: 'hoop', overlay: 'coupe', looks: { street: 'orange street racer' } },
+    gt: { file: 'r34', name: 'Skyline GT-R', paints: true, wing: 'gt', overlay: 'gt', looks: { street: 'silver and blue street racer' } },
+    rotary: { file: 'rx7', name: 'RX-7', paints: true, wing: 'duck', overlay: 'rotary' },
+    z350: { file: 'z350', name: '350Z', paints: true, wing: 'lip', overlay: 'drift' },
+    charger: { file: 'charger', name: 'Charger', paints: true, wing: 'none', overlay: 'muscle', looks: { movie: 'black Charger with a blower' } },
+    eclipse: { file: 'eclipse', name: 'Eclipse', paints: true, wing: 'gt', overlay: 'gt', looks: { street: 'green and purple street racer' } },
+    rally: { file: 'evo', name: 'Lancer Evolution', paints: false, wing: 'gt', overlay: 'rally' },
+    hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof', overlay: 'hatch' },
     // Dec 2026 roster: more tuners, American muscle and supercars, electric cars and an army jeep.
     r35: { file: 'r35', name: 'GT-R Nismo', paints: true, wing: 'gt', race: false },
     c7: { file: 'c7', name: 'Corvette C7', paints: true, wing: 'lip', race: false },
@@ -226,7 +228,7 @@
     'rotary-red': [P('rotary', 'red', 'silver'), 'red RX-7'],
     'drift-white': [P('z350', 'silver', 'silver'), 'silver 350Z drift car'],
     'hatch-panda': [P('hatch', 'white', 'black'), 'black and white AE86'],
-    'muscle-black': [P('charger', 'black', 'chrome', { look: 'movie' }), 'black Charger with a blower'],
+    'muscle-black': [P('charger', 'black', 'silver', { look: 'movie' }), 'black Charger with a blower'],
     'exotic-yellow': [P('eclipse', 'lime', 'silver', { look: 'street', neon: 'green' }), 'green street racer Eclipse'],
     'low-purple': [P('z350', 'purple', 'silver'), 'purple 350Z'],
     'rally-blue': [P('rally', 'white', 'gold'), 'Lancer Evolution rally car'],
@@ -242,7 +244,7 @@
     'hatch-orange': [P('z350', 'orange', 'silver'), 'orange 350Z'],
     'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R'],
     // Dec 2026: the bigger roster. Later in the list = more stars to win, so the dream cars take real effort.
-    'coupe-street': [P('coupe', 'orange', 'black', { look: 'street' }), 'orange street racer Supra'],
+    'coupe-street': [P('coupe', 'orange', 'silver', { look: 'street' }), 'orange street racer Supra'],
     'civic-white': [P('civic', 'white', 'silver'), 'white Civic Type R'],
     'sti-blue': [P('sti', 'blue', 'gold'), 'blue WRX STI'],
     's15-drift': [P('s15', 'yellow', 'silver'), 'yellow Silvia S15 drift car'],
@@ -419,6 +421,36 @@
     }
   }
 
+  // Draws wheels, wings and vinyl on 3D photo cars (paint is baked into the WebP; neon and stance are separate).
+  function photoTuneLayer(s, id) {
+    const ph = PHOTO[s.shape], car = ph && SHAPES[ph.overlay || s.shape];
+    if (!car) return '';
+    const paint = (PAINT[s.paint] || PAINT.orange)[0], rim = (RIMS[s.rims] || RIMS.silver)[0];
+    const F = frame(car);
+    const drop = s.stance === 'low' ? 2 : 0;
+    const defWing = ph.wing || 'none';
+    const showWing = s.wing && s.wing !== 'none' && s.wing !== defWing;
+    const showVinyl = s.vinyl && s.vinyl !== 'none';
+    const showRims = s.rims && s.rims !== 'silver';
+    if (!showWing && !showVinyl && !showRims) return '';
+    const P = F.path;
+    let o = '<defs>' +
+      '<linearGradient id="' + id + 'b" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="86"><stop offset="0" stop-color="' + shade(paint, 0.3) + '"/><stop offset="1" stop-color="' + shade(paint, -0.5) + '"/></linearGradient>' +
+      '<linearGradient id="' + id + 'r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + shade(rim, 0.55) + '"/><stop offset=".5" stop-color="' + rim + '"/><stop offset="1" stop-color="' + shade(rim, -0.35) + '"/></linearGradient>' +
+      '<radialGradient id="' + id + 't"><stop offset=".6" stop-color="#2a2c32"/><stop offset=".9" stop-color="#16171b"/><stop offset="1" stop-color="#08090b"/></radialGradient>' +
+      '<radialGradient id="' + id + 'd"><stop offset=".3" stop-color="#5c6168"/><stop offset=".75" stop-color="#a3a9b1"/><stop offset="1" stop-color="#70757d"/></radialGradient>' +
+      '<linearGradient id="' + id + 'w" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#000" stop-opacity=".6"/><stop offset=".45" stop-color="#000" stop-opacity="0"/></linearGradient>' +
+      (showVinyl ? '<clipPath id="' + id + 'k"><path d="' + P(car.body) + '"/></clipPath>' : '') +
+      '</defs><g transform="translate(0,' + drop + ')">';
+    if (showRims) [0, 1].forEach(i => {
+      const tr = car.tire[i] / 2 * F.k, rr = car.rim[i] / 2 * F.k;
+      o += wheel(F.X(car.axles[i]), 86 - tr, tr, rr, car.rimStyle, rim, id, i === 1);
+    });
+    if (showWing) o += wingSvg(s.wing, car, F, paint, id);
+    if (showVinyl) o += '<g clip-path="url(#' + id + 'k)">' + vinylSvg(s.vinyl, car, F, s.paint) + '</g>';
+    return o + '</g>';
+  }
+
   let uidN = 0;
   // Draws one car. spec = { shape, paint, rims, wing, neon, vinyl, stance }.
   function render(spec, cls) {
@@ -426,9 +458,11 @@
     if (PHOTO[s0.shape]) {
       // Real 3D car picture, with neon glowing under it and "Lowered" sitting it a little lower.
       const neon = (NEON[s0.neon] || NEON.none)[0], drop = s0.stance === 'low' ? 2 : 0;
+      const id = 'lgc' + (++uidN);
       return '<svg class="' + (cls || 'art') + ' photo" viewBox="0 0 240 90" xmlns="http://www.w3.org/2000/svg" role="img" aria-hidden="true" focusable="false">' +
         (neon ? el('ellipse', { cx: '120', cy: '84', rx: '112', ry: '7', fill: neon, opacity: '.35' }) + el('ellipse', { cx: '120', cy: '83', rx: '94', ry: '2.8', fill: neon, opacity: '.9' }) : '') +
-        '<image href="' + photoSrc(s0) + '" x="0" y="' + drop + '" width="240" height="90" preserveAspectRatio="xMidYMax meet"/></svg>';
+        '<image href="' + photoSrc(s0) + '" x="0" y="' + drop + '" width="240" height="90" preserveAspectRatio="xMidYMax meet"/>' +
+        photoTuneLayer(s0, id) + '</svg>';
     }
     const s = s0, car = SHAPES[s.shape] || SHAPES.coupe, F = frame(car), P = F.path;
     const paint = (PAINT[s.paint] || PAINT.orange)[0], rim = (RIMS[s.rims] || RIMS.silver)[0];
