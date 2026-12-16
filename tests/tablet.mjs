@@ -97,7 +97,7 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
     };
   });
   await page.goto(base + 'index.html');
-  await page.click('#home button:has-text("Letters")');
+  await page.click('#strand-letters');   // not :has-text("Letters"): a Pit Crew mission chip says "Play 5 in Letters" too
   await page.waitForTimeout(300);
   const spoke = await page.evaluate(() => window.__native.calls.filter(c => c.plugin === 'TextToSpeech' && c.method === 'speak').map(c => c.opts.text));
   check('TAB-03 app speech goes to the tablet text-to-speech engine', spoke.length > 0 && spoke.every(t => typeof t === 'string' && t.length), spoke.slice(-1)[0] || 'nothing spoken');
