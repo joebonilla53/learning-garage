@@ -183,6 +183,10 @@
 
   // ---------- The game ----------
   let host = null, el = {}, cvs, ctx, W = 0, H = 0, DPR = 1, K = 1, HOR = 0.42;
+  // Live 3D (js/race3d.js, real car models) wherever WebGL works; the 2D road below is the fallback.
+  const ME = (document.currentScript && document.currentScript.src) || location.href;
+  function canGL() { if (window.LG_RACE_2D) return false; try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
+  let r3mod = null;
   let game = null, raf = 0, lastT = 0, imgs = {};
 
   function spriteFor(spec) {
@@ -308,14 +312,30 @@
     const [me, ...rv] = await Promise.all([loadImg(spriteFor(car.spec)), ...rivals.map(r => loadImg(r.src))]);
     el.go.disabled = false;
     const segs = buildTrack(world, plan.length);
-    el.pick.hidden = true; el.race.hidden = false; el.done.hidden = true;
     resize();
+    // Real 3D cars: load the renderer and the three car models (about 0.2 to 1 MB each) before the countdown.
+    let r3 = null;
+    if (canGL()) {
+      el.go.classList.add('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Loading cars…');
+      try {
+        r3mod = r3mod || await import(new URL('race3d.js', ME).href);
+        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; };
+        r3 = await r3mod.create({ canvas: $('#rGL'), world, W: WORLDS[world], segs, SEG, S: buildSprites.cache[world], L: buildLayers.cache[world],
+          cars: [id(car.spec), ...rivals.map(r => Object.assign(id(r.spec), { neon: null }))], base: new URL('../', ME).href,
+          playerZ: () => PLAYER_Z, lanes: LANES, startZ: (Math.floor(PLAYER_Z / SEG) + 5) * SEG });
+        r3.resize(W, H);
+      } catch (e) { console.warn('Quest Race 3D unavailable, using 2D', e); r3 = null; }
+      el.go.classList.remove('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Race!');
+    }
+    $('#rGL').hidden = !r3;
+    el.pick.hidden = true; el.race.hidden = false; el.done.hidden = true;
+    resize(); if (r3) r3.resize(W, H);
     debug.hold = false;
     game = {
       skill: skillId, world, W: WORLDS[world], S: buildSprites.cache[world], L: buildLayers.cache[world], segs, len: segs.length * SEG,
       car, me, plan, step: 0, gate: null, pos: 0, speed: 0, x: 0, tx: 0, steer: 0, sky: 0, t: 0, phase: 'count', countT: 3.2,
       nitroT: 0, bumpT: 0, results: [], stars: 0, firstRight: 0, misses: 0, collected: [], parts: [], prizes: [], sayT: 0, finishZ: 0, finished: false,
-      startSeg: Math.floor(PLAYER_Z / SEG) + 5,
+      startSeg: Math.floor(PLAYER_Z / SEG) + 5, r3,
       rivals: rivals.map((r, i) => ({ name: r.name, img: rv[i], lane: i ? 1 : -1, off: 300 + i * 450, x: LANES[i ? 2 : 0], base: [700, 2600][i] })), neon: (C.NEON[car.spec.neon] || [null])[0]
     };
     renderSlots(); renderCard(null); el.place.innerHTML = '<b>3rd</b><small>of 3</small>';
@@ -415,7 +435,7 @@
   // ---------- Particles ----------
   let parts = [];
   function burst(lane, ok) {
-    const g = game, sx = W / 2 + (LANES[lane] - g.x) * ROAD * (DEPTH / PLAYER_Z) * K, sy = H * 0.62;
+    const g = game, [sx, sy] = g.r3 ? g.r3.screenOf(g, lane) : [W / 2 + (LANES[lane] - g.x) * ROAD * (DEPTH / PLAYER_Z) * K, H * 0.62];
     const col = ok ? [g.W.accent, '#fff', '#ffd54f'] : ['#9e9e9e', '#cfd8dc'];
     for (let i = 0; i < (ok ? 46 : 18); i++) { const a = Math.random() * Math.PI * 2, s = (ok ? 260 : 120) + Math.random() * 380;
       parts.push({ x: sx, y: sy, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 120, life: 0.9 + Math.random() * 0.5, t: 0, c: col[i % col.length], r: 3 + Math.random() * 5 }); }
@@ -441,7 +461,7 @@
   function loop(t) {
     if (!game) return;
     const dt = Math.min(0.05, (t - lastT) / 1000); lastT = t;
-    if (!document.hidden) { if (!debug.hold) update(dt); draw(); }
+    if (!document.hidden) { if (!debug.hold) update(dt); paint(t / 1000); }
     raf = requestAnimationFrame(loop);
   }
   function update(dt) {
@@ -493,6 +513,15 @@
     return 'rgb(' + m(a, b, 16) + ',' + m(a, b, 8) + ',' + m(a, b, 0) + ')';
   }
 
+  function paint(t) { if (game && game.r3) { game.r3.render(game, t); overlay(); } else draw(); }
+  // 3D mode: the 2D canvas on top only carries sparkles and nitro speed lines.
+  function overlay() {
+    const g = game; ctx.setTransform(DPR, 0, 0, DPR, 0, 0); ctx.clearRect(0, 0, W, H);
+    parts.forEach(p => { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); ctx.fillStyle = p.c; ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 7); ctx.fill(); }); ctx.globalAlpha = 1;
+    if (g.nitroT > 0) { ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 2; const cy = H * 0.42;
+      for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2 + g.t * 3, r0 = Math.max(W, H) * (0.36 + ((g.t * 3 + i * 0.37) % 1) * 0.2);
+        ctx.beginPath(); ctx.moveTo(W / 2 + Math.cos(a) * r0, cy + Math.sin(a) * r0); ctx.lineTo(W / 2 + Math.cos(a) * r0 * 1.3, cy + Math.sin(a) * r0 * 1.3); ctx.stroke(); } }
+  }
   function draw() {
     const g = game, Wd = g.W, segs = g.segs, N = segs.length;
     ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -643,11 +672,13 @@
 
   function stop() {
     if (game) { clearTimeout(game.cd); }
-    cancelAnimationFrame(raf); engine(false); game = null; parts = [];
+    cancelAnimationFrame(raf); engine(false);
+    if (game && game.r3) { try { game.r3.dispose(); } catch (e) {} }
+    game = null; parts = [];
   }
   function resize() {
     if (!cvs) return;
-    const r = cvs.getBoundingClientRect(); W = Math.max(1, r.width); H = Math.max(1, r.height);
+    W = Math.max(1, window.innerWidth); H = Math.max(1, window.innerHeight);   // the race fills the screen
     DPR = Math.min(2, window.devicePixelRatio || 1);
     cvs.width = Math.round(W * DPR); cvs.height = Math.round(H * DPR);
     const wide = W > H; HOR = wide ? 0.44 : 0.42;
@@ -655,7 +686,7 @@
     ROAD_PX = wide ? Math.min(W * 0.42, H * 0.75) : W * 0.6;    // half the road's width where the car is
     CAM_H = ROAD * K / ROAD_PX; PLAYER_Z = CAM_H * DEPTH;
   }
-  window.addEventListener('resize', () => { if (game) resize(); });
+  window.addEventListener('resize', () => { if (game) { resize(); if (game.r3) game.r3.resize(W, H); } });
   document.addEventListener('visibilitychange', () => { if (document.hidden) engine(false); else if (game && game.phase === 'race') engine(true); });
 
   // Steering: drag (or touch and hold) anywhere; arrow keys move one lane.
@@ -680,7 +711,7 @@
     rightLane: () => { const g = game; if (!g || !g.gate) return -1; const ans = g.gate.step.word ? g.gate.step.answer : g.gate.step.q.answer; return g.gate.tokens.findIndex(t => t && t.key === ans); },
     wrongLane: () => { const g = game; if (!g || !g.gate) return -1; const ans = g.gate.step.word ? g.gate.step.answer : g.gate.step.q.answer; return g.gate.tokens.findIndex(t => t && t.key !== ans); },
     hold: false,
-    step: sec => { debug.hold = true; for (let k = 0; k < sec * 30 && game; k++) { if (game.phase === 'count') { clearTimeout(game.cd); game.phase = 'race'; el.count.hidden = true; nextGate(true); } update(1 / 30); } if (game) draw(); },
+    step: (sec, draw = true) => { debug.hold = true; for (let k = 0; k < sec * 30 && game; k++) { if (game.phase === 'count') { clearTimeout(game.cd); game.phase = 'race'; el.count.hidden = true; nextGate(true); } update(1 / 30); } if (game && draw) paint(performance.now() / 1000); },
     start
   };
   window.LGRacer = { open, stop, QUESTS, ownedCars, questChoices, spriteFor, debug };

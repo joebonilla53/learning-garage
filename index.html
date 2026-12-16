@@ -108,10 +108,11 @@
     <div class="rcars" id="rCars"></div>
     <h2 class="rh">2 · Pick your quest</h2>
     <div class="rquests" id="rQuests"></div>
-    <button class="btn green rgo" id="rGo"><span class="ico">🏁</span> Race!</button>
+    <button class="btn green rgo" id="rGo"><span class="ico">🏁</span> <span class="lbl">Race!</span></button>
     <p class="shop-credits"><a href="img/cars/credits.html">3D car credits</a></p>
   </div>
   <div class="rrace" id="rRace" hidden>
+    <canvas id="rGL" hidden aria-hidden="true"></canvas>
     <canvas id="rCanvas" aria-label="Race track. Drag left or right to steer."></canvas>
     <div class="rhud" id="rHud">
       <button class="home-btn rexit" data-go="home" aria-label="Stop racing">🏠</button>

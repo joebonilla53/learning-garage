@@ -8,7 +8,7 @@ import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.glb': 'model/gltf-binary', '.webp': 'image/webp' };
 const server = http.createServer(async (req, res) => {
   const path = decodeURIComponent(new URL(req.url, 'http://x').pathname);
   const file = join(root, path.endsWith('/') ? path + 'index.html' : path);
@@ -31,6 +31,8 @@ const check = (name, ok, detail = '') => {
 const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 // Joe judges on an Android phone in Chrome, about 412 x 745.
 const page = await browser.newPage({ viewport: { width: 412, height: 745 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+// The rule checks below drive the 2D road (fast and the same on every machine); RACE-11 at the end drives live 3D.
+await page.addInitScript(() => { window.LG_RACE_2D = true; });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -129,6 +131,66 @@ await page.click('#rDone [data-go="home"]');
 check('RACE: home stops the race', await page.evaluate(() => !LGRacer.debug.game() && document.querySelector('.screen.active').id === 'home'));
 check('RACE: progress survives a merge', await page.evaluate(() => LGModel.merge(state, JSON.parse(JSON.stringify(Object.assign({}, state, { quests: [] })))).quests.length === state.quests.length));
 check('RACE: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+check('RACE-11 no WebGL still races on the 2D road', await page.evaluate(() => document.getElementById('rGL').hidden));
+
+// ---------- RACE-11: live 3D with the real Sketchfab models (software WebGL, like a phone without a GPU) ----------
+const gl = await chromium.launch(Object.assign(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
+  { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));
+const p3 = await gl.newPage({ viewport: { width: 412, height: 745 }, deviceScaleFactor: 1 });
+const err3 = [];
+p3.on('pageerror', e => err3.push(e.message));
+p3.on('console', m => { if (m.type() === 'error') err3.push(m.text()); });
+await p3.goto(base + 'index.html');
+const hasGL = await p3.evaluate(() => { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); });
+if (!hasGL) check('RACE-11 WebGL available for the 3D checks', false, 'this browser has no WebGL; 3D not tested');
+else {
+  // Every car model loads, gets its paint rules, and comes out 4.4 m long, nose forward, wheels on the ground.
+  const sizes = await p3.evaluate(async () => {
+    const T = await import('./vendor/three/three.module.min.js'), { GLTFLoader } = await import('./vendor/three/GLTFLoader.js');
+    const { MeshoptDecoder } = await import('./vendor/three/meshopt_decoder.module.js'), C = await import('./js/car3d.js');
+    const L = new GLTFLoader(); L.setMeshoptDecoder(MeshoptDecoder); const out = {};
+    for (const id of Object.keys(C.CARS)) { const g = C.prepare(T, (await L.loadAsync('img/race3d/' + id + '.glb')).scene, id, 'red');
+      g.updateMatrixWorld(true); const b = new T.Box3();
+      g.traverse(o => { let v = o.visible; for (let q = o.parent; q && v; q = q.parent) v = q.visible; if (o.isMesh && v) b.union(new T.Box3().setFromObject(o, true)); });
+      const s = b.getSize(new T.Vector3());
+      out[id] = { len: +s.z.toFixed(2), wid: +s.x.toFixed(2), floor: +b.min.y.toFixed(2) }; }
+    // Street-racer looks: decals compile and draw; the movie Charger gets its blower.
+    const r = new T.WebGLRenderer(), sc = new T.Scene(), cam = new T.PerspectiveCamera(40, 1, 0.1, 50); cam.position.set(0, 2, 8); sc.add(new T.DirectionalLight());
+    for (const [id, look] of [['charger', 'movie'], ['r34', 'street'], ['supra', 'street'], ['eclipse', 'street']]) {
+      const g = C.prepare(T, (await L.loadAsync('img/race3d/' + id + '.glb')).scene, id, null, look); sc.add(g); r.render(sc, cam); sc.remove(g);
+      let blower = 0; g.traverse(o => { if (o.geometry && o.geometry.type === 'CylinderGeometry') blower++; });
+      out[id + '-' + look] = { blower, err: r.info.programs.some(p => p.diagnostics && !p.diagnostics.runnable) }; }
+    r.dispose();
+    return out; });
+  const looks = Object.entries(sizes).filter(([k]) => k.includes('-')); looks.forEach(([k]) => delete sizes[k]);
+  check('RACE-11 street-racer looks draw (decals, movie Charger blower)', looks.length === 4 && looks.every(([k, v]) => !v.err && (k === 'charger-movie' ? v.blower > 3 : true)), JSON.stringify(looks));
+  const bad = Object.entries(sizes).filter(([, v]) => Math.abs(v.len - 4.4) > 0.05 || v.wid < 1.4 || v.wid > 2.4 || Math.abs(v.floor) > 0.05);
+  check('RACE-11 every 3D car model loads at real size on the ground', Object.keys(sizes).length >= 19 && !bad.length, JSON.stringify(bad.length ? bad : Object.keys(sizes)));
+  await p3.evaluate(() => { LGApp.updateProfile({ name: 'Racer', theme: 'street' });
+    state.garage.push('street:car:gt-blue'); state.ride = Object.assign({}, LGCars.PRESETS['gt-blue'][0], { paint: 'red', neon: 'blue' });
+    document.querySelector('[data-go=home]') && document.querySelector('[data-go=home]').click(); });
+  await p3.click('#questBtn'); await p3.waitForTimeout(300);
+  await p3.evaluate(() => document.querySelector('.rquest[data-id="letters.names"]').click());
+  await p3.click('#rGo');
+  await p3.waitForFunction(() => LGRacer.debug.game(), null, { timeout: 120000 });
+  const g3 = await p3.evaluate(() => { const g = LGRacer.debug.game(); LGRacer.debug.step(1.5);
+    return { r3: !!g.r3, models: g.r3 ? g.r3.models : [], glShown: !document.getElementById('rGL').hidden }; });
+  check('RACE-11 the race runs in live 3D with the player and rival models', g3.r3 && g3.glShown && g3.models.length === 3, JSON.stringify(g3));
+  // The 3D picture is really drawn: the canvas is not one flat colour.
+  // (read right after a frame is drawn, in the same task, before the browser clears the WebGL buffer)
+  const lit = await p3.evaluate(() => { LGRacer.debug.step(0.05); const c = document.getElementById('rGL'), x = document.createElement('canvas'); x.width = 40; x.height = 70;
+    const k = x.getContext('2d'); k.drawImage(c, 0, 0, 40, 70); const d = k.getImageData(0, 0, 40, 70).data, seen = new Set();
+    for (let i = 0; i < d.length; i += 4) seen.add((d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4)); return seen.size; });
+  check('RACE-11 the 3D road and cars are drawn', lit > 40, lit + ' colours');
+  let r = '';
+  for (let k = 0; k < 400 && r !== 'done'; k++) r = await p3.evaluate(() => { const d = LGRacer.debug, g = d.game(); if (!g) return 'done';
+    d.lane(d.rightLane()); d.step(0.2, false); return g.phase === 'done' ? 'done' : ''; });   // no 3D frame per step: software WebGL on CI is slow
+  await p3.waitForTimeout(400);
+  check('RACE-11 a 3D race finishes and saves the quest', r === 'done' && await p3.evaluate(() => (state.quests || []).length === 1));
+  await p3.screenshot({ path: join(root, 'test-results', 'quest-3d.png') });
+  check('RACE-11 no console errors in 3D', err3.length === 0, err3.slice(0, 3).join(' | '));
+}
+await gl.close();
 
 await browser.close();
 server.close();
