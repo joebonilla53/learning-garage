@@ -62,7 +62,8 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
   const tooTall = [];
   // Numbers lists ten games, so on a phone it is a menu that scrolls; the other screens must fit.
   for (const label of width < 500 ? ['Letters', 'Sounds', 'Words'] : ['Letters', 'Sounds', 'Words', 'Numbers']) {
-    await page.click(`#home button:has-text("${label}")`);
+    // Click the subject card itself: a Pit Crew mission chip can carry the same word on some days.
+    await page.click(`#strand-${label.toLowerCase()}`);
     await page.waitForTimeout(300);
     const h = await page.evaluate(() => document.documentElement.scrollHeight);
     if (h > height * 1.1) tooTall.push(`${label}=${h}px`);
@@ -97,7 +98,7 @@ for (const [name, [width, height]] of Object.entries(tablets)) {
     };
   });
   await page.goto(base + 'index.html');
-  await page.click('#home button:has-text("Letters")');
+  await page.click('#strand-letters');
   await page.waitForTimeout(300);
   const spoke = await page.evaluate(() => window.__native.calls.filter(c => c.plugin === 'TextToSpeech' && c.method === 'speak').map(c => c.opts.text));
   check('TAB-03 app speech goes to the tablet text-to-speech engine', spoke.length > 0 && spoke.every(t => typeof t === 'string' && t.length), spoke.slice(-1)[0] || 'nothing spoken');
