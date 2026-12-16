@@ -172,19 +172,34 @@
   // Studio renders of Joe's Sketchfab 3D models (CC BY 4.0, credits in img/cars/credits.html), made by
   // scripts/render-cars.mjs: img/cars/<file>-<paint>.webp, 640 x 240, nose to the right. Cars whose paint is part of
   // a livery texture have one "stock" picture. These shapes draw as pictures; the drawn shapes above stay for old saves.
+  // looks = famous street-racer liveries with their own picture (<file>-<look>.webp); picking a paint drops the look.
   const PHOTO = {
     // overlay = side-view geometry (wheel positions, deck line) for Tune Shop parts on top of the WebP picture.
-    coupe: { file: 'supra', name: 'Supra', paints: true, wing: 'hoop', overlay: 'coupe' },
-    gt: { file: 'r34', name: 'Skyline GT-R', paints: true, wing: 'gt', overlay: 'gt' },
+    // Cars without one (the Dec 2026 roster) show paint, neon and stance only until their geometry is measured.
+    coupe: { file: 'supra', name: 'Supra', paints: true, wing: 'hoop', overlay: 'coupe', looks: { street: 'orange street racer' } },
+    gt: { file: 'r34', name: 'Skyline GT-R', paints: true, wing: 'gt', overlay: 'gt', looks: { street: 'silver and blue street racer' } },
     rotary: { file: 'rx7', name: 'RX-7', paints: true, wing: 'duck', overlay: 'rotary' },
     z350: { file: 'z350', name: '350Z', paints: true, wing: 'lip', overlay: 'drift' },
-    charger: { file: 'charger', name: 'Charger', paints: true, wing: 'none', overlay: 'muscle' },
-    eclipse: { file: 'eclipse', name: 'Eclipse', paints: true, wing: 'gt', overlay: 'gt' },
+    charger: { file: 'charger', name: 'Charger', paints: true, wing: 'none', overlay: 'muscle', looks: { movie: 'black Charger with a blower' } },
+    eclipse: { file: 'eclipse', name: 'Eclipse', paints: true, wing: 'gt', overlay: 'gt', looks: { street: 'green and purple street racer' } },
     rally: { file: 'evo', name: 'Lancer Evolution', paints: false, wing: 'gt', overlay: 'rally' },
-    hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof', overlay: 'hatch' }
+    hatch: { file: 'ae86', name: 'AE86 Trueno', paints: false, wing: 'roof', overlay: 'hatch' },
+    // Dec 2026 roster: more tuners, American muscle and supercars, electric cars and an army jeep.
+    r35: { file: 'r35', name: 'GT-R Nismo', paints: true, wing: 'gt', race: false },
+    c7: { file: 'c7', name: 'Corvette C7', paints: true, wing: 'lip', race: false },
+    c8: { file: 'c8', name: 'Corvette C8', paints: true, wing: 'lip', race: false },
+    model3: { file: 'model3', name: 'Tesla Model 3', paints: true, wing: 'none', race: false },
+    nsx: { file: 'nsx', name: 'NSX-R', paints: true, wing: 'gt', race: false },
+    sti: { file: 'sti', name: 'WRX STI', paints: true, wing: 'roof', race: false },
+    cyber: { file: 'cyber', name: 'Cybertruck', paints: false, wing: 'none', race: false },
+    civic: { file: 'civic', name: 'Civic Type R', paints: false, wing: 'gt', race: false },
+    s15: { file: 's15', name: 'Silvia S15', paints: false, wing: 'gt', race: false },
+    huracan: { file: 'huracan', name: 'Huracan race car', paints: false, wing: 'gt', race: false },
+    willys: { file: 'willys', name: 'army jeep', paints: false, wing: 'none', race: false }
   };
   const IMG_BASE = (document.currentScript && document.currentScript.src || '').replace(/js\/cars\.js(\?.*)?$/, '') || '';
-  const photoSrc = s => { const ph = PHOTO[s.shape]; return IMG_BASE + 'img/cars/' + ph.file + '-' + (ph.paints ? (PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp'; };
+  const photoSrc = s => { const ph = PHOTO[s.shape];
+    return IMG_BASE + 'img/cars/' + ph.file + '-' + (ph.looks && ph.looks[s.look] ? s.look : ph.paints ? (PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp'; };
 
   // ---------- Tune Shop catalog. Prices are in street cash ($100 per star earned). ----------
   const PAINT = {
@@ -213,11 +228,11 @@
     'rotary-red': [P('rotary', 'red', 'silver'), 'red RX-7'],
     'drift-white': [P('z350', 'silver', 'silver'), 'silver 350Z drift car'],
     'hatch-panda': [P('hatch', 'white', 'black'), 'black and white AE86'],
-    'muscle-black': [P('charger', 'black', 'black'), 'black Charger'],
-    'exotic-yellow': [P('eclipse', 'lime', 'silver'), 'green Eclipse'],
+    'muscle-black': [P('charger', 'black', 'silver', { look: 'movie' }), 'black Charger with a blower'],
+    'exotic-yellow': [P('eclipse', 'lime', 'silver', { look: 'street', neon: 'green' }), 'green street racer Eclipse'],
     'low-purple': [P('z350', 'purple', 'silver'), 'purple 350Z'],
     'rally-blue': [P('rally', 'white', 'gold'), 'Lancer Evolution rally car'],
-    'gt-silver': [P('gt', 'silver', 'silver', { neon: 'blue' }), 'silver Skyline GT-R'],
+    'gt-silver': [P('gt', 'silver', 'silver', { look: 'street', neon: 'blue' }), 'silver and blue Skyline GT-R'],
     'coupe-lime': [P('coupe', 'white', 'silver'), 'white Supra'],
     'rotary-yellow': [P('rotary', 'yellow', 'silver'), 'yellow RX-7'],
     'drift-pink': [P('eclipse', 'pink', 'silver', { neon: 'pink' }), 'pink Eclipse'],
@@ -227,7 +242,21 @@
     'coupe-black': [P('coupe', 'black', 'silver', { neon: 'purple' }), 'midnight Supra with neon'],
     'exotic-red': [P('eclipse', 'red', 'silver'), 'red Eclipse'],
     'hatch-orange': [P('z350', 'orange', 'silver'), 'orange 350Z'],
-    'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R']
+    'gt-gold': [P('gt', 'gold', 'silver', { neon: 'orange' }), 'gold champion Skyline GT-R'],
+    // Dec 2026: the bigger roster. Later in the list = more stars to win, so the dream cars take real effort.
+    'coupe-street': [P('coupe', 'orange', 'silver', { look: 'street' }), 'orange street racer Supra'],
+    'civic-white': [P('civic', 'white', 'silver'), 'white Civic Type R'],
+    'sti-blue': [P('sti', 'blue', 'gold'), 'blue WRX STI'],
+    's15-drift': [P('s15', 'yellow', 'silver'), 'yellow Silvia S15 drift car'],
+    'model3-red': [P('model3', 'red', 'silver'), 'red Tesla Model 3'],
+    'nsx-white': [P('nsx', 'white', 'silver'), 'white NSX-R'],
+    'c7-blue': [P('c7', 'blue', 'black'), 'blue Corvette C7'],
+    'r35-white': [P('r35', 'white', 'black'), 'white GT-R Nismo'],
+    'cyber-steel': [P('cyber', 'silver', 'black'), 'Cybertruck'],
+    'jeep-army': [P('willys', 'lime', 'black'), 'army jeep'],
+    'c8-red': [P('c8', 'red', 'black'), 'red Corvette C8'],
+    'huracan-gt3': [P('huracan', 'lime', 'black'), 'green Huracan race car'],
+    'r35-black': [P('r35', 'black', 'black', { neon: 'red' }), 'black GT-R Nismo with neon']
   };
 
 

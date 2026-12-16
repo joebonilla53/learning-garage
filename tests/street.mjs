@@ -46,7 +46,7 @@ const home = () => page.click('.screen.active [data-go="home"]');
 await page.goto(base + 'index.html');
 await page.evaluate(() => { localStorage.clear(); });
 await page.reload();
-check('street: theme is listed for grown-ups', await page.evaluate(() => !!LGModel.THEMES.street && LGModel.THEMES.street.collect.length === 20));
+check('street: theme is listed for grown-ups', await page.evaluate(() => !!LGModel.THEMES.street && LGModel.THEMES.street.collect.length === Object.keys(LGCars.PRESETS).length && LGModel.THEMES.street.collect.length >= 30));
 check('street: every prize car draws as an SVG', await page.evaluate(() => LGModel.THEMES.street.collect.every(c => LGCars.art(c[0]).startsWith('<svg'))));
 check('street: emoji pass through untouched', await page.evaluate(() => LGCars.art('🚗') === '🚗'));
 await page.evaluate(() => LGApp.updateProfile({ name: 'Racer', theme: 'street' }));
@@ -88,7 +88,7 @@ const goldHex = await page.evaluate(() => LGCars.RIMS.gold[0]);
 check('street: gold rims show on the shop car picture', (await page.$eval('#shopCar svg', el => el.outerHTML)).includes(goldHex));
 await shot('street-shop-tuned');
 await page.click('.stab[data-tab="cars"]');
-check('street: un-won cars are locked silhouettes', await page.evaluate(() => document.querySelectorAll('#shopGrid .part.locked').length === 20 - 1 - state.garage.filter(g => g.startsWith('street:')).length));
+check('street: un-won cars are locked silhouettes', await page.evaluate(() => document.querySelectorAll('#shopGrid .part.locked').length === Object.keys(LGCars.PRESETS).length - 1 - state.garage.filter(g => g.startsWith('street:')).length));
 
 // Merge keeps purchases from both copies.
 check('street: merge keeps spent cash and owned parts', await page.evaluate(() => {
@@ -101,6 +101,15 @@ await home();
 await shot('street-home-tuned');
 // Home fits one tablet screen (UI gate).
 check('street: home fits one screen', await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 4), String(await page.evaluate(() => document.documentElement.scrollHeight)));
+// STREET-07: every prize car and every street-racer look has its rendered picture; a new paint drops the livery.
+{ const fs = await import('node:fs'); const path = await import('node:path');
+  const srcs = await page.evaluate(() => Object.values(LGCars.PRESETS).map(p => LGCars.photoSrc(p[0])).concat(
+    Object.entries(LGCars.PHOTO).flatMap(([shape, ph]) => Object.keys(ph.looks || {}).map(look => LGCars.photoSrc({ shape, look, paint: 'orange' })))));
+  const missing = srcs.map(u => decodeURIComponent(new URL(u).pathname)).filter(f => !fs.existsSync(path.join(root, f.replace(/^\//, ''))));
+  check('street: every prize car and look has a picture', srcs.length > 30 && missing.length === 0, missing.slice(0, 3).join(' '));
+  check('street: movie and street looks show their own picture', await page.evaluate(() => /charger-movie\.webp$/.test(LGCars.photoSrc(LGCars.PRESETS['muscle-black'][0])) && /r34-street\.webp$/.test(LGCars.photoSrc(LGCars.PRESETS['gt-silver'][0]))));
+  check('street: buying a paint drops the street-racer look', await page.evaluate(() => { const p = { ride: { shape: 'gt', paint: 'silver', look: 'street' }, owned: [] }; LGModel.buyPart(p, 'paint', 'orange', 0); return !p.ride.look && p.ride.paint === 'orange'; }));
+}
 check('street: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 
 await browser.close();
