@@ -76,7 +76,7 @@ const settle = page => page.waitForTimeout(150);
   check('content: GED pass mark 145 on 100-200, essay practice and formula sheet included', await page.evaluate(() => { const c = LGStudy.get('ged'); return c.scale.pass === 145 && c.scale.min === 100 && c.scale.max === 200 && c.essays.length >= 2 && c.reference.length >= 4; }));
   check('content: every question is well formed (unique ids, valid answers, no "all of the above")', r.every(x => !x.bad.length && !x.cardObjs), r.flatMap(x => x.bad).slice(0, 5).join('; '));
   check('content: score scale puts the pass percentage exactly on the pass mark', r.every(x => x.scaleOk));
-  check('content: nine courses across IT certifications, official tests, and life skills (AL-15)', r.map(x => x.id).join() === 'secplus,aplus,netplus,ged,civics,cdl,finance,digital,english', r.map(x => x.id).join());
+  check('content: eleven courses across IT certifications, official tests, life skills, and government contracting compliance (AL-15)', r.map(x => x.id).join() === 'secplus,aplus,netplus,ged,civics,cdl,finance,digital,english,cmmc,cmmi', r.map(x => x.id).join());
   check('content: every course has weights totaling 100, a lesson for every topic, and 3+ questions per topic (AL-16)', r.every(x => Math.abs(x.weight - 100) < 0.01 && !x.noLesson.length && !x.thin.length), r.filter(x => x.noLesson.length || x.thin.length || Math.abs(x.weight - 100) > 0.01).map(x => x.id + ':' + x.thin.join('/')).join(' '));
   const facts = await page.evaluate(() => { const g = id => LGStudy.get(id); return {
     aplus: g('aplus').parts.map(p => p.scale.pass).join() === '675,700' && g('aplus').forms.every(f => LGStudy.toScale(g('aplus'), f.scale.passPct, f.scale) === f.scale.pass),
@@ -227,7 +227,7 @@ const settle = page => page.waitForTimeout(150);
   check('ui: essay page passes axe', !gedAxe.length, gedAxe.join(', '));
   // New courses: grouped home, per-part readiness, read aloud, part-specific exam pass marks.
   await page.goto(base + 'learn/index.html#/');
-  check('ui: home groups courses (IT certifications, official tests, life and work skills)', (await page.$$eval('h2.h', h => h.map(x => x.textContent))).join('|') === 'IT certifications|Diplomas and official tests|Life and work skills');
+  check('ui: home groups courses (IT certifications, official tests, life and work skills, government contracting compliance)', (await page.$$eval('h2.h', h => h.map(x => x.textContent))).join('|') === 'IT certifications|Diplomas and official tests|Life and work skills|Government contracting compliance');
   await page.goto(base + 'learn/index.html#/c/aplus');
   await page.waitForSelector('.subjects');
   check('ui: A+ dashboard shows Core 1 and Core 2 readiness with their own pass marks', await page.$$eval('.subj', s => s.length) === 2 && (await page.textContent('.subjects')).includes('pass 675') && (await page.textContent('.subjects')).includes('pass 700'));

@@ -97,6 +97,17 @@ Engine additions: `parts` (separate readiness and pass marks per exam part, e.g.
 `speak` (Read aloud button using the device voice), `kind: 'skill'` courses with a mastery goal instead of a pass mark, and grouped home screen.
 Tests: AL-15 (nine courses), AL-16 (every course complete), AL-17 (read aloud).
 
-## 6. Ideas for later
+## 6. Government contracting compliance courses (Joe: "Make them public", 18 Dec 2026)
+
+| Course | Status (checked 18 Dec 2026) | Content |
+|---|---|---|
+| CMMC Level 1 and 2 Readiness (`cmmc`) | Skill course, goal 80. DoD paused CMMC in Phase 1 on 13 Jul 2026; DFARS Class Deviation 2026-O0025 (Rev 3) lets new solicitations require only Level 1 (Self) or Level 2 (Self). Re-check before each release. | 15 topics across 7 phases, 51 questions, 15 cards |
+| CMMI v3.0 for Defense Contractors (`cmmi`) | Skill course, goal 80. Practice-area counts left out because no official source confirmed them. | 8 topics across 4 domains, 26 questions, 12 cards |
+
+Sources: [DoD CIO, About CMMC](https://dodcio.defense.gov/CMMC/About/), [32 CFR Part 170](https://www.ecfr.gov/current/title-32/subtitle-A/chapter-I/subchapter-G/part-170),
+[DFARS Class Deviation 2026-O0025 Rev 3](https://www.acq.osd.mil/dpap/dars/classdev/DFARS_RFO/Part-240/2026-O0025_Rev3_TAB_A_Deviation_Memo.pdf), [ISACA CMMI](https://www.isaca.org/enterprise/cmmi-performance-solutions).
+Not legal advice. No company is named as certified. Tests: AL-15 (eleven courses).
+
+## 7. Ideas for later
 
 Spanish versions of GED and civics, CompTIA CySA+ after Security+, food handler and forklift safety certificates, and HiSET/TASC for states that use them instead of the GED.
