@@ -227,7 +227,7 @@ const settle = page => page.waitForTimeout(150);
   check('ui: essay page passes axe', !gedAxe.length, gedAxe.join(', '));
   // New courses: grouped home, per-part readiness, read aloud, part-specific exam pass marks.
   await page.goto(base + 'learn/index.html#/');
-  check('ui: home groups courses (IT certifications, official tests, life and work skills)', (await page.$$eval('h2.h', h => h.map(x => x.textContent))).join('|') === 'IT certifications|Diplomas and official tests|Life and work skills');
+  check('ui: home groups courses (IT certifications, official tests, life and work skills, government contracting compliance)', (await page.$$eval('h2.h', h => h.map(x => x.textContent))).join('|') === 'IT certifications|Diplomas and official tests|Life and work skills|Government contracting compliance');
   await page.goto(base + 'learn/index.html#/c/aplus');
   await page.waitForSelector('.subjects');
   check('ui: A+ dashboard shows Core 1 and Core 2 readiness with their own pass marks', await page.$$eval('.subj', s => s.length) === 2 && (await page.textContent('.subjects')).includes('pass 675') && (await page.textContent('.subjects')).includes('pass 700'));
