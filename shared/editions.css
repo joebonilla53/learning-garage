@@ -65,6 +65,8 @@ html[data-surface="kid"] body[data-screen="parent"] { background: var(--ed-bg, #
 html[data-surface="kid"] body[data-screen="parent"] .ptitle,
 html[data-surface="kid"] body[data-screen="parent"] .dhead h2,
 html[data-surface="kid"] body[data-screen="parent"] .pnav a { color: var(--ed-head, inherit); }
+/* Hover tint follows the link colour, so light links on a dark edition header keep their contrast. */
+html[data-surface="kid"] body[data-screen="parent"] .pnav a:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 html[data-surface="kid"] body[data-screen="parent"] .dhead .muted { color: var(--ed-head-muted, #5b6576); }
 html[data-surface="kid"] body[data-screen="parent"] .tabs { background: var(--ed-bg, #f4f6fa); border-bottom-color: var(--ed-line, #dde3ec); }
 html[data-surface="kid"] body[data-screen="parent"] .tabs button { color: var(--ed-head-muted, #5b6576); }

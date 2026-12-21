@@ -3,7 +3,7 @@
 // never put a share button on the kids' play screens.
 //
 // Any link or button with data-share, or href ending in "#share", opens it. The page says what it is with
-// <body data-share-page="parents|study">.
+// <body data-share-page="parents|study|school">.
 //
 // Shared links always point at the public site and carry a source tag that usage metrics (docs/METRICS.md) count:
 //   ?ref=share-<native|copy|email|sms|whatsapp|facebook>   (the path says parents/ or learn/)
@@ -21,6 +21,11 @@
       path: 'learn/',
       title: 'Learning Garage Study',
       text: 'Learning Garage Study: practice for Security+, A+, Network+, the GED, the citizenship test, the CDL permit and more, with lessons, practice exams and a readiness score.'
+    },
+    school: {
+      path: 'school/',
+      title: 'Learning Garage School',
+      text: 'Learning Garage School: grade-level lessons and check-on-learning tests from Pre-K to 12th grade, with a mastery score for every subject that parents can see. No ads.'
     }
   };
 
@@ -31,7 +36,7 @@
   function info(p) {
     var x = PAGES[p || page()];
     var brand = window.LGEdition && LGEdition.current && LGEdition.current().brand;
-    return { title: brand && p !== 'study' ? brand : x.title, text: x.text, path: x.path };
+    return { title: brand && p !== 'study' && p !== 'school' ? brand : x.title, text: x.text, path: x.path };
   }
   function url(medium, p) {
     p = p || page();
