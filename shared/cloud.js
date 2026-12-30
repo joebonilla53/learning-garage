@@ -7,6 +7,8 @@
 //   parents/{uid}/children/{childId}                 { display_name, avatar, theme, age_band, settings, progress, created_at }
 //   parents/{uid}/children/{childId}/skill_progress/{skillId}   { child_id, skill_id, attempts, correct, mastery, level, updated_at }
 //   parents/{uid}/children/{childId}/daily_activity/{YYYY-MM-DD} { child_id, day, minutes, stars, sessions, skills }
+//   parents/{uid}/children/{childId}/courses/{courseId} { state: JSON text, updated_at }  (school/ progress of one learner; "summary" = report for parents)
+//   student_links/{email}                            { family, child, name, grade, from, created_at }  (a teen's own Google sign-in, set up by a parent)
 //   invites/{email}                                  { family: owner uid, created_at }  (pending invite, read by that email)
 //   learners/{uid}/courses/{courseId}                { state: JSON text, updated_at }  (an adult's own study in learn/, never shared)
 //   tickets/{ref}                                    feedback and bug reports (anyone files; only ticket-desk admins read)
@@ -350,7 +352,10 @@
   }
   async function deleteChild(id) {
     var c = await ctx();
-    var refs = [];
+    var refs = [], kid = await getChild(id), login = kid && kid.settings && kid.settings.student_email;
+    if (login) await unlinkStudent(id);
+    // Rules published before school profiles don't know the courses collection: nothing can be stored there then.
+    try { (await c.F.getDocs(sub(c, id, 'courses'))).docs.forEach(function (d) { refs.push(d.ref); }); } catch (e) { if (wrap(e).code !== 'permission-denied') throw wrap(e); }
     for (var name of ['skill_progress', 'daily_activity']) (await guard(c.F.getDocs(sub(c, id, name)))).docs.forEach(function (d) { refs.push(d.ref); });
     refs.push(kidDoc(c, id));
     for (var i = 0; i < refs.length; i += 400) {
@@ -363,6 +368,7 @@
   // only grown-ups write, so a tablet that still holds the old progress sees it on its next sync and starts fresh too.
   async function resetChildProgress(id) {
     var c = await ctx(), refs = [];
+    try { (await c.F.getDocs(sub(c, id, 'courses'))).docs.forEach(function (d) { refs.push(d.ref); }); } catch (e) { if (wrap(e).code !== 'permission-denied') throw wrap(e); }
     for (var name of ['skill_progress', 'daily_activity']) (await guard(c.F.getDocs(sub(c, id, name)))).docs.forEach(function (d) { refs.push(d.ref); });
     for (var i = 0; i < refs.length; i += 400) {
       var b = c.F.writeBatch(c.db);
@@ -463,6 +469,59 @@
     var c = await userCtx();
     var rows = (await guard(c.F.getDocs(c.F.collection(c.db, 'learners', c.uid, 'courses')))).docs;
     for (var i = 0; i < rows.length; i++) await guard(c.F.deleteDoc(rows[i].ref));
+  }
+
+  // ---------- School learners (school/) ----------
+  // Each child in the family can have their own school progress. A parent sees every child's; a teen (13 or older) can
+  // also sign in with their own Google account once a parent links it, and then reaches only their own progress.
+  var SCHOOL_BANDS = ['g3-5', 'g6-8', 'g9-12'];
+  function schoolAge(child) { return !!child && SCHOOL_BANDS.indexOf(child.age_band) >= 0; }
+  function linkDoc(c, email) { return c.F.doc(c.db, 'student_links', String(email).trim().toLowerCase()); }
+  // The link a parent made for this signed-in Google account, or null. Old rules deny the read: that means no link.
+  async function myStudentLink() {
+    var c = await userCtx(), d;
+    if (!c.user.email) return null;
+    try { d = await c.F.getDoc(linkDoc(c, c.user.email)); } catch (e) { var w = wrap(e); if (w.code === 'permission-denied') return null; throw w; }
+    return d.exists() ? Object.assign({ email: d.id }, d.data()) : null;
+  }
+  async function linkStudent(childId, email) {
+    var c = await ctx(), kid = await getChild(childId);
+    email = String(email || '').trim().toLowerCase();
+    if (!kid) throw CloudError('That was not found. It may have been deleted.', 404, 'not-found');
+    if (!/^[^@\s\/]+@[^@\s\/]+\.[^@\s\/]+$/.test(email)) throw CloudError('Please enter a valid email address.', 400, 'bad_email');
+    var fd = await guard(c.F.getDoc(parentDoc(c))), emails = (fd.exists() && fd.data().member_emails) || {};
+    if (email === c.email || Object.keys(emails).some(function (k) { return emails[k] === email; })) throw CloudError('That is a parent\'s email. Use the learner\'s own Google account.', 400, 'self');
+    var had = null; try { had = await c.F.getDoc(linkDoc(c, email)); } catch (e) { /* not readable: new, or another family's; the write below decides */ }
+    if (had && had.exists() && had.data().child !== String(childId)) throw CloudError('That sign-in already belongs to another child in your family. Remove it there first.', 400, 'taken');
+    var settings = Object.assign({}, kid.settings || {}), old = settings.student_email;
+    try { await c.F.setDoc(linkDoc(c, email), { family: c.root, child: String(childId), name: kid.display_name || '', grade: settings.school_grade || '', from: c.email, created_at: new Date().toISOString() }); }
+    catch (e) { var w = wrap(e); if (w.status === 403) throw CloudError('That sign-in could not be added. Either another family already uses that email, or the newest security rules are not published yet.', 403, 'link_refused'); throw w; }
+    if (old && old !== email) await c.F.deleteDoc(linkDoc(c, old)).catch(function () {});
+    settings.student_email = email;
+    await guard(c.F.updateDoc(kidDoc(c, childId), { settings: settings }));
+    return email;
+  }
+  async function unlinkStudent(childId) {
+    var c = await ctx(), kid = await getChild(childId), settings = Object.assign({}, (kid && kid.settings) || {});
+    if (!settings.student_email) return;
+    // A link that is already gone is denied by the rules, which is fine; only being offline stops the change.
+    try { await c.F.deleteDoc(linkDoc(c, settings.student_email)); } catch (e) { if (wrap(e).code === 'offline') throw wrap(e); }
+    delete settings.student_email;
+    await guard(c.F.updateDoc(kidDoc(c, childId), { settings: settings }));
+  }
+  // who: { family, child } for a teen's own sign-in; a parent passes only { child }.
+  async function courseRef(who, courseId) {
+    var c = who.family ? await userCtx() : await ctx();
+    return { c: c, ref: c.F.doc(c.db, 'parents', who.family || c.root, 'children', String(who.child), 'courses', String(courseId)) };
+  }
+  async function getCourse(who, courseId) {
+    var r = await courseRef(who, courseId), d = await guard(r.c.F.getDoc(r.ref));
+    if (!d.exists()) return null;
+    try { return JSON.parse(d.data().state); } catch (e) { return null; }
+  }
+  async function saveCourse(who, courseId, state) {
+    var r = await courseRef(who, courseId);
+    await timeout(r.c.F.setDoc(r.ref, { state: JSON.stringify(state), updated_at: new Date().toISOString() })).catch(function (e) { throw wrap(e); });
   }
 
   // ---------- Feedback tickets (shared/feedback.js sends them; desk/ is the developer's ticket desk) ----------
@@ -583,6 +642,7 @@
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,
     getUsage: getUsage, getStudy: getStudy, saveStudy: saveStudy, deleteStudy: deleteStudy,
+    schoolAge: schoolAge, myStudentLink: myStudentLink, linkStudent: linkStudent, unlinkStudent: unlinkStudent, getCourse: getCourse, saveCourse: saveCourse,
     submitTicket: submitTicket, listTickets: listTickets, updateTicket: updateTicket,
     pushProgress: pushProgress, flush: flush, localSummary: localSummary, pendingCount: function () { return (read(QUEUE_KEY) || []).length; },
     activeChild: activeChild, setActiveChild: setActiveChild

@@ -27,6 +27,7 @@
   </a>
   <nav class="topnav" aria-label="Main">
     <a href="#/" data-nav="home">Grades</a>
+    <a href="#/check" data-nav="check">Skills check</a>
     <a href="#/about" data-nav="about">How it works</a>
     <a href="../parents/index.html" data-nav="parents">Family dashboard</a>
     <a href="../learn/index.html" data-nav="study">Adult study</a>
@@ -57,8 +58,8 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
   '<p>Questions you miss come back in about 10 minutes and again the next day. Questions you know wait 3, 7, 16, then 35 days, so learning sticks. Tick <em>I guessed</em> and a lucky answer will not count as learned.</p>' +
   '<p><strong>Mastery score.</strong> Each subject is scored 0 to 100 from how well each topic is known and the last few tests. 80 or more is <em>Mastered</em>, 65 to 79 is <em>Almost there</em>.</p>' +
   '<p><strong>Young learners.</strong> Pre-K to 1st grade tests have no timer and every question has a Read aloud button that reads the answer choices too. A grown-up should sit alongside. Up to 3rd grade, questions can be read aloud.</p></section>' +
-  '<section class="card"><h2>Standards</h2><p>English and math follow the Common Core State Standards, science follows the Next Generation Science Standards, social studies follows the C3 Framework, and Pre-K follows the Head Start Early Learning Outcomes Framework. Each lesson names its standard. Your state or school may teach topics in a different order.</p></section>' +
-  '<section class="card"><h2>Your data</h2><p>Progress is saved on this device. A grown-up can sign in with Google to back it up. The family dashboard on this device shows a summary of every grade that has been started. No ads, and no child names are ever sent anywhere.</p></section>';
+  '<section class="card"><h2>Standards</h2><p>English and math follow the Common Core State Standards, science follows the Next Generation Science Standards, social studies follows the C3 Framework, and Pre-K follows the Head Start Early Learning Outcomes Framework. Each lesson names its standard. The skills check and the Texas skills lessons for ages 12 to 14 follow the Texas Essential Knowledge and Skills (TEKS). Your state or school may teach topics in a different order.</p></section>' +
+  '<section class="card"><h2>Your data</h2><p>Progress is saved on this device. A grown-up can sign in with Google to back it up to the family account. A learner aged 13 or older can sign in with their own Google account after a parent links it, and then reaches only their own school work. Parents in the family can see each learner\'s results. No ads, and names are never shared outside the family account.</p></section>';
 </script>
 <script src="../shared/config.js"></script>
 <script src="../shared/cloud.js"></script>
@@ -66,6 +67,7 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
 <script src="../shared/feedback.js" data-app="school" data-floating></script>
 <script src="../shared/share.js"></script>
 <script src="../learn/engine.js"></script>
+<script src="learners.js"></script>
 <script src="school.js"></script>
 <script src="grades/prek.js"></script>
 <script src="grades/k.js"></script>
@@ -77,10 +79,15 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
 <script src="grades/g6.js"></script>
 <script src="grades/g7.js"></script>
 <script src="grades/g8.js"></script>
+<script src="texas/texas.js"></script>
+<script src="texas/ela-math.js"></script>
+<script src="texas/science-world.js"></script>
+<script src="texas/history-life.js"></script>
 <script src="grades/g9.js"></script>
 <script src="grades/g10.js"></script>
 <script src="grades/g11.js"></script>
 <script src="grades/g12.js"></script>
 <script src="../learn/app.js"></script>
+<script src="check.js"></script>
 </body>
 </html>

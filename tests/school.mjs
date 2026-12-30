@@ -53,7 +53,7 @@ const GRADES = 'prek,k,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12';
 {
   const { ctx, page } = await newPage();
   await page.goto(base + 'school/index.html');
-  const r = await page.evaluate(() => LGStudy.list().map(c => {
+  const r = await page.evaluate(() => LGStudy.list().filter(c => c.kind === 'grade').map(c => {
     const bad = [];
     const objs = Object.keys(c.objIndex);
     c.questions.forEach(q => {
@@ -66,7 +66,7 @@ const GRADES = 'prek,k,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12';
       objs: objs.length, thin: objs.filter(o => (c.byObj[o] || []).length < 4).length, n: c.questions.length, forms: c.forms.map(f => f.id).join(), minutes: c.forms.map(f => f.minutes).join(),
       speak: !!c.speak, speakChoices: !!c.speakChoices, scale: c.scale.pass === 80 && c.scale.max === 100 && LGStudy.toScale(c, c.scale.passPct) === 80, bad, ids: c.questions.map(q => q.id) };
   }));
-  check('content: 14 grades from Pre-K to 12th grade, in order (SCH-01)', r.map(x => x.id).join() === GRADES && r.every((x, i) => x.order === i && x.kind === 'grade'), r.map(x => x.id).join());
+  check('content: 14 grades from Pre-K to 12th grade, in order (SCH-01)', r.map(x => x.id).join() === GRADES && r.every((x, i) => x.order === i), r.map(x => x.id).join());
   check('content: every grade has the four subjects (English, math, science, social studies) weighted to 100 (SCH-02)', r.every(x => x.subjects === 'ela,math,sci,soc' && x.weight === 100));
   check('content: every subject has 3+ topics, each with a lesson, a standard code, and 4+ questions (SCH-03)', r.every(x => x.objs >= 12 && !x.thin && !x.bad.length), r.flatMap(x => x.bad).slice(0, 6).join('; '));
   const all = r.flatMap(x => x.ids);
@@ -85,7 +85,7 @@ const GRADES = 'prek,k,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12';
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   const home = await page.textContent('main');
-  check('ui: home says "Pick a grade" and lists all 14 grades in four groups (SCH-06)', home.includes('Pick a grade') && await page.$$eval('a.course', a => a.length) === 14 && await page.$$eval('main h2.h', h => h.length) === 4);
+  check('ui: home says "Pick a grade" and lists all 14 grades in four groups (SCH-06)', home.includes('Pick a grade') && await page.$$eval('a.course:not([href="#/c/tx13"])', a => a.length) === 14 && await page.$$eval('main h2.h', h => h.length) === 4);
   const homeAxe = await axe(page);
   check('ui: home passes axe (no serious or critical issues)', !homeAxe.length, homeAxe.join(', '));
   check('ui: page title is Learning Garage School', (await page.title()).includes('Learning Garage School'));

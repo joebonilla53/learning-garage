@@ -7,3 +7,11 @@ body.school h1 { font-family: var(--font); font-weight: 750; }
 body.school .choice { min-height: 56px; font-size: 1.08rem; }
 body.school .stem { font-size: 1.2rem; }
 body.school .std { margin-top: .5rem; }
+
+/* Skills check and learner profiles */
+body.school .passage { margin: 0 0 1rem; padding: .75rem 1rem; border-left: 4px solid var(--gold); background: var(--gold-soft); line-height: 1.65; }
+body.school .hello { margin: 0; font-size: 1.15rem; }
+body.school .checkcard { border-left: 4px solid var(--primary); }
+body.school .field input { min-height: 46px; padding: .5rem .7rem; font: inherit; border: 1px solid #8a93a3; border-radius: 6px; }
+@media print { .topbar, .side, .foot, .sync, .back, .noprint, .lgfb, .btn { display: none !important; } .card { break-inside: avoid; box-shadow: none; } }
+body.school .others { margin-top: 1.25rem; }

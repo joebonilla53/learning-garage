@@ -49,7 +49,22 @@ function check(path, q) {
   }
   if (parts[0] === 'usage') { if (me !== (window.__fakeDevUid || '7MEdyDeE8qe9BgnwBen1jVaysfQ2')) deny(); return; } // developer only
   if (parts[0] === 'learners') { if (window.__fakeOldRules || parts[1] !== me) deny(); return; } // an adult's own study only
+  const inFamily = f => f === me || !!(s.docs['parents/' + f] && (s.docs['parents/' + f].members || []).includes(me));
+  if (parts[0] === 'student_links') {
+    if (window.__fakeOldRules) deny();
+    const cur = s.docs[path];
+    if (!q) { if (parts[1] === email || (cur && inFamily(cur.family))) return; deny(); }
+    if (cur && !inFamily(cur.family)) deny();
+    if (q.op === 'delete') { if (cur) return; deny(); }
+    if (q.data && inFamily(q.data.family) && q.data.from === email) return;
+    deny();
+  }
   if (parts[0] !== 'parents') deny();
+  if (parts[4] === 'courses') {
+    if (window.__fakeOldRules) deny();
+    const link = s.docs['student_links/' + email];
+    if (link && link.family === parts[1] && link.child === parts[3] && parts.length === 6) return;
+  }
   if (parts.length === 1) { // listing families: only "where invites array-contains my email"
     const w = (q && q.constraints || []).find(c => c.kind === 'where');
     if (!(w && w.field === 'invites' && w.op === 'array-contains' && w.value === email)) deny();
@@ -153,7 +168,7 @@ export async function getDocs(q) {
 }
 const deepMerge = (a, b) => { const r = Object.assign({}, a); for (const k in b) r[k] = (b[k] && typeof b[k] === 'object' && !Array.isArray(b[k]) && r[k] && typeof r[k] === 'object') ? deepMerge(r[k], b[k]) : b[k]; return r; };
 function applyOps(ops) {
-  ops.forEach(o => check(o.ref.path, /^(invites|tickets)\//.test(o.ref.path) ? { op: o.op, data: o.data } : undefined));
+  ops.forEach(o => check(o.ref.path, /^(invites|tickets|student_links)\//.test(o.ref.path) ? { op: o.op, data: o.data } : undefined));
   const s = load();
   for (const o of ops) {
     const p = o.ref.path, cur = s.docs[p];

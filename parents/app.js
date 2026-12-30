@@ -180,7 +180,7 @@
   // One screen for new and returning parents: Google (or Apple) decides whether the account is new.
   function signIn() {
     if (needCloud()) return;
-    paint('<div class="auth card"><h1>Sign in</h1><p class="muted">For parents and guardians. Use your Google account; we never see your Google password. Children never get an account or an email.</p>' +
+    paint('<div class="auth card"><h1>Sign in</h1><p class="muted">For parents and guardians. Use your Google account; we never see your Google password. Children under 13 never get an account. A learner aged 13 or older signs in on <a href="../school/index.html#/who">School</a> instead.</p>' +
       '<div id="msg" aria-live="polite"></div>' +
       '<label class="check"><input type="checkbox" id="adult"> I am a parent or legal guardian, 18 or older, and I agree to the <a href="#/privacy">privacy notice</a>.</label>' +
       '<button class="btn google block" id="google">' + GOOGLE_G + '<span>Sign in with Google</span></button>' +
@@ -219,24 +219,92 @@
   // ---------- School grades (school/) ----------
   // school/ keeps a summary on this device (lgSchoolSummary): each started grade with a 0-100 mastery score per subject.
   // Read on this device only, like the study card, so it needs no cloud rules.
-  function schoolCard() {
-    var sum = null; try { sum = JSON.parse(localStorage.getItem('lgSchoolSummary')); } catch (e) {}
-    var ids = sum ? Object.keys(sum).sort(function (a, b) { return (sum[a].grade || 0) - (sum[b].grade || 0); }) : [];
+  function readLocal(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
+  function schoolRows(sum) {
+    var ids = sum ? Object.keys(sum).filter(function (k) { return k !== '_check'; }).sort(function (a, b) { return (sum[a].grade || 0) - (sum[b].grade || 0); }) : [];
     var label = { ready: 'Mastered', close: 'Almost there', build: 'Keep practicing' };
-    var rows = ids.map(function (k) {
+    return ids.map(function (k) {
       var x = sum[k];
       var subj = (x.subjects || []).map(function (s) { return '<span class="schoolsub">' + esc(s.name) + ' <b>' + s.score + '</b> <span class="muted">(' + esc(label[s.band] || '') + ')</span></span>'; }).join(' · ');
       return '<li><a href="../school/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + x.seen + ' of ' + x.total + ' questions tried · overall ' + x.score + '/100</span><div class="small">' + subj + '</div></li>';
     }).join('');
-    return '<section class="card schoolcard"><h2>School: grade-level lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : '<p>Lessons and check-on-learning tests for every grade from Pre-K to 12th: reading and English, math, science, and social studies. Results show up here.</p>') +
+  }
+  function schoolCard() {
+    var rows = schoolRows(readLocal('lgSchoolSummary'));
+    // Learners set up in School on this device only (not in the family account).
+    var local = (readLocal('lgSchoolLearners') || []).filter(function (x) { return !x.cloud; }).map(function (x) {
+      var s = readLocal('lgSchoolSummary:' + x.id);
+      return '<h3>' + esc(x.name) + ' <span class="muted small">on this device only</span></h3>' + (s && s._check ? '<p class="small">Skills check: ' + s._check.subjects.map(function (y) { return esc(y.name) + ' ' + statusBadge(y.status); }).join(' ') + '</p>' : '') + (schoolRows(s) ? '<ul>' + schoolRows(s) + '</ul>' : '<p class="small muted">Nothing started yet.</p>');
+    }).join('');
+    return '<section class="card schoolcard"><h2>School: grade-level lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : local ? '' : '<p>Lessons and check-on-learning tests for every grade from Pre-K to 12th: reading and English, math, science, and social studies. Results show up here.</p>') + local +
       '<a class="btn" href="../school/index.html">' + (rows ? 'Open Learning Garage School' : 'Pick a grade') + '</a></section>';
+  }
+
+  // ---------- School-age learners: skills check report, school scores, own sign-in ----------
+  var STATUS = { ahead: ['mastered', 'Ahead'], on: ['mastered', 'On track'], near: ['practising', 'Almost there'], work: ['learning', 'Needs work'] };
+  function statusBadge(k) { var s = STATUS[k] || STATUS.work; return '<span class="badge ' + s[0] + '">' + s[1] + '</span>'; }
+  // The newest school summary for a child. Rules from before school learners deny it: show it as not started.
+  function schoolSummary(c) { return store.mode === 'cloud' ? LGCloud.getCourse({ child: c.id }, 'summary').catch(function () { return null; }) : Promise.resolve(null); }
+  function schoolKidCard(c, sum) {
+    var k = sum && sum._check;
+    return '<a class="card kid" style="--theme:#3b5bdb" href="#/child/' + encodeURIComponent(c.id) + '/overview"><div class="row"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><div class="name">' + esc(nameOf(c)) + '</div><div class="muted small">' + esc(LGP.gradeText(c)) + ' · School</div></div></div>' +
+      (k ? '<div class="small">Skills check, ' + k.subjects.length + ' of ' + k.of + ' parts done</div>' + (k.focus.length ? '<div class="small"><b>Work on first:</b> ' + esc(k.focus[0].name) + '</div>' : '') : '<div class="small"><b>Next step:</b> take the skills check to see strengths and gaps</div>') + '</a>';
+  }
+  var SCHOOL_TABS = [['overview', 'Overview'], ['settings', 'Settings']];
+  function schoolHeader(c, tab) {
+    var href = '#/child/' + encodeURIComponent(c.id) + '/';
+    return crumbs([['#/family', 'Family'], tab === 'overview' ? [null, nameOf(c)] : [href + 'overview', nameOf(c)]].concat(tab === 'overview' ? [] : [[null, 'Settings']])) +
+      '<div class="childhead"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(LGP.gradeText(c)) + '</div></div><div class="row noprint headbtns"><a class="btn primary" data-openschool="' + esc(c.id) + '" href="../school/index.html">Open School</a></div></div>' +
+      '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + SCHOOL_TABS.map(function (x) { return '<a href="' + href + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
+  }
+  function wireOpenSchool() { var a = $('[data-openschool]'); if (a) a.addEventListener('click', function () { try { localStorage.setItem('lgSchoolActive', JSON.stringify(a.dataset.openschool)); } catch (e) {} }); }
+  function checkReport(k) {
+    if (!k) return '<section class="card" id="skillsreport"><h2>Skills check</h2><p>Not started yet. It covers English, math, science, world cultures, history and civics, and health and technology, based on the Texas standards (TEKS) for 6th to 8th grade. It takes about two hours in all, and it can be spread over several days.</p></section>';
+    return '<section class="card" id="skillsreport"><h2>Skills check report</h2><p class="muted small">' + fmtWhen(k.done || k.t || k.at) + ' · compared with ' + k.grade + 'th grade' + (k.done ? '' : ' · ' + k.subjects.length + ' of ' + k.of + ' parts finished so far') + '</p>' +
+      '<div class="grid two"><div><h3>Work on these first</h3>' + (k.focus.length ? '<ol>' + k.focus.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + '</li>'; }).join('') + '</ol>' : '<p>No gaps found so far.</p>') + '</div>' +
+      '<div><h3>Strengths</h3>' + (k.strengths.length ? '<ul>' + k.strengths.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + '</li>'; }).join('') + '</ul>' : '<p>Nothing at grade level yet.</p>') + '</div></div>' +
+      '<h3>By subject</h3>' + k.subjects.map(function (s) {
+        return '<details class="subj"><summary><b>' + esc(s.name) + '</b> <span class="subst">' + statusBadge(s.status) + ' <span class="muted small">' + s.right + ' of ' + s.n + ' right</span></span></summary><ul>' + s.strands.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + ' <span class="muted small">' + x.right + ' of ' + x.n + (x.later ? ' · taught in ' + x.later + 'th grade, so gaps are expected' : '') + (x.stds.length ? ' · missed: ' + esc(x.stds.join(', ')) : '') + '</span></li>'; }).join('') + '</ul></details>';
+      }).join('') +
+      '<p class="muted small" style="margin-top:.75rem">The questions get harder after right answers, so most learners get some wrong: go by the label, not the count. Each skill has 4 or 5 questions, so treat it as a first look. This is not a STAAR score or an official grade.</p></section>';
+  }
+  function signinCard(c) {
+    var g = LGP.schoolGrade(c), mail = c.settings.student_email;
+    if (store.mode !== 'cloud' || !g) return '';
+    if (g.n < 7 && !mail) return '';
+    return '<section class="card noprint" id="signincard"><h2>' + esc(possessive(c)) + ' own sign-in</h2>' + (mail
+      ? '<p>Signs in at School with <b>' + esc(mail) + '</b>. That sign-in opens only this school profile. It can’t see brothers, sisters or this dashboard.</p><button type="button" class="btn ghost" id="unlinkS">Remove this sign-in</button>'
+      : '<p>Optional. Add the learner’s own Google account so lessons and results follow them to any device. It opens only this school profile, never this dashboard or another child.</p><form id="linkForm"><div class="field"><label for="semail">Learner’s Google email</label><input id="semail" type="email" autocomplete="off" maxlength="120"></div><label class="check"><input type="checkbox" id="is13"> This learner is 13 or older, and I allow this sign-in.</label><button class="btn primary">Add sign-in</button></form><p class="muted small" style="margin-top:.75rem">Without it, use School on a device where you are signed in, and pick ' + esc(nameOf(c)) + ' under “Who is learning?”.</p>') + '</section>';
+  }
+  async function schoolChild(c) {
+    var sum = await schoolSummary(c), rows = schoolRows(sum);
+    paint(schoolHeader(c, 'overview') + '<div class="stack">' + checkReport(sum && sum._check) +
+      '<section class="card schoolcard"><h2>Lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : '<p>No lessons started yet.</p>') + '</section>' + signinCard(c) + '</div>', nameOf(c));
+    wireOpenSchool();
+    var again = function () { go('#/child/' + encodeURIComponent(c.id) + '/overview'); };
+    var f = $('#linkForm'); if (f) f.onsubmit = async function (e) {
+      e.preventDefault();
+      if (!$('#is13').checked) { $('#is13').focus(); return toast('Please confirm the learner is 13 or older.'); }
+      var b = $('button', f); b.disabled = true;
+      try { var m = await LGCloud.linkStudent(c.id, $('#semail').value); toast(m + ' can now sign in at School'); again(); } catch (err) { b.disabled = false; toast(err.message); }
+    };
+    var u = $('#unlinkS'); if (u) u.onclick = function () { confirmBox('Remove this sign-in?', nameOf(c) + ' will no longer be able to open this profile with ' + c.settings.student_email + '. Lessons and results stay here.', 'Remove sign-in', async function () { try { await LGCloud.unlinkStudent(c.id); toast('Sign-in removed'); again(); } catch (err) { toast(err.message); } }); };
+  }
+  // A learner who signs in here with their own account belongs in School, not on the parents' dashboard.
+  async function learnerHere() {
+    if (store.mode !== 'cloud' || !(await LGCloud.myStudentLink().catch(function () { return null; }))) return false;
+    paint('<div class="card empty"><h1>This page is for parents</h1><p>Your lessons, skills check and report are in School.</p><a class="btn primary" href="../school/index.html">Go to School</a></div>', 'For parents');
+    return true;
   }
 
   // ---------- Family ----------
   async function family() {
     paint(LOADING, 'Family'); watchLoading();
     var kids = await store.listChildren();
-    var views = await Promise.all(kids.map(function (k) { return safeView(k); }));
+    if (!kids.length && await learnerHere()) return;
+    var older = kids.filter(LGCloud.schoolAge), sums = await Promise.all(older.map(schoolSummary));
+    var olderCards = older.map(function (c, i) { return schoolKidCard(c, sums[i]); }).join('');
+    var views = await Promise.all(kids.filter(function (k) { return !LGCloud.schoolAge(k); }).map(function (k) { return safeView(k); }));
     var cards = views.filter(Boolean).map(function (v) {
       var c = v.child, w = LGP.weekStats(v), rec = LGP.recommendations(v)[0], t = theme(c.theme), rw = LGP.rewardsSummary(c);
       return '<a class="card kid" style="--theme:' + t.color + '" href="#/child/' + encodeURIComponent(c.id) + '/overview">' +
@@ -247,8 +315,8 @@
     }).join('');
     var canAdd = store.mode !== 'device';
     var first = store.mode !== 'demo' && !E.chosen();
-    paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (views.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
-      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + schoolCard() + studyCard() + shareCard(), 'Family');
+    paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (kids.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
+      (kids.length ? '<div class="kids">' + cards + olderCards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + schoolCard() + studyCard() + shareCard(), 'Family');
     wireEdition();
     if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
   }
@@ -265,6 +333,7 @@
     paint(LOADING, 'Child'); watchLoading();
     var v = await store.loadView(id);
     if (!v) return paint('<div class="card empty"><h1>Child not found</h1><a class="btn primary" href="#/family">Back to family</a></div>', 'Not found');
+    if (LGCloud.schoolAge(v.child)) return schoolChild(v.child);
     var body = tab === 'activity' ? activityTab(v) : tab === 'rewards' ? rewardsTab(v) : tab === 'theme' ? themeTab(v) : tab === 'skills' ? skillsTab(v) : tab === 'trends' ? trendsTab(v) : tab === 'next' ? nextTab(v) : tab === 'offline' ? offlineTab(v) : overviewTab(v);
     paint(childHeader(v.child, tab) + body, nameOf(v.child) + ' · ' + (TABS.filter(function (t) { return t[0] === tab; })[0] || TABS[0])[1]);
     wireChild(v, tab);
@@ -608,6 +677,7 @@
     if (id) { var v = await store.loadView(id); if (!v) return go('#/family'); c = v.child; }
     else {
       if (store.mode === 'device') return go('#/family');
+      if (!(await store.listChildren()).length && await learnerHere()) return;
       c = LGP.withDefaults({ theme: 'cars', avatar: '🚗', age_band: 'k' });
     }
     editing = JSON.parse(JSON.stringify(c));
@@ -616,13 +686,13 @@
     var skillOpts = LGP.skills().filter(function (x) { return !x.ageBand || x.ageBand === band; });
     if (!skillOpts.length) skillOpts = LGP.skills();
     var seg = function (name, vals, cur, fmt) { return '<div class="seg" role="radiogroup" aria-label="' + esc(name) + '">' + vals.map(function (x) { return '<button type="button" role="radio" data-seg="' + esc(name) + '" data-v="' + x + '" aria-checked="' + (String(x) === String(cur)) + '">' + (fmt ? fmt(x) : x) + '</button>'; }).join('') + '</div>'; };
-    var html = (id ? childHeader(c, 'settings') : '<h1>Add a child</h1><p class="muted">Only what the app needs. No birthdate, photo or last name.</p>') +
+    var html = (id ? (LGCloud.schoolAge(c) ? schoolHeader(c, 'settings') : childHeader(c, 'settings')) : '<h1>Add a child</h1><p class="muted">Only what the app needs. No birthdate, photo or last name.</p>') +
       '<div class="chips subnav" role="group" aria-label="Settings sections"><button type="button" class="chip" data-sub="profile" aria-pressed="true">Profile & theme</button><button type="button" class="chip" data-sub="learning" aria-pressed="false">Sessions</button><button type="button" class="chip" data-sub="goals" aria-pressed="false">Focus & goals</button></div>' +
       '<form id="settingsForm" novalidate data-sub><div class="grid two">' +
       '<section class="card" data-group="profile"><h2>Profile</h2>' +
       '<div class="field"><label for="dname">First name or nickname <span class="hint">(optional, shown in the app)</span></label><input id="dname" type="text" maxlength="24" autocomplete="off" value="' + esc(editing.display_name) + '"></div>' +
       '<div class="field"><label id="avl">Picture</label><div class="avatars" role="radiogroup" aria-labelledby="avl">' + LGP.AVATARS.map(function (a) { return '<button type="button" class="av" role="radio" data-av="' + a + '" aria-checked="' + (a === editing.avatar) + '" aria-label="' + a + '">' + a + '</button>'; }).join('') + '</div></div>' +
-      '<div class="field"><label for="band">Age group</label><select id="band">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</select></div></section>' +
+      '<div class="field"><label for="band">Age or grade</label><select id="band"><optgroup label="Kids’ app">' + LGP.AGE_BANDS.map(function (b) { return '<option value="' + b.id + '"' + (b.id === band ? ' selected' : '') + '>' + b.label + '</option>'; }).join('') + '</optgroup><optgroup label="School: lessons, tests and skills check">' + LGP.SCHOOL_GRADES.map(function (g) { return '<option value="' + g.id + '"' + (g === LGP.schoolGrade(c) ? ' selected' : '') + '>' + g.label + '</option>'; }).join('') + '</optgroup></select><p class="hint" id="schoolHint" style="margin-top:.4rem" hidden>3rd grade and up learn in School, not the kids’ app. Pick the grade they are working at.</p></div></section>' +
       '<section class="card" data-group="profile"><h2>Theme</h2>' + (id ? '<details id="themePick"><summary>' + esc(theme(editing.theme).emoji + ' ' + theme(editing.theme).label) + ' · <u>change</u></summary>' : '') + '<p class="muted small">Changes the pictures, colours and characters in the kids’ app. Any child can pick any theme.</p><div class="themes" role="radiogroup" aria-label="Theme">' +
       LGP.themeChoices(editing.theme, E.bibleStories()).map(function (t) { return '<button type="button" class="theme' + (t.bible ? ' bible' : '') + '" role="radio" data-theme="' + t.id + '" aria-checked="' + (t.id === editing.theme) + '"><span class="sw" style="background:' + t.color + '22" aria-hidden="true">' + t.emoji + '</span>' + t.label + '</button>'; }).join('') + '</div>' + (id ? '</details>' : '') + '</section>' +
       '<section class="card" data-group="learning"><h2>Sessions</h2>' +
@@ -645,7 +715,13 @@
       $$('section[data-group]').forEach(function (sec) { sec.style.display = sec.dataset.group === g ? '' : 'none'; });
     };
     $$('.subnav [data-sub]').forEach(function (b) { b.onclick = function () { showGroup(b.dataset.sub); }; });
-    showGroup('profile');
+    // School learners have no kids'-app theme, sessions or games: only the profile applies.
+    var bandChanged = function () {
+      var school = /^g\d/.test($('#band').value);
+      showGroup('profile'); $('.subnav').classList.toggle('gone', school); $('#schoolHint').hidden = !school;
+      $$('#settingsForm section[data-group]').forEach(function (x, i) { if (i) x.classList.toggle('gone', school); });
+    };
+    $('#band').onchange = bandChanged; bandChanged(); wireOpenSchool();
     $$('[data-av]').forEach(function (b) { b.onclick = function () { editing.avatar = b.dataset.av; $$('[data-av]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
     $$('[data-theme]').forEach(function (b) { b.onclick = function () { editing.theme = b.dataset.theme; $$('[data-theme]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
     $$('[data-seg]').forEach(function (b) { b.onclick = function () { editing.settings[b.dataset.seg] = +b.dataset.v; $$('[data-seg="' + b.dataset.seg + '"]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
@@ -669,7 +745,9 @@
     $('#settingsForm').onsubmit = async function (e) {
       e.preventDefault();
       editing.display_name = $('#dname').value.trim().slice(0, 24);
-      editing.age_band = $('#band').value;
+      var sg = LGP.SCHOOL_GRADES.filter(function (g) { return g.id === $('#band').value; })[0];
+      editing.age_band = sg ? sg.band : $('#band').value;
+      if (sg) editing.settings.school_grade = sg.id; else delete editing.settings.school_grade;
       editing.settings.audio_hints = $('#hints').checked;
       editing.settings.quiet_hours = $('#quiet').checked ? { start: $('#qs').value || '19:30', end: $('#qe').value || '07:00' } : null;
       if (id && editing.theme !== c.theme) editing.settings.theme_at = Date.now(); // tells the kids' app a grown-up changed it
@@ -677,6 +755,8 @@
       var btn = $('#save'); btn.disabled = true;
       try {
         var saved = await store.saveChild(editing);
+        // The learner's own sign-in shows this name and grade.
+        if (store.mode === 'cloud' && editing.settings.student_email) await LGCloud.linkStudent(saved.id, editing.settings.student_email).catch(function () {});
         toast(id ? 'Saved' : nameOf(saved) + ' was added');
         go('#/child/' + encodeURIComponent(saved.id) + '/overview');
       } catch (err) { btn.disabled = false; toast(err.message); }
@@ -694,6 +774,7 @@
   async function report(id) {
     var v = await store.loadView(decodeURIComponent(id || ''));
     if (!v) return go('#/family');
+    if (LGCloud.schoolAge(v.child)) return go('#/child/' + encodeURIComponent(id) + '/overview');
     var c = v.child, w = LGP.weekStats(v), recs = LGP.recommendations(v).slice(0, 3), ideas = LGP.offlineIdeas(v, 2);
     var wk = LGP.lastNDays(v.days, 7), changed = {};
     wk.forEach(function (d) { Object.keys(d.skills || {}).forEach(function (k) { changed[k] = 1; }); });
@@ -724,8 +805,9 @@
   }
   function profileActions(c) {
     if (store.mode === 'device') return '<p class="muted small">Children on this tablet are reset or removed in the kids’ app: open it, tap Grown-ups, then Children.</p><a class="btn ghost" href="../index.html#grownups">Open Grown-ups in the kids’ app</a>';
+    // Resetting is for the kids' app. School work also lives on the learner's devices, and a new skills check starts fresh anyway.
     return '<div class="actions">' +
-      '<div class="action"><div><b>Reset progress</b><p class="muted small">Starts ' + esc(nameOf(c)) + ' over from the beginning: skills, stars, prizes and history. Name, theme and settings stay.</p></div><button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button></div>' +
+      (LGCloud.schoolAge(c) ? '' : '<div class="action"><div><b>Reset progress</b><p class="muted small">Starts ' + esc(nameOf(c)) + ' over from the beginning: skills, stars, prizes and history. Name, theme and settings stay.</p></div><button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button></div>') +
       ('<div class="action"><div><b>Delete profile</b><p class="muted small">Removes ' + esc(nameOf(c)) + ' and all of their progress from every device. This can’t be undone.</p></div><button type="button" class="btn danger" data-delete="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Delete ' + esc(nameOf(c)) + '</button></div>') +
       '</div>';
   }
@@ -758,14 +840,15 @@
       var last = v.days.filter(function (d) { return (d.minutes | 0) || (d.sessions | 0); }).map(function (d) { return d.day; }).sort().pop();
       var started = Object.keys(v.skills).filter(function (k) { return v.skills[k].attempts; }).length;
       var dup = c.display_name && all.some(function (o) { return o !== c && sameName(o, c); });
-      var band = (LGP.AGE_BANDS.filter(function (b) { return b.id === c.age_band; })[0] || {}).label;
+      var band = LGP.gradeText(c);
       var facts = [t.emoji + ' ' + t.label, band, c.created_at ? 'added ' + fmtDay(String(c.created_at).slice(0, 10), { month: 'short', day: 'numeric', year: 'numeric' }) : '',
         last ? 'last played ' + fmtDay(last) : 'not played yet', mins + ' min in the last 60 days', started + ' skill' + (started === 1 ? '' : 's') + ' started'].filter(Boolean);
+      if (LGCloud.schoolAge(c)) facts = [band, 'learns in School', facts[2]].filter(Boolean);
       return '<li class="card mkid' + (dup ? ' dup' : '') + '"><div class="row"><div class="avatar" style="background:' + t.color + '22" aria-hidden="true">' + esc(c.avatar) + '</div><div class="grow"><h2>' + esc(nameOf(c)) + '</h2>' +
         (dup ? '<span class="badge learning">Same name as another profile</span> ' : '') + (active && active.id === c.id ? '<span class="badge practising">Linked on this device</span>' : '') +
         '<p class="muted small">' + facts.map(esc).join(' · ') + '</p></div></div>' +
         '<div class="row mbtns"><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/overview">View progress</a><a class="btn ghost" href="#/child/' + encodeURIComponent(c.id) + '/settings">Edit name & settings</a>' +
-        (store.mode === 'device' ? '' : '<button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button><button type="button" class="btn danger" data-delete="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Delete</button>') + '</div></li>';
+        (store.mode === 'device' ? '' : (LGCloud.schoolAge(c) ? '' : '<button type="button" class="btn ghost" data-reset="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Reset progress</button>') + '<button type="button" class="btn danger" data-delete="' + esc(c.id) + '" data-name="' + esc(nameOf(c)) + '">Delete</button>') + '</div></li>';
     }).join('');
     paint(crumbs([['#/family', 'Family'], [null, 'Manage children']]) +
       '<div class="row spread"><h1>Manage children</h1>' + (store.mode !== 'device' ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div>' +
@@ -792,7 +875,7 @@
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
     $('#export').onclick = async function () {
       var kids = await store.listChildren(), out = { exported_at: new Date().toISOString(), mode: store.mode, children: [] };
-      for (var i = 0; i < kids.length; i++) { var v = await store.loadView(kids[i].id); out.children.push({ profile: v.child, skills: v.skills, daily_activity: v.days }); }
+      for (var i = 0; i < kids.length; i++) { var v = await store.loadView(kids[i].id); var row = { profile: v.child, skills: v.skills, daily_activity: v.days }; if (LGCloud.schoolAge(v.child)) row.school = await schoolSummary(v.child); out.children.push(row); }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: 'application/json' }));
       a.download = 'learning-garage-data-' + LGP.today() + '.json';
@@ -865,13 +948,13 @@
   function privacy() {
     paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
       '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no ad tracking and no third-party analytics.</p>' +
-      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li></ul>' +
-      '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts, device identifiers or advertising identifiers.</li><li>Children never create an account, type an email, or chat with anyone.</li></ul>' +
+      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li><li><b>School (3rd grade and up):</b> the grade you pick, lesson and test scores, and skills check answers and results.</li><li><b>A learner’s own sign-in:</b> only if you add it, for a learner aged 13 or older: that Google email, so it can open that one school profile.</li></ul>' +
+      '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts, device identifiers or advertising identifiers.</li><li>Children under 13 never create an account or type an email. No learner of any age can chat with anyone.</li></ul>' +
       '<h2>Anonymous usage stats</h2><p>To fix problems and see what helps children learn, the app counts how it is used: minutes of use, which screens, games and courses are opened, how many questions are answered right on the first try, the kind of device (phone, tablet or computer), and whether a visitor came from a shared link. Each copy of the app is counted by a random number it makes for itself, so we can tell how many people return; it is not tied to a name, an account, a child or the device. These counts go only to our own database, are seen only by the developer, and are never sold or used for ads. Turn them off for a device under Account → Anonymous usage stats. Browsers that send “Global Privacy Control” or “Do Not Track” are never counted.</p>' +
       '<h2>Without an account</h2><p>If you don’t create an account, your child’s progress stays in the browser on your device; only the anonymous usage counts above are sent.</p>' +
-      '<h2>Who can see it</h2><p>Only you, when signed in, and any other parent or guardian you invite under Account → Family sharing. Database rules make your family’s data readable only by those Google accounts. You can remove someone at any time.</p>' +
+      '<h2>Who can see it</h2><p>Only you, when signed in, and any other parent or guardian you invite under Account → Family sharing. A learner aged 13 or older whose sign-in you add can open only their own school profile. Database rules make your family’s data readable only by those Google accounts. You can remove someone at any time.</p>' +
       '<h2>Your choices</h2><ul><li>Download all your data from Account → Download my data.</li><li>Delete a child from the child’s Settings, or delete your whole account from Account. Deletion removes all progress.</li></ul>' +
-      '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why only parents have accounts.</p>' +
+      '<p class="muted small">This page describes how the app works. Children’s privacy law (COPPA in the US) expects a parent to control a child’s data; that is why children under 13 have no accounts, and a parent must add an older learner’s sign-in.</p>' +
       '<a class="btn ghost" href="#/">Back</a></div>', 'Privacy');
   }
 
