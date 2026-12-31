@@ -1,6 +1,6 @@
 // Copies the kid app's web files into www/ for the Android and iOS apps (Capacitor webDir).
-// The kid app goes in, plus learn/ (adult study, reached from the grown-ups area behind the parental gate)
-// and vendor/ (three.js, which the 3D race imports).
+// The kid app goes in, plus learn/ (adult study) and school/ (Pre-K to 12th grade lessons), both reached from the grown-ups area
+// behind the parental gate, and vendor/ (three.js, which the 3D race imports).
 // parents/, docs/, firebase/, tests/ and tooling stay out.
 // Run: npm run build:web   (then: npx cap sync)
 import { cp, rm, mkdir, readdir, stat } from 'node:fs/promises';
@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
 const ROOT_EXT = new Set(['.html', '.webmanifest', '.js', '.css', '.svg', '.png', '.json', '.ico']);
 const ROOT_SKIP = new Set(['package.json', 'package-lock.json', 'capacitor.config.json']);
-const DIRS = ['css', 'js', 'shared', 'icons', 'assets', 'audio', 'img', 'learn', 'vendor'];
+const DIRS = ['css', 'js', 'shared', 'icons', 'assets', 'audio', 'img', 'learn', 'school', 'vendor'];
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out);

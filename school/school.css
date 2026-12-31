@@ -1,0 +1,9 @@
+/* Learning Garage School: same layout as Learning Garage Study (learn/app.css), with a warmer teal and sunny accent so
+   it reads as school for children and teens. Bigger answer buttons for small fingers. No external fonts, no images. */
+body.school { --navy: #0f4c5c; --primary: #0b6e7f; --gold: #c47f00; --gold-soft: #fff4dc; }
+body.school .brand .bsub { color: #ffd37a; }
+body.school .topnav a[aria-current="page"] { border-bottom-color: #ffd37a; }
+body.school h1 { font-family: var(--font); font-weight: 750; }
+body.school .choice { min-height: 56px; font-size: 1.08rem; }
+body.school .stem { font-size: 1.2rem; }
+body.school .std { margin-top: .5rem; }
