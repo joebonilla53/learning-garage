@@ -99,7 +99,10 @@ for (let i = 0; i < 40; i++) {
   const ready = await page.waitForFunction(() => (window.Q && !Q.locked) || document.querySelector('.screen.active').id !== 'play', null, { timeout: 15000 }).then(() => true, () => false);
   if (!ready || await activeScreen() !== 'play') continue;
   const q = await page.evaluate(() => { window.__prev = window.Q; return { mode: Q.mode, answer: Q.answer }; });
-  if (q.mode === 'beat') {
+  if (q.mode === 'job') {
+    // Body and health is hands-on only and can come up as an explore stop; it has no options (tests/jobs.mjs plays it).
+    await page.evaluate(() => window.__jobCtxRight(document.querySelector('.jscene')));
+  } else if (q.mode === 'beat') {
     await page.waitForFunction(() => Q.listening, null, { timeout: 12000 });
     await page.evaluate(() => { const t = LGGames.beatTimes(Q.pattern), t0 = performance.now(); t.forEach(x => LGApp.tapDrum(t0 + x)); });
   } else {
