@@ -133,6 +133,12 @@ check('RACE: progress survives a merge', await page.evaluate(() => LGModel.merge
 check('RACE: no console errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 check('RACE-11 no WebGL still races on the 2D road', await page.evaluate(() => document.getElementById('rGL').hidden));
 
+// The phone apps ship only the folders build-web.mjs names, so everything the 3D race imports has to be in one of them.
+{
+  const dirs = JSON.parse((await readFile(join(root, 'scripts/build-web.mjs'), 'utf8')).match(/const DIRS = (\[.*?\]);/)[1].replace(/'/g, '"'));
+  const imports = [...(await readFile(join(root, 'js/race3d.js'), 'utf8')).matchAll(/from '\.\.\/([^/']+)\//g)].map(m => m[1]);
+  check('RACE-11 the phone apps carry the 3D files', imports.length > 0 && imports.every(d => dirs.includes(d)), imports.join(', ')); }
+
 // ---------- RACE-11: live 3D with the real Sketchfab models (software WebGL, like a phone without a GPU) ----------
 const gl = await chromium.launch(Object.assign(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {},
   { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }));

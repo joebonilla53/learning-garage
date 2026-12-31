@@ -207,7 +207,11 @@ export async function create(opts) {
     const body = g.children[0]; const pivot = new THREE.Group(); g.remove(body); pivot.add(body); g.add(pivot); g.userData.pivot = pivot;
     scene.add(g); return g;
   }
-  const [me, ...rivals] = await Promise.all(cars.map(car));
+  // One model failing (an offline race, say) means the 2D road. Wait for the rest, then free everything made so far, so
+  // repeated tries do not pile up on the phone.
+  const loaded = await Promise.allSettled(cars.map(car)), failed = loaded.find(r => r.status === 'rejected');
+  if (failed) { dispose(); throw failed.reason; }
+  const [me, ...rivals] = loaded.map(r => r.value);
   // Nitro flames behind the player's car.
   const flameTex = canvasTex(radial(64, 'rgba(180,230,255,1)', 'rgba(40,120,255,0)'));
   const flames = [-0.45, 0.45].map(x => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: flameTex, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }));
