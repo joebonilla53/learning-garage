@@ -58,6 +58,8 @@ const GRADES = 'prek,k,g1,g2,g3,g4,g5,g6,g7,g8,g9,g10,g11,g12';
     const objs = Object.keys(c.objIndex);
     c.questions.forEach(q => {
       if (!q.q || !q.ex) bad.push('missing text ' + q.id);
+      // Questions are shuffled and shown one at a time, so each one has to carry its own passage.
+      if (/\b(in the same (text|story|passage)|that (paragraph|passage|claim|story|text|poem)|the previous question)\b/i.test(q.q || '')) bad.push('needs another question to make sense ' + q.id);
       if (q.choices.length < 3 || new Set(q.choices).size !== q.choices.length) bad.push('choices ' + q.id);
       if (q.choices.some(t => /all of the above|none of the above/i.test(t))) bad.push('all/none ' + q.id);
     });

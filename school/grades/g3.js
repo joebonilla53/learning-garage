@@ -10,7 +10,7 @@ LGSchool.grade({
           pts: ['Ask: what is the whole paragraph mostly about?', 'A detail is too small to be the main idea.', 'Headings in nonfiction often name the main idea.'],
           hook: 'Main idea is the umbrella; details stand under it.' },
         [['"Bees help flowers. They carry pollen from flower to flower. This helps plants make seeds." The main idea is...', ['bees help plants make seeds', 'flowers are pretty', 'bees sting', 'seeds are small'], 'All sentences explain how bees help plants.'],
-         ['Which is a DETAIL, not the main idea, in that paragraph?', ['they carry pollen', 'bees help plants', 'it is about bees and plants', 'plants need help'], 'Carrying pollen is one supporting fact.'],
+         ['"Bees help flowers. They carry pollen from flower to flower. This helps plants make seeds." Which is a DETAIL, not the main idea?', ['they carry pollen', 'bees help plants', 'it is about bees and plants', 'plants need help'], 'Carrying pollen is one supporting fact.'],
          ['Where is a good place to look for the main idea in a nonfiction text?', ['the title and headings', 'the page numbers', 'the index only', 'the last word'], 'Titles and headings summarize.'],
          ['A detail should...', ['support the main idea', 'change the topic', 'be the title', 'be made up'], 'Details back up the main point.']]],
       ['affix', 'Prefixes and suffixes', 'L.3.4b',
