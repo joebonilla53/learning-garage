@@ -64,7 +64,8 @@
   function cloudPut(id, st) {
     var c = L && L.cloud(); if (!c) return Cloud.saveStudy(id, st);
     var sum = writeSummary();
-    return Cloud.saveCourse(c, id, st).then(function () { return Cloud.getCourse(c, 'summary'); }).then(function (old) {
+    // Add to what another device saved, never replace it. This page picks the additions up the next time it loads.
+    return Cloud.getCourse(c, id).then(function (remote) { return Cloud.saveCourse(c, id, remote ? S.merge(st, remote) : st); }).then(function () { return Cloud.getCourse(c, 'summary'); }).then(function (old) {
       // Another device may hold newer scores for other grades: the newest of each wins.
       Object.keys(old || {}).forEach(function (k) { var o = old[k], n = sum[k]; if (!n || (o.t || o.at || 0) > (n.t || n.at || 0)) sum[k] = o; });
       return Cloud.saveCourse(c, 'summary', sum);

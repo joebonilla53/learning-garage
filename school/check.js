@@ -23,9 +23,17 @@
       '<div class="row">' + (r && r.done ? '<a class="btn primary" href="#/check/report">See the report</a>' : '<a class="btn primary" href="#/check">' + (r ? 'Continue' : 'Start the skills check') + '</a>') + '</div></section>';
   }
 
+  // The learner's saved answers from other devices come first, so a check never starts over or runs on an old copy.
+  // Waits up to 6 seconds; offline, it goes on with what this device has.
+  function latest(then) {
+    var a = L.active(), at = location.hash, C = window.LGCloud;
+    if (!a || !a.cloud) return then();
+    A.paint(A.back + '<p class="muted" role="status">Loading your answers…</p>', 'Skills check');
+    Promise.race([C.ready().catch(function () {}).then(function () { return A.pull(T.ID); }), new Promise(function (ok) { setTimeout(ok, 6000); })]).then(function () { if (location.hash === at) then(); });
+  }
   function page(p) {
-    if (p[0] === 'q') return question(p[1]);
-    if (p[0] === 'report') return report(p[1]);
+    if (p[0] === 'q') return latest(function () { question(p[1]); });
+    if (p[0] === 'report') return latest(function () { report(p[1]); });
     if (!L.active()) {
       A.paint(A.back + '<h1>Skills check</h1><section class="card"><p>First, tell us who is learning, so the results go to the right person.</p><a class="btn primary" href="#/who">Set up a learner</a></section>', 'Skills check'); return;
     }
@@ -61,7 +69,7 @@
       '</div></section><div class="row"><button class="btn primary big" id="ans" disabled>Next</button><button class="btn" id="idk">I don’t know yet</button></div>', 'Skills check');
     var btns = Array.prototype.slice.call(document.querySelectorAll('[data-o]'));
     btns.forEach(function (b) { b.onclick = function () { pickd = +b.dataset.o; btns.forEach(function (x) { x.setAttribute('aria-checked', x === b); }); $('#ans').disabled = false; }; });
-    var send = function (v) { if (r !== current() || T.next(r, sid, rounds().slice(0, -1)) !== item) return question(sid); T.answer(r, item.id, v); if (r.done) A.metric('exam:tx13'); save(); question(sid); };
+    var send = function (v) { var now = current(); if (!now || now.id !== r.id) return question(sid); r = now; if (T.next(r, sid, rounds().slice(0, -1)) !== item) return question(sid); T.answer(r, item.id, v); if (r.done) A.metric('exam:tx13'); save(); question(sid); };
     $('#ans').onclick = function () { send(pickd === 0 ? 1 : 0); };
     $('#idk').onclick = function () { send(-1); };
   }

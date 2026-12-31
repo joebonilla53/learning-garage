@@ -220,13 +220,13 @@
   // school/ keeps a summary on this device (lgSchoolSummary): each started grade with a 0-100 mastery score per subject.
   // Read on this device only, like the study card, so it needs no cloud rules.
   function readLocal(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-  function schoolRows(sum) {
+  function schoolRows(sum, learner) { // learner: whose work it is, so a link opens School as that learner
     var ids = sum ? Object.keys(sum).filter(function (k) { return k !== '_check'; }).sort(function (a, b) { return (sum[a].grade || 0) - (sum[b].grade || 0); }) : [];
     var label = { ready: 'Mastered', close: 'Almost there', build: 'Keep practicing' };
     return ids.map(function (k) {
       var x = sum[k];
       var subj = (x.subjects || []).map(function (s) { return '<span class="schoolsub">' + esc(s.name) + ' <b>' + s.score + '</b> <span class="muted">(' + esc(label[s.band] || '') + ')</span></span>'; }).join(' · ');
-      return '<li><a href="../school/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + x.seen + ' of ' + x.total + ' questions tried · overall ' + x.score + '/100</span><div class="small">' + subj + '</div></li>';
+      return '<li><a data-openschool="' + esc(learner || '') + '" href="../school/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + x.seen + ' of ' + x.total + ' questions tried · overall ' + x.score + '/100</span><div class="small">' + subj + '</div></li>';
     }).join('');
   }
   function schoolCard() {
@@ -234,7 +234,7 @@
     // Learners set up in School on this device only (not in the family account).
     var local = (readLocal('lgSchoolLearners') || []).filter(function (x) { return !x.cloud; }).map(function (x) {
       var s = readLocal('lgSchoolSummary:' + x.id);
-      return '<h3>' + esc(x.name) + ' <span class="muted small">on this device only</span></h3>' + (s && s._check ? '<p class="small">Skills check: ' + s._check.subjects.map(function (y) { return esc(y.name) + ' ' + statusBadge(y.status); }).join(' ') + '</p>' : '') + (schoolRows(s) ? '<ul>' + schoolRows(s) + '</ul>' : '<p class="small muted">Nothing started yet.</p>');
+      return '<h3>' + esc(x.name) + ' <span class="muted small">on this device only</span></h3>' + (s && s._check ? '<p class="small">Skills check: ' + s._check.subjects.map(function (y) { return esc(y.name) + ' ' + statusBadge(y.status); }).join(' ') + '</p>' : '') + (schoolRows(s) ? '<ul>' + schoolRows(s, x.id) + '</ul>' : '<p class="small muted">Nothing started yet.</p>');
     }).join('');
     return '<section class="card schoolcard"><h2>School: grade-level lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : local ? '' : '<p>Lessons and check-on-learning tests for every grade from Pre-K to 12th: reading and English, math, science, and social studies. Results show up here.</p>') + local +
       '<a class="btn" href="../school/index.html">' + (rows ? 'Open Learning Garage School' : 'Pick a grade') + '</a></section>';
@@ -257,7 +257,10 @@
       '<div class="childhead"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(LGP.gradeText(c)) + '</div></div><div class="row noprint headbtns"><a class="btn primary" data-openschool="' + esc(c.id) + '" href="../school/index.html">Open School</a></div></div>' +
       '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + SCHOOL_TABS.map(function (x) { return '<a href="' + href + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
   }
-  function wireOpenSchool() { var a = $('[data-openschool]'); if (a) a.addEventListener('click', function () { try { localStorage.setItem('lgSchoolActive', JSON.stringify(a.dataset.openschool)); } catch (e) {} }); }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest && e.target.closest('[data-openschool]'); if (!a) return;
+    try { if (a.dataset.openschool) localStorage.setItem('lgSchoolActive', JSON.stringify(a.dataset.openschool)); else localStorage.removeItem('lgSchoolActive'); } catch (er) {}
+  });
   function checkReport(k) {
     if (!k) return '<section class="card" id="skillsreport"><h2>Skills check</h2><p>Not started yet. It covers English, math, science, world cultures, history and civics, and health and technology, based on the Texas standards (TEKS) for 6th to 8th grade. It takes about two hours in all, and it can be spread over several days.</p></section>';
     return '<section class="card" id="skillsreport"><h2>Skills check report</h2><p class="muted small">' + fmtWhen(k.done || k.t || k.at) + ' · compared with ' + k.grade + 'th grade' + (k.done ? '' : ' · ' + k.subjects.length + ' of ' + k.of + ' parts finished so far') + '</p>' +
@@ -277,10 +280,9 @@
       : '<p>Optional. Add the learner’s own Google account so lessons and results follow them to any device. It opens only this school profile, never this dashboard or another child.</p><form id="linkForm"><div class="field"><label for="semail">Learner’s Google email</label><input id="semail" type="email" autocomplete="off" maxlength="120"></div><label class="check"><input type="checkbox" id="is13"> This learner is 13 or older, and I allow this sign-in.</label><button class="btn primary">Add sign-in</button></form><p class="muted small" style="margin-top:.75rem">Without it, use School on a device where you are signed in, and pick ' + esc(nameOf(c)) + ' under “Who is learning?”.</p>') + '</section>';
   }
   async function schoolChild(c) {
-    var sum = await schoolSummary(c), rows = schoolRows(sum);
+    var sum = await schoolSummary(c), rows = schoolRows(sum, c.id);
     paint(schoolHeader(c, 'overview') + '<div class="stack">' + checkReport(sum && sum._check) +
       '<section class="card schoolcard"><h2>Lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : '<p>No lessons started yet.</p>') + '</section>' + signinCard(c) + '</div>', nameOf(c));
-    wireOpenSchool();
     var again = function () { go('#/child/' + encodeURIComponent(c.id) + '/overview'); };
     var f = $('#linkForm'); if (f) f.onsubmit = async function (e) {
       e.preventDefault();
@@ -721,7 +723,7 @@
       showGroup('profile'); $('.subnav').classList.toggle('gone', school); $('#schoolHint').hidden = !school;
       $$('#settingsForm section[data-group]').forEach(function (x, i) { if (i) x.classList.toggle('gone', school); });
     };
-    $('#band').onchange = bandChanged; bandChanged(); wireOpenSchool();
+    $('#band').onchange = bandChanged; bandChanged();
     $$('[data-av]').forEach(function (b) { b.onclick = function () { editing.avatar = b.dataset.av; $$('[data-av]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
     $$('[data-theme]').forEach(function (b) { b.onclick = function () { editing.theme = b.dataset.theme; $$('[data-theme]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });
     $$('[data-seg]').forEach(function (b) { b.onclick = function () { editing.settings[b.dataset.seg] = +b.dataset.v; $$('[data-seg="' + b.dataset.seg + '"]').forEach(function (x) { x.setAttribute('aria-checked', x === b); }); }; });

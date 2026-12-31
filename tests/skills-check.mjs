@@ -143,14 +143,32 @@ async function sit(page, sid, ability) {
   await page.goto(base + 'school/index.html#/check'); await settle(page, 700);
   check('teen: work follows to a new device (SKC-05)', await page.evaluate(() => LGApp.state('tx13').checks.length === 1) && /Done/.test(await page.locator('main').innerText()));
 
-  await page.evaluate(() => { window.__x = 1; }); await as('mom', 'mom@example.com');
+  // A stale device that goes straight to a question must not overwrite newer answers saved elsewhere.
+  const stale = await page.evaluate(async () => {
+    const id = LGLearners.active().id, who = { family: 'mom', child: id }, st = await LGCloud.getCourse(who, 'tx13'), r = st.checks[0];
+    LGTexas.answer(r, LGTexas.next(r, 'sci', []).id, 1); st.t = Date.now(); await LGCloud.saveCourse(who, 'tx13', st); return { n: r.a.length };
+  });
+  await page.goto(base + 'school/index.html#/check/q/sci'); await page.reload(); await page.waitForSelector('#idk'); await settle(page, 400);
+  check('teen: opening a question directly loads newer answers first (SKC-05)', /Question 2 of/.test(await page.locator('.qhead').innerText()), await page.locator('.qhead').innerText());
+  // Another device saves while this one is open: both sets survive.
+  const kept = await page.evaluate(async () => {
+    const who = { family: 'mom', child: LGLearners.active().id }, st = await LGCloud.getCourse(who, 'tx13');
+    st.checks.unshift(Object.assign(LGTexas.newRound(8), { id: 'other-device', at: 1, a: [{ id: 'x', r: 1 }] })); await LGCloud.saveCourse(who, 'tx13', st);
+    document.querySelector('#idk').click(); await LGApp.flush();
+    return (await LGCloud.getCourse(who, 'tx13')).checks.map(c => c.id + ':' + c.a.length);
+  });
+  check('teen: saving adds to another device’s work instead of replacing it (SKC-05)', kept.length === 2 && kept.some(x => x === 'other-device:1') && kept.some(x => x.endsWith(':' + (stale.n + 1))), kept.join());
+  await as('mom', 'mom@example.com');
   await page.goto(base + 'parents/index.html#/family'); await page.reload(); await settle(page, 900);
   const cards = await page.locator('.kids').innerText();
   check('parent: family page shows both children, the older one with the skills check (SKC-12)', /Sam/.test(cards) && /Bo/.test(cards) && /1 of 6 parts done/.test(cards), cards.replace(/\n/g, ' ').slice(0, 200));
   await page.locator('.kid', { hasText: 'Sam' }).click(); await settle(page, 700);
   check('parent: sees the math result (SKC-12)', /Math/.test(await page.locator('#skillsreport').innerText()));
   check('parent report is accessible', clean(await look(page, 'parent-report')));
-  await page.locator('[data-openschool]').click(); await settle(page, 900);
+  await page.evaluate(() => localStorage.setItem('lgSchoolActive', '"someone-else"'));
+  await page.evaluate(() => { const a = document.createElement('a'); a.dataset.openschool = ''; document.body.append(a); a.click(); a.remove(); });
+  check('parent: general School links open no learner’s profile (SKC-08)', await page.evaluate(() => localStorage.getItem('lgSchoolActive') === null));
+  await page.locator('.headbtns [data-openschool]').click(); await settle(page, 900);
   check('parent: Open School goes to that learner, with the same results', /Hi, Sam/.test(await page.locator('main').innerText()));
   await page.goto(base + 'parents/index.html#/family'); await settle(page, 700); await page.locator('.kid', { hasText: 'Sam' }).click(); await settle(page, 700);
   await page.click('#unlinkS'); await page.click('[data-ok]'); await settle(page, 600);
