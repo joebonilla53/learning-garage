@@ -10,7 +10,7 @@ LGSchool.grade({
           pts: ['Claim: what the writer wants you to believe.', 'Evidence: facts, statistics, expert quotes, examples.', 'Counterclaim: the other side, which a strong writer addresses.'],
           hook: 'Claim, reasons, evidence, counterclaim.' },
         [['"Schools should start later because teens need more sleep." The claim is...', ['schools should start later', 'teens need more sleep', 'school exists', 'sleep is fun'], 'The claim is the position.'],
-         ['Which is the strongest evidence for that claim?', ['A study found students who started at 8:30 had better grades and attendance.', 'My friend is tired.', 'Mornings are dark.', 'I like sleeping.'], 'A study with results is relevant and credible.'],
+         ['Claim: "Schools should start later." Which is the strongest evidence for it?', ['A study found students who started at 8:30 had better grades and attendance.', 'My friend is tired.', 'Mornings are dark.', 'I like sleeping.'], 'A study with results is relevant and credible.'],
          ['What is a counterclaim?', ['an opposing view the writer responds to', 'the writer\'s main claim', 'a summary', 'a type of evidence'], 'Addressing it strengthens an argument.'],
          ['Evidence that does not connect to the claim is...', ['irrelevant', 'sufficient', 'credible', 'a rebuttal'], 'It does not support the point.']]],
       ['tone', 'Word choice and tone', 'RL.7.4, L.7.5c',

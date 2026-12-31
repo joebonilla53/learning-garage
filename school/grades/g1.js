@@ -18,7 +18,7 @@ LGSchool.grade({
           pts: ['Ask: what is this mostly about?', 'Find two or three details that tell more.', 'Retell in order: first, next, then, last.'],
           hook: 'Main topic first, then details.' },
         [['"Frogs live near water. They eat bugs. They can jump far." What is this mostly about?', ['frogs', 'bugs', 'water', 'jumping games'], 'Every sentence tells about frogs.'],
-         ['In the same text, which is a key detail about frogs?', ['they eat bugs', 'they drive cars', 'they live in the sky', 'they read books'], 'The text says frogs eat bugs.'],
+         ['"Frogs live near water. They eat bugs. They can jump far." Which is a key detail about frogs?', ['they eat bugs', 'they drive cars', 'they live in the sky', 'they read books'], 'The text says frogs eat bugs.'],
          ['Which word tells what happens LAST in a story?', ['finally', 'first', 'next', 'once upon a time'], 'Finally signals the end.'],
          ['"Ana planted a seed. She watered it. A flower grew." What happened first?', ['Ana planted a seed', 'a flower grew', 'she watered it', 'she picked it'], 'Planting came first.']]],
       ['sentences', 'Write complete sentences', 'L.1.1j, L.1.2b',
