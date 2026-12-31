@@ -33,9 +33,10 @@ export async function create(opts) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = look.exp;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  const scene = new THREE.Scene();
+  const scene = new THREE.Scene(), tokenTex = new Map();   // tokenTex: checkpoint sign pictures, freed in dispose()
   const pm = new THREE.PMREMGenerator(renderer);
-  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = look.env;
+  const envTarget = pm.fromScene(new RoomEnvironment(), 0.04);
+  scene.environment = envTarget.texture; scene.environmentIntensity = look.env;
   scene.fog = new THREE.Fog(look.fog[0], look.fog[1], look.fog[2]);
   // Sky: a gradient behind everything (the horizon sits about 40% down the screen).
   { const c = document.createElement('canvas'); c.width = 4; c.height = 512; const x = c.getContext('2d'), g = x.createLinearGradient(0, 0, 0, 512);
@@ -218,7 +219,6 @@ export async function create(opts) {
     s.position.set(x, 0.35, 2.35); s.visible = false; me.userData.pivot.add(s); return s; });
 
   // ---------- Checkpoint signs ----------
-  const tokenTex = new Map();
   function tex(text, accent) {
     if (tokenTex.has(text)) return tokenTex.get(text);
     const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d');
@@ -305,8 +305,12 @@ export async function create(opts) {
     return [(p.x + 1) / 2 * Wpx, (1 - p.y) / 2 * Hpx];
   }
   function dispose() {
-    renderer.dispose(); pm.dispose();
-    scene.traverse(o => { if (o.geometry) o.geometry.dispose(); [].concat(o.material || []).forEach(m => { if (m.map) m.map.dispose(); m.dispose(); }); });
+    // Everything this scene made, not only the renderer: the next race reuses the same canvas and makes it all again.
+    scene.traverse(o => { if (o.geometry) o.geometry.dispose();
+      [].concat(o.material || []).forEach(m => { Object.values(m).forEach(v => { if (v && v.isTexture) v.dispose(); }); m.dispose(); }); });
+    tokenTex.forEach(t => t.dispose());
+    if (scene.background && scene.background.isTexture) scene.background.dispose();
+    envTarget.dispose(); sun.shadow.dispose(); pm.dispose(); renderer.dispose();
   }
   // models: which car files really loaded (tests check this; a failed load throws and the race falls back to 2D).
   return { render, resize, screenOf, dispose, renderer, models: cars.map(c => c.id) };
