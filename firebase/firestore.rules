@@ -65,6 +65,27 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['family', 'created_at']);
     }
 
+    // A teen's own Google sign-in for school/, set up by a parent, keyed by the teen's email (lowercase). It opens one
+    // child's school progress and nothing else in the family. Only someone in the family can make, change or remove it.
+    match /student_links/{email} {
+      allow get: if signedIn() && ((request.auth.token.email_verified == true && myEmail() == email) || canUse(resource.data.family));
+      allow create: if linkOk(request.resource.data);
+      allow update: if canUse(resource.data.family) && linkOk(request.resource.data);
+      allow delete: if canUse(resource.data.family);
+    }
+    function linkOk(d) {
+      return canUse(d.family)
+        && d.keys().hasOnly(['family', 'child', 'name', 'grade', 'from', 'created_at'])
+        && d.child is string && d.child.size() > 0 && d.child.size() <= 64
+        && d.from == myEmail()
+        && d.name is string && d.name.size() <= 24 && d.grade is string && d.grade.size() <= 8;
+    }
+    function isStudent(uid, childId) {
+      let link = /databases/$(database)/documents/student_links/$(myEmail());
+      return signedIn() && request.auth.token.email_verified == true && exists(link)
+        && get(link).data.family == uid && get(link).data.child == childId;
+    }
+
     // An adult's own study in learn/ (Security+, GED, ...). Only that signed-in person can read or change it;
     // it is not part of the family, so other parents never see it. One document per course, progress as JSON text.
     match /learners/{uid}/courses/{courseId} {
@@ -122,7 +143,7 @@ service cloud.firestore {
         && t.summary is string && t.summary.size() >= 3 && t.summary.size() <= 140
         && t.get('details', '') is string && t.get('details', '').size() <= 5000
         && t.get('area', '') is string && t.get('area', '').size() <= 80
-        && t.app in ['kids', 'parents', 'learn', 'desk']
+        && t.app in ['kids', 'parents', 'learn', 'school', 'desk']
         && t.get('page', '') is string && t.get('page', '').size() <= 300
         && t.get('contact', '') is string && t.get('contact', '').size() <= 120
         && t.get('context', {}) is map && t.get('context', {}).keys().size() <= 12
@@ -158,6 +179,15 @@ service cloud.firestore {
         }
         match /daily_activity/{day} {
           allow read, write: if canUse(uid);
+        }
+        // School progress, one document per course, as JSON text. The family, or the teen linked to this child.
+        match /courses/{courseId} {
+          allow read: if canUse(uid) || isStudent(uid, childId);
+          allow create, update: if (canUse(uid) || isStudent(uid, childId))
+            && request.resource.data.keys().hasOnly(['state', 'updated_at'])
+            && request.resource.data.state is string
+            && request.resource.data.state.size() < 600000;
+          allow delete: if canUse(uid);
         }
       }
     }

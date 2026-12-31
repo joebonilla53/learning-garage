@@ -1155,7 +1155,7 @@
   // with their stars, cars and skills, with no grown-up steps.
   async function addAccountKids() {
     const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session()) return;
-    let kids; try { kids = await C.listChildren(); } catch (e) { return; }
+    let kids; try { kids = (await C.listChildren()).filter(k => !C.schoolAge(k)); } catch (e) { return; }
     const here = Object.values(store.profiles).map(p => p.cloudId).filter(Boolean);
     const list = $('#profileList'); if (!list || document.body.dataset.screen !== 'profiles') return;
     list.querySelectorAll('.saved').forEach(b => b.remove());
@@ -1258,7 +1258,7 @@
     if (autoLinking) return autoLinking;
     autoLinking = (async () => {
       const C = cloud(); if (!C || !C.enabled || !C.enabled() || !C.session() || state.cloudId) return false;
-      const kids = await C.listChildren();
+      const kids = (await C.listChildren()).filter(k => !C.schoolAge(k)); // 3rd grade and up learn in school/, not here
       const taken = Object.values(store.profiles).filter(p => p !== state && p.cloudId).map(p => p.cloudId);
       const pick = M.pickCloudChild(kids, state, taken);
       if (!pick) return false;

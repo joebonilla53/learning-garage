@@ -488,7 +488,7 @@
     on('[data-act="cunlink"]', () => { delete app.state.cloudId; app.save(); again(); });
     on('[data-act="cnew"]', () => run(async () => {
       // Same name already on the account: that's this child, so link to it instead of making a second profile.
-      const pick = M.pickCloudChild(await C.listChildren(), app.state.name ? app.state : Object.assign({}, app.state, { name: '\u0000' }),
+      const pick = M.pickCloudChild((await C.listChildren()).filter(k => !C.schoolAge(k)), app.state.name ? app.state : Object.assign({}, app.state, { name: '\u0000' }),
         Object.values(app.store.profiles).filter(p => p !== app.state && p.cloudId).map(p => p.cloudId));
       if (pick) return app.linkCloudChild(pick.child);
       const c = await C.saveChild({ display_name: app.state.name || '', theme: app.state.theme, avatar: (M.THEMES[app.state.theme] || M.THEMES.cars).avatar || (M.THEMES[app.state.theme] || M.THEMES.cars).mascot, age_band: 'k', settings: {} });
@@ -499,7 +499,7 @@
     const C = window.LGCloud, box = el.querySelector('#cKids');
     if (!box || !C || !C.session()) return;
     try {
-      const kids = await C.listChildren();
+      const kids = (await C.listChildren()).filter(k => !C.schoolAge(k));
       // Show how much each saved copy holds, so a grown-up can tell two same-name profiles apart.
       const facts = k => { const p = k.progress && k.progress.id ? k.progress : null; return p ? M.answers(p) + ' answers · ' + (p.stars || 0) + ' ⭐' : 'no progress yet'; };
       box.innerHTML = kids.length ? kids.map(k => '<div class="kidrow"><span>' + esc(k.avatar || '🙂') + ' ' + esc(k.display_name || 'Child') + ' <span class="muted small">' + esc(facts(k)) + '</span></span><button class="pbtn ghost" data-link="' + esc(k.id) + '">Link</button></div>').join('') : '<p class="muted small">No children on your account yet.</p>';

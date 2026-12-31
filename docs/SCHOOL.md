@@ -52,9 +52,9 @@ Every topic carries its code (`std`), shown under the lesson.
 | SCH-09 | Test results by subject |
 | SCH-10 | Parent site family page shows each grade's subject scores |
 
+Learner profiles and the Texas skills check are in [SKILLS-CHECK.md](SKILLS-CHECK.md).
+
 ## Next steps (not built)
 
 - More topics per subject (a full year is roughly 8 to 12 units per subject); add them topic by topic in the grade files.
-- Per-child progress when siblings share one device (today: one learner per grade per device).
 - Picture-based items (drag, count objects in SVG) for Pre-K to 1st, like the kids' app games.
-- Cloud summary in the family data so a second parent on another device sees school results.
