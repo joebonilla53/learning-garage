@@ -185,6 +185,10 @@ else {
   await p3.waitForFunction(() => LGRacer.debug.game(), null, { timeout: 120000 });
   const g3 = await p3.evaluate(() => { const g = LGRacer.debug.game(); LGRacer.debug.step(1.5);
     return { r3: !!g.r3, models: g.r3 ? g.r3.models : [], glShown: !document.getElementById('rGL').hidden }; });
+  // The road goes on past its end (a child who keeps missing signs gets there): no jump, and the next lap is drawn.
+  const wrap = await p3.evaluate(() => { const r = LGRacer.debug.game().r3, d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+    return [1, 2].map(n => +d(r.at(n * r.length - 100), r.at(n * r.length + 100)).toFixed(2)); });
+  check('RACE-11 the 3D road has no jump where it starts again', wrap.every(v => v < 2), wrap.join(', ') + ' m');
   check('RACE-11 the race runs in live 3D with the player and rival models', g3.r3 && g3.glShown && g3.models.length === 3, JSON.stringify(g3));
   // The 3D picture is really drawn: the canvas is not one flat colour.
   // (read right after a frame is drawn, in the same task, before the browser clears the WebGL buffer)

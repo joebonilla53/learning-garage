@@ -56,19 +56,28 @@ export async function create(opts) {
       P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z; H[i] = h;
       if (i < N) { h += s.curve / SEG; x += Math.sin(h) * SEG * U; z -= Math.cos(h) * SEG * U; }
     } }
+  // The road is open, not a circle. Lap n is the same road moved and turned so that it starts where lap n - 1 ended.
+  const LEN = N * SEG, laps = [{ x: 0, y: 0, z: 0, h: 0 }];
+  function lap(n) {
+    while (laps.length <= n) { const o = laps[laps.length - 1], c = Math.cos(o.h), s = Math.sin(o.h), x = P[N * 3], z = P[N * 3 + 2];
+      laps.push({ x: o.x + x * c - z * s, y: o.y + P[N * 3 + 1], z: o.z + x * s + z * c, h: o.h + H[N] }); }
+    return laps[n];
+  }
   // Where game distance z is on the road: position, heading, right vector.
   const tmp = { p: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3(), h: 0 };
   function at(zg, out = tmp) {
-    const len = N * SEG; zg = ((zg % len) + len) % len;
-    const i = Math.floor(zg / SEG), t = zg / SEG - i, j = i + 1;
-    out.p.set(P[i * 3] + (P[j * 3] - P[i * 3]) * t, P[i * 3 + 1] + (P[j * 3 + 1] - P[i * 3 + 1]) * t, P[i * 3 + 2] + (P[j * 3 + 2] - P[i * 3 + 2]) * t);
-    out.h = H[i] + (H[j] - H[i]) * t; out.up = Math.atan2(P[j * 3 + 1] - P[i * 3 + 1], SEG * U);   // up: the road's slope here
+    const n = Math.max(0, Math.floor(zg / LEN)), o = lap(n); zg -= n * LEN;
+    const i = Math.max(0, Math.min(N - 1, Math.floor(zg / SEG))), t = zg / SEG - i, j = i + 1, c = Math.cos(o.h), s = Math.sin(o.h);
+    const x = P[i * 3] + (P[j * 3] - P[i * 3]) * t, z = P[i * 3 + 2] + (P[j * 3 + 2] - P[i * 3 + 2]) * t;
+    out.p.set(o.x + x * c - z * s, o.y + P[i * 3 + 1] + (P[j * 3 + 1] - P[i * 3 + 1]) * t, o.z + x * s + z * c);
+    out.h = o.h + H[i] + (H[j] - H[i]) * t; out.up = Math.atan2(P[j * 3 + 1] - P[i * 3 + 1], SEG * U);   // up: the road's slope here
     out.f.set(Math.sin(out.h), 0, -Math.cos(out.h)); out.r.set(Math.cos(out.h), 0, Math.sin(out.h));
     return out;
   }
   const pt = (i, lat, up = 0) => [P[i * 3] + Math.cos(H[i]) * lat, P[i * 3 + 1] + up, P[i * 3 + 2] + Math.sin(H[i]) * lat];
 
   // ---------- Road, rumble strips, lane lines, verges, water ----------
+  const track = new THREE.Group(); scene.add(track);   // the road and everything beside it, drawn again for the next lap
   const hex = h => new THREE.Color(h).convertSRGBToLinear();
   function ribbon(bands, mat) {
     // bands: [[latA, latB, colourForSeg(i) | null, up]]: one quad per band per segment, flat colours.
@@ -84,7 +93,7 @@ export async function create(opts) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); return m;
+    const m = new THREE.Mesh(g, mat); m.receiveShadow = true; m.frustumCulled = false; track.add(m); return m;
   }
   const noise = (() => { const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'), d = x.createImageData(256, 256);
     for (let i = 0; i < d.data.length; i += 4) { const v = 200 + Math.random() * 55; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
@@ -108,7 +117,7 @@ export async function create(opts) {
     const pos = [];
     for (let i = 0; i < N; i++) { const a = pt(i, side * (RW + 1.1), 0.45), b = pt(i, side * (RW + 1.1), 0.8), c = pt(i + 1, side * (RW + 1.1), 0.8), d = pt(i + 1, side * (RW + 1.1), 0.45); pos.push(...a, ...b, ...c, ...a, ...c, ...d); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, railMat); m.frustumCulled = false; scene.add(m);
+    const m = new THREE.Mesh(g, railMat); m.frustumCulled = false; track.add(m);
   }
 
   // ---------- Roadside things (from the track's sprite list) ----------
@@ -117,7 +126,7 @@ export async function create(opts) {
   function instanced(geo, mat, list, fn) {
     const m = new THREE.InstancedMesh(geo, mat, list.length), o = new THREE.Object3D();
     list.forEach((it, k) => { fn(o, it); o.updateMatrix(); m.setMatrixAt(k, o.matrix); });
-    m.frustumCulled = false; scene.add(m); return m;
+    m.frustumCulled = false; track.add(m); return m;
   }
   if (groups.rail) instanced(new THREE.BoxGeometry(0.16, 0.9, 0.16), new THREE.MeshStandardMaterial({ color: 0xcfd3da, roughness: 0.5 }), groups.rail,
     (o, [i, x]) => { const p = pt(i, Math.sign(x) * (RW + 1.2)); o.position.set(p[0], p[1] + 0.45, p[2]); o.rotation.set(0, -H[i], 0); });
@@ -129,14 +138,14 @@ export async function create(opts) {
     instanced(new THREE.BoxGeometry(0.7, 0.14, 0.32), new THREE.MeshStandardMaterial({ color: 0xfff3d6, emissive: 0xffe7b0, emissiveIntensity: 2 }), list,
       (o, [i, x]) => { const p = pt(i, x * RW * 0.82 - Math.sign(x) * 2.2); o.position.set(p[0], p[1] + 7.8, p[2]); o.rotation.set(0, -H[i], 0); });
     list.forEach(([i, x]) => { const p = pt(i, x * RW * 0.82 - Math.sign(x) * 2.2), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false, fog: true }));
-      s.position.set(p[0], p[1] + 7.6, p[2]); s.scale.set(4, 4, 1); scene.add(s); });
+      s.position.set(p[0], p[1] + 7.6, p[2]); s.scale.set(4, 4, 1); track.add(s); });
   }
   // Billboards for signs, palms and umbrellas use the same drawings as the 2D road.
   Object.keys(groups).filter(n => /^neon|palm|umbrella/.test(n)).forEach(n => {
     const spr = S[n]; if (!spr) return; const mat = new THREE.SpriteMaterial({ map: canvasTex(spr.img), fog: true, transparent: true, alphaTest: 0.05 });
     if (/^neon/.test(n)) { mat.toneMapped = false; }
     const h = /^neon/.test(n) ? 6 : n === 'palm' ? 9 : 2.6, w = h * spr.aspect;
-    place(groups[n].map(([i, x]) => [i, x * (/^neon/.test(n) ? 1.45 : 1.25)]), (p, hd, x) => { const s = new THREE.Sprite(mat); s.center.set(0.5, 0); s.position.set(p[0], p[1], p[2]); s.scale.set(w, h, 1); scene.add(s); });
+    place(groups[n].map(([i, x]) => [i, x * (/^neon/.test(n) ? 1.45 : 1.25)]), (p, hd, x) => { const s = new THREE.Sprite(mat); s.center.set(0.5, 0); s.position.set(p[0], p[1], p[2]); s.scale.set(w, h, 1); track.add(s); });
   });
   if (groups.pine) {
     const list = groups.pine, green = new THREE.MeshStandardMaterial({ color: 0x245f30, roughness: 0.9, flatShading: true }), bark = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 1 });
@@ -165,6 +174,14 @@ export async function create(opts) {
       instanced(g, mat, sub, (o, [i, side, d]) => { const p = pt(i, side * (RW + 16 + d * 0.5)); o.position.set(p[0], p[1] + h0 / 2 - 0.5, p[2]); o.rotation.set(0, -H[i], 0); });
     });
   }
+  // A child who keeps missing signs can drive past the end of the road: a second copy continues from where it stops.
+  const next = track.clone(); next.visible = false; scene.add(next);
+  function layTrack(zg) {
+    const k = Math.max(0, Math.floor(zg / LEN));
+    [[track, k], [next, k + 1]].forEach(([g, n]) => { const o = lap(n); g.position.set(o.x, o.y, o.z); g.rotation.y = -o.h; });
+    next.visible = (k + 1) * LEN - zg < 440 / U;   // farther than the fog lets anyone see
+  }
+
   // Far backdrop: the skyline / mountain / islands drawings on a ring around the camera (no fog, so it stays crisp).
   const ring = new THREE.Group(); scene.add(ring);
   [[L.far, 700, 0.9], [L.near, 560, 0.65]].forEach(([img, r, hk]) => {
@@ -250,6 +267,7 @@ export async function create(opts) {
   function render(game, t) {
     const dt = Math.min(0.05, lastT ? t - lastT : 0.016); lastT = t;
     const front = game.pos + opts.playerZ();
+    layTrack(Math.max(0, front - 8 / U));   // the camera sits behind the car, so change laps once it has passed too
     // Player car: leans into steering, nose follows the steering a little.
     const steer = Math.max(-2, Math.min(2, game.steer));
     const bob = Math.sin(game.t * 22) * 0.008 * Math.min(1, game.speed / 5400) + (game.bumpT > 0 ? Math.sin(game.t * 50) * 0.04 : 0);
@@ -313,5 +331,5 @@ export async function create(opts) {
     envTarget.dispose(); sun.shadow.dispose(); pm.dispose(); renderer.dispose();
   }
   // models: which car files really loaded (tests check this; a failed load throws and the race falls back to 2D).
-  return { render, resize, screenOf, dispose, renderer, models: cars.map(c => c.id) };
+  return { render, resize, screenOf, at: zg => { const a = at(zg, { p: new THREE.Vector3(), f: new THREE.Vector3(), r: new THREE.Vector3() }); return [a.p.x, a.p.y, a.p.z]; }, length: LEN, dispose, renderer, models: cars.map(c => c.id) };
 }
