@@ -177,6 +177,10 @@ else {
     document.querySelector('[data-go=home]') && document.querySelector('[data-go=home]').click(); });
   await p3.click('#questBtn'); await p3.waitForTimeout(300);
   await p3.evaluate(() => document.querySelector('.rquest[data-id="letters.names"]').click());
+  // Leaving while the cars load: no race may start behind the home screen, and the button works again.
+  await p3.evaluate(() => { document.getElementById('rGo').click(); LGRacer.stop(); });
+  await p3.waitForTimeout(6000);
+  check('RACE-11 leaving while the cars load starts nothing', await p3.evaluate(() => !LGRacer.debug.game() && !document.getElementById('rGo').disabled));
   await p3.click('#rGo');
   await p3.waitForFunction(() => LGRacer.debug.game(), null, { timeout: 120000 });
   const g3 = await p3.evaluate(() => { const g = LGRacer.debug.game(); LGRacer.debug.step(1.5);

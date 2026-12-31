@@ -301,7 +301,10 @@
     cars.forEach(c => loadImg(spriteFor(c.spec)));
   }
 
+  let run = 0;   // goes up on every start and stop, so a start still loading its cars can tell that the child has left
+
   async function start(car, skillId) {
+    const mine = ++run;
     const state = host.state(), Q = QUESTS[skillId], world = Q.world;
     buildSprites.cache = buildSprites.cache || {};
     buildSprites.cache[world] = buildSprites.cache[world] || buildSprites(world);
@@ -310,6 +313,7 @@
     const plan = planGates(state, skillId), rivals = rivalsFor(state, car.spec);
     el.go.disabled = true;
     const [me, ...rv] = await Promise.all([loadImg(spriteFor(car.spec)), ...rivals.map(r => loadImg(r.src))]);
+    if (mine !== run) return;
     el.go.disabled = false;
     const segs = buildTrack(world, plan.length);
     resize();
@@ -323,8 +327,9 @@
         r3 = await r3mod.create({ canvas: $('#rGL'), world, W: WORLDS[world], segs, SEG, S: buildSprites.cache[world], L: buildLayers.cache[world],
           cars: [id(car.spec), ...rivals.map(r => Object.assign(id(r.spec), { neon: null }))], base: new URL('../', ME).href,
           playerZ: () => PLAYER_Z, lanes: LANES, startZ: (Math.floor(PLAYER_Z / SEG) + 5) * SEG });
+        if (mine !== run) { r3.dispose(); return; }
         r3.resize(W, H);
-      } catch (e) { console.warn('Quest Race 3D unavailable, using 2D', e); r3 = null; }
+      } catch (e) { console.warn('Quest Race 3D unavailable, using 2D', e); r3 = null; if (mine !== run) return; }
       el.go.classList.remove('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Race!');
     }
     $('#rGL').hidden = !r3;
@@ -671,6 +676,7 @@
   }
 
   function stop() {
+    run++; if (el.go) { el.go.disabled = false; el.go.classList.remove('loading'); const l = el.go.querySelector('.lbl'); if (l && l.textContent === 'Loading cars…') l.textContent = 'Race!'; }
     if (game) { clearTimeout(game.cd); }
     cancelAnimationFrame(raf); engine(false);
     if (game && game.r3) { try { game.r3.dispose(); } catch (e) {} }
