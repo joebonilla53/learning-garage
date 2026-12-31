@@ -111,3 +111,6 @@ body #home .btn.jobtown .jt-pair img:nth-child(3) { display: none; }
   body .missions { padding: 4px 6px 5px; margin: 0; }
   body .missions .mission { min-height: 38px; }
 }
+#racer canvas[hidden] { display: none; }
+#racer #rCanvas { background: transparent; }
+#racer .rgo.loading { opacity: .75; pointer-events: none; }

@@ -6,7 +6,7 @@ on:
 jobs:
   smoke:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25   # npm test is about 13 minutes since Job Town, Trophy Room and the 3D race checks
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
