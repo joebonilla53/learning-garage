@@ -88,7 +88,10 @@ check('FUN-02 praise names the strategy for each kind of game', kinds.join(',') 
 
 // FUN-04: finishing a drive shows the victory lap, counts stars up and lists what was practiced plus an effort line.
 await page.evaluate(() => LGApp.goHome(true));
-await page.evaluate(() => document.querySelector('#home [data-go="drive"]').click());
+// The drive's first question comes 1.5 seconds after the tap. Until then window.Q is still the last practice question, so
+// wait for the new one: answering the old one made this check fail whenever the drive opened with counting or a drum.
+await page.evaluate(() => { window.__prev = window.Q; document.querySelector('#home [data-go="drive"]').click(); });
+await page.waitForFunction(() => window.Q !== window.__prev && !Q.locked, null, { timeout: 15000 });
 const startStars = await page.evaluate(() => state.stars);
 for (let i = 0; i < 40; i++) {
   if (await activeScreen() !== 'play') break;
@@ -99,7 +102,10 @@ for (let i = 0; i < 40; i++) {
   const ready = await page.waitForFunction(() => (window.Q && !Q.locked) || document.querySelector('.screen.active').id !== 'play', null, { timeout: 15000 }).then(() => true, () => false);
   if (!ready || await activeScreen() !== 'play') continue;
   const q = await page.evaluate(() => { window.__prev = window.Q; return { mode: Q.mode, answer: Q.answer }; });
-  if (q.mode === 'beat') {
+  if (q.mode === 'job') {
+    // Body and health is hands-on only and can come up as an explore stop; it has no options (tests/jobs.mjs plays it).
+    await page.evaluate(() => window.__jobCtxRight(document.querySelector('.jscene')));
+  } else if (q.mode === 'beat') {
     await page.waitForFunction(() => Q.listening, null, { timeout: 12000 });
     await page.evaluate(() => { const t = LGGames.beatTimes(Q.pattern), t0 = performance.now(); t.forEach(x => LGApp.tapDrum(t0 + x)); });
   } else {
