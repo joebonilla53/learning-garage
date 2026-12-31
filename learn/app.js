@@ -5,6 +5,10 @@
 (function () {
   'use strict';
   var S = window.LGStudy, Cloud = window.LGCloud;
+  // The same screens also run Learning Garage School (school/): grade-level lessons and check-on-learning tests,
+  // Pre-K to 12th grade. school/index.html sets window.LG_SITE before this file loads; learn/ leaves it unset.
+  var SITE = window.LG_SITE || {}, SCHOOL = SITE.mode === 'school', SITE_NAME = SITE.name || 'Learning Garage Study';
+  var SUMMARY_KEY = SITE.summaryKey || 'lgStudySummary';
   var main = document.getElementById('main');
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
@@ -14,7 +18,7 @@
   function pct(x) { return Math.round((x || 0) * 100) + '%'; }
   function go(h) { if (location.hash === h) render(); else location.hash = h; }
   function toast(t) { var el = $('#toast'); el.textContent = t; el.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(function () { el.classList.remove('show'); }, 2600); }
-  function paint(html, title) { main.innerHTML = html; document.title = (title ? title + ' · ' : '') + 'Learning Garage Study'; main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
+  function paint(html, title) { main.innerHTML = html; document.title = (title ? title + ' · ' : '') + SITE_NAME; main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
   // ---------- Saving ----------
   var KEY = function (id) { return 'lgStudy:' + id; };
@@ -33,10 +37,10 @@
       var s = states[c.id] || state(c.id);
       if (!s.t) return;
       var r = S.readiness(c, s);
-      sum[c.id] = { title: c.title, code: c.code, score: r.score, pass: c.scale.pass, max: c.scale.max, band: r.band, seen: r.seen, total: r.total, at: s.t,
+      sum[c.id] = { title: c.title, code: c.code, grade: c.gradeOrder, score: r.score, pass: c.scale.pass, max: c.scale.max, band: r.band, seen: r.seen, total: r.total, at: s.t,
         subjects: units(c) ? units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return { name: u.short || u.name, score: x.score, band: x.band }; }) : null };
     });
-    try { localStorage.setItem('lgStudySummary', JSON.stringify(sum)); } catch (e) {}
+    try { localStorage.setItem(SUMMARY_KEY, JSON.stringify(sum)); } catch (e) {}
   }
   var syncTimers = {}, syncNote = '';
   function signedIn() { return !!(Cloud && Cloud.enabled() && Cloud.session()); }
@@ -96,7 +100,9 @@
   function icon(id, cls) { return '<svg class="' + (cls || 'i') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (IC[id] || IC.course) + '</svg>'; }
 
   // ---------- Bits ----------
-  var BAND = { ready: ['Likely ready', 'good'], close: ['Getting close', 'warn'], build: ['Keep building', 'bad'] };
+  var BAND = SCHOOL ? { ready: ['Mastered', 'good'], close: ['Almost there', 'warn'], build: ['Keep practicing', 'bad'] }
+    : { ready: ['Likely ready', 'good'], close: ['Getting close', 'warn'], build: ['Keep building', 'bad'] };
+  var EXAM_WORD = SCHOOL ? 'test' : 'exam';
   function chip(b) { return '<span class="chip ' + BAND[b][1] + '">' + BAND[b][0] + '</span>'; }
   function bar(x, label) { return '<div class="bar" role="img" aria-label="' + esc(label || pct(x)) + '"><span style="width:' + Math.max(2, Math.round(x * 100)) + '%"></span></div>'; }
   function objName(c, id) { var o = c.objIndex[id]; return o ? (c.numbered ? o.id + ' ' : '') + o.name : id; }
@@ -118,7 +124,7 @@
     el.innerHTML = site + '<nav aria-label="Courses">' + groups.map(function (g) {
       return '<p class="sidegroup">' + esc(g.name) + '</p><ul>' + g.list.map(function (c) {
         var s = state(c.id), r = s.t ? S.readiness(c, s) : null;
-        return '<li><a href="#/c/' + c.id + '"' + (c.id === cur ? ' aria-current="page"' : '') + '>' + icon(c.id) + '<span class="sname">' + esc(c.short || c.title) + '</span>' + (r ? '<span class="sscore" title="Readiness estimate">' + r.score + '</span>' : '') + '</a></li>';
+        return '<li><a href="#/c/' + c.id + '"' + (c.id === cur ? ' aria-current="page"' : '') + '>' + icon(c.id) + '<span class="sname">' + esc(c.short || c.title) + '</span>' + (r ? '<span class="sscore" title="' + (SCHOOL ? 'Mastery estimate, out of 100' : 'Readiness estimate') + '">' + r.score + '</span>' : '') + '</a></li>';
       }).join('') + '</ul>';
     }).join('') + '</nav>';
   }
@@ -167,15 +173,15 @@
     var card = function (c) {
       var s = state(c.id), r = S.readiness(c, s), started = !!s.t;
       return '<a class="course" href="#/c/' + c.id + '"><div class="ico">' + icon(c.id) + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
-        (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small start">Not started <span aria-hidden="true">·</span> <strong>Open course</strong></p>') + '</div></a>';
+        (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small start">Not started <span aria-hidden="true">·</span> <strong>' + (SCHOOL ? 'Open grade' : 'Open course') + '</strong></p>') + '</div></a>';
     };
     var groups = [];
     S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
     var acct = !Cloud || !Cloud.enabled() ? '<p class="muted small">Progress is saved on this device.</p>'
       : signedIn() ? '<p class="small">Signed in as <strong>' + esc((Cloud.session().user || {}).email || 'you') + '</strong>. Your study is backed up to your Google account and only you can see it.</p>'
       : '<p class="small">Progress is saved on this device. <button class="btn small" id="signin">Sign in with Google</button> to back it up and study on any device.</p>';
-    paint('<header class="pagehead"><h1>My courses</h1><p class="muted">Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.</p></header><section class="acct">' + acct + '</section>' +
-      groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), 'My courses');
+    paint('<header class="pagehead"><h1>' + esc(SITE.homeTitle || 'My courses') + '</h1><p class="muted">' + esc(SITE.homeIntro || 'Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.') + '</p></header>' + (SITE.homeExtra || '') + '<section class="acct">' + acct + '</section>' +
+      groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), SITE.homeTitle || 'My courses');
     var b = $('#signin');
     if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
   }
@@ -187,31 +193,32 @@
     var readyHtml = units(c)
       ? '<div class="subjects">' + units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return '<div class="subj"><h3>' + esc(u.name) + '</h3><div class="row">' + scoreLine(c, x) + '</div>' + chip(x.band) + bar(x.pct, u.name + ' readiness ' + pct(x.pct)) + '</div>'; }).join('') + '</div><p class="small muted">' + esc(c.unitsNote || '') + '</p>'
       : '<div class="readiness"><div>' + scoreLine(c, r) + '</div>' + chip(r.band) + bar(r.pct, 'Readiness ' + pct(r.pct)) +
-        '<p class="small muted">' + c.scale.label + ' from your mastery of each topic' + (r.examPct != null ? ' and your last practice tests (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried.' + (c.kind === 'skill' ? ' Reach the goal to finish the course.' : ' Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on practice exams before you book.') + '</p></div>';
+        '<p class="small muted">' + c.scale.label + ' from your mastery of each topic' + (r.examPct != null ? ' and your last practice tests (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried.' + (c.kind === 'grade' ? ' 80 or more means the grade\'s skills are mastered.' : c.kind === 'skill' ? ' Reach the goal to finish the course.' : ' Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on practice exams before you book.') + '</p></div>';
     var todayHtml = '<div class="today"><div><strong>' + plan.todayN + '</strong> / ' + plan.perDay + ' questions today</div><div><strong>' + plan.week + '</strong> of the last 7 days</div>' +
-      (plan.daysLeft != null ? '<div><strong>' + Math.max(0, plan.daysLeft) + '</strong> days to your test</div>' : '<div><a href="#/c/' + c.id + '/plan">Set your test date</a></div>') + '</div>' + bar(Math.min(1, plan.todayN / plan.perDay), 'Today ' + plan.todayN + ' of ' + plan.perDay);
+      (plan.daysLeft != null ? '<div><strong>' + Math.max(0, plan.daysLeft) + '</strong> days to your ' + (SCHOOL ? 'goal' : 'test') + '</div>' : '<div><a href="#/c/' + c.id + '/plan">Set your ' + (SCHOOL ? 'goal' : 'test') + ' date</a></div>') + '</div>' + bar(Math.min(1, plan.todayN / plan.perDay), 'Today ' + plan.todayN + ' of ' + plan.perDay);
     var weak = S.weakest(c, s, 3).map(function (w) { return '<li><span>' + esc(objName(c, w.obj.id)) + '</span><span class="row"><span class="muted small">' + pct(w.m) + '</span><a class="btn small" href="#/c/' + c.id + '/lesson/' + w.obj.id + '">Study</a></span></li>'; }).join('');
-    var doms = c.domains.map(function (d) { var m = S.domainMastery(c, s, d.id); return '<li><a href="#/c/' + c.id + '/learn#d' + d.id + '">' + (c.numbered ? d.id + '.0 ' : '') + esc(d.name) + '</a><span class="muted small">' + d.weight + '% of exam · ' + pct(m) + ' mastered</span>' + bar(m, d.name + ' ' + pct(m) + ' mastered') + '</li>'; }).join('');
+    var doms = c.domains.map(function (d) { var m = S.domainMastery(c, s, d.id); return '<li><a href="#/c/' + c.id + '/learn#d' + d.id + '">' + (c.numbered ? d.id + '.0 ' : '') + esc(d.name) + '</a><span class="muted small">' + d.weight + '% of ' + (SCHOOL ? 'grade' : 'exam') + ' · ' + pct(m) + ' mastered</span>' + bar(m, d.name + ' ' + pct(m) + ' mastered') + '</li>'; }).join('');
     var exams = s.exams.slice(-5).reverse().map(function (e) { var i = s.exams.indexOf(e); var f = c.forms.filter(function (x) { return x.id === e.form; })[0]; return '<li><a href="#/c/' + c.id + '/exam/result/' + i + '">' + esc(f ? f.name : e.form) + '</a><span>' + e.right + '/' + e.n + ' · ' + e.score + ' ' + (e.score >= (e.pass || c.scale.pass) ? '<span class="chip good">pass</span>' : '<span class="chip bad">below pass</span>') + '</span></li>'; }).join('');
     var tiles = [
-      ['drill', 'Daily drill', '10 mixed questions: reviews due' + (dueN ? ' (' + dueN + ')' : '') + ' plus your weak spots'],
+      ['drill', 'Daily drill', (SCHOOL ? 'Mixed questions' : '10 mixed questions') + ': reviews due' + (dueN ? ' (' + dueN + ')' : '') + ' plus your weak spots'],
       ['learn', 'Learn', 'Short lesson for every objective, then a quick check'],
-      ['practice', 'Practice by topic', 'Pick a domain or objective'],
+      ['practice', 'Practice by topic', SCHOOL ? 'Pick a subject or topic' : 'Pick a domain or objective'],
       ['cards', 'Flashcards', (dueCards ? dueCards + ' ready' : 'All caught up')],
       ['review', 'Review mistakes', missed ? missed + ' to fix' : 'Nothing to fix yet'],
-      ['exam', 'Practice exam', 'Timed, weighted like the real test'],
-      ['plan', 'Study plan', 'Test date and daily goal']
+      SCHOOL ? ['exam', 'Check on learning', 'Subject tests and the end-of-grade test'] : ['exam', 'Practice exam', 'Timed, weighted like the real test'],
+      ['plan', 'Study plan', SCHOOL ? 'Goal date and daily goal' : 'Test date and daily goal']
     ];
+    if (!(c.cards || []).length) tiles = tiles.filter(function (t) { return t[0] !== 'cards'; });
     if (c.essays) tiles.push(['essay', 'Essay practice', '45-minute extended response']);
     if (c.reference) tiles.push(['ref', 'Formula sheet', 'Math formulas you can use on test day']);
-    paint('<a class="back" href="#/">← My courses</a><div class="row spread"><h1 class="ctitle">' + icon(c.id, 'i lg') + '<span>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></span></h1></div>' +
+    paint('<a class="back" href="#/">← ' + (SCHOOL ? 'All grades' : 'My courses') + '</a><div class="row spread"><h1 class="ctitle">' + icon(c.id, 'i lg') + '<span>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></span></h1></div>' +
       '<section class="card">' + readyHtml + '</section>' +
       '<section class="card"><h2>Today</h2>' + todayHtml + '<div class="row"><button class="btn primary big" id="drill">Start daily drill</button></div></section>' +
       '<div class="tiles">' + tiles.map(function (t) { return '<a class="tile" href="#/c/' + c.id + '/' + t[0] + '" data-tile="' + t[0] + '"><span class="ico">' + icon(t[0]) + '</span><strong>' + t[1] + '</strong><span class="small muted">' + esc(t[2]) + '</span></a>'; }).join('') + '</div>' +
       '<section class="card"><h2>Weak spots</h2><ul class="list">' + weak + '</ul></section>' +
-      '<section class="card"><h2>By domain</h2><ul class="list doms">' + doms + '</ul></section>' +
+      '<section class="card"><h2>By ' + (SCHOOL ? 'subject' : 'domain') + '</h2><ul class="list doms">' + doms + '</ul></section>' +
       (exams ? '<section class="card"><h2>Recent practice exams</h2><ul class="list">' + exams + '</ul></section>' : '') +
-      '<details class="card"><summary><strong>About this exam</strong></summary><p>' + esc(c.about) + '</p><p>' + c.official.map(function (o) { return '<a href="' + o[1] + '" target="_blank" rel="noopener">' + esc(o[0]) + '</a>'; }).join(' · ') + '</p><p class="small muted">' + esc(c.disclaimer) + '</p></details>', c.short);
+      '<details class="card"><summary><strong>About this ' + (SCHOOL ? 'grade' : 'exam') + '</strong></summary><p>' + esc(c.about) + '</p><p>' + c.official.map(function (o) { return '<a href="' + o[1] + '" target="_blank" rel="noopener">' + esc(o[0]) + '</a>'; }).join(' · ') + '</p><p class="small muted">' + esc(c.disclaimer) + '</p></details>', c.short);
     $('#drill').onclick = function () { startStudy(c, 'Daily drill', S.drill(c, s, 10)); };
     var dt = $('[data-tile="drill"]'); if (dt) dt.onclick = function (e) { e.preventDefault(); startStudy(c, 'Daily drill', S.drill(c, s, 10)); };
     var rv = $('[data-tile="review"]'); if (rv) rv.onclick = function (e) { e.preventDefault(); var m = S.missed(c, s); if (!m.length) return toast('No mistakes to review yet. Nice.'); startStudy(c, 'Review mistakes', S.shuffle(m).slice(0, 15)); };
@@ -234,7 +241,7 @@
     var s = state(c.id), n = (c.byObj[obj] || []).length;
     var cards = (c.cards || []).filter(function (k) { return k.obj === obj; });
     paint(back(c, '/learn', 'Learn') + '<h1>' + esc(objName(c, obj)) + '</h1><section class="card lesson"><p class="lead">' + esc(L.sum) + '</p><ul>' + L.pts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
-      (L.hook ? '<p class="hook"><strong>Remember:</strong> ' + esc(L.hook) + '</p>' : '') + '</section>' +
+      (L.hook ? '<p class="hook"><strong>Remember:</strong> ' + esc(L.hook) + '</p>' : '') + (o.std ? '<p class="small muted std">Standard: ' + esc(o.std) + '</p>' : '') + '</section>' +
       (cards.length ? '<section class="card"><h2>Key terms</h2><dl class="terms">' + cards.map(function (k) { return '<dt>' + esc(k.front) + '</dt><dd>' + esc(k.back) + '</dd>'; }).join('') + '</dl></section>' : '') +
       '<div class="row"><button class="btn primary big" id="check">Quick check (' + n + ' questions)</button><span class="muted small">Mastery ' + pct(S.objMastery(c, s, obj)) + '</span></div>', o.name);
     S.markLesson(s, obj); save(c.id);
@@ -326,8 +333,8 @@
     var foot = '';
     if (ss.exam) {
       foot = '<div class="row spread"><button class="btn" id="prev"' + (ss.i ? '' : ' disabled') + '>← Back</button><button class="btn" id="flag" aria-pressed="' + !!it.flag + '">' + (it.flag ? '⚑ Flagged' : '⚐ Flag for review') + '</button>' +
-        (ss.i < ss.items.length - 1 ? '<button class="btn primary" id="next">Next →</button>' : '<button class="btn primary" id="finish">Finish exam</button>') + '</div>' +
-        '<details class="card"><summary>All questions (' + ss.items.filter(function (x) { return x.touched; }).length + ' answered)</summary><div class="grid">' + ss.items.map(function (x, k) { return '<button class="gq' + (x.touched ? ' a' : '') + (x.flag ? ' f' : '') + (k === ss.i ? ' cur' : '') + '" data-go="' + k + '" aria-label="Question ' + (k + 1) + (x.flag ? ', flagged' : '') + (x.touched ? ', answered' : '') + '">' + (k + 1) + '</button>'; }).join('') + '</div><button class="btn" id="finish2">Finish exam</button></details>';
+        (ss.i < ss.items.length - 1 ? '<button class="btn primary" id="next">Next →</button>' : '<button class="btn primary" id="finish">Finish ' + EXAM_WORD + '</button>') + '</div>' +
+        '<details class="card"><summary>All questions (' + ss.items.filter(function (x) { return x.touched; }).length + ' answered)</summary><div class="grid">' + ss.items.map(function (x, k) { return '<button class="gq' + (x.touched ? ' a' : '') + (x.flag ? ' f' : '') + (k === ss.i ? ' cur' : '') + '" data-go="' + k + '" aria-label="Question ' + (k + 1) + (x.flag ? ', flagged' : '') + (x.touched ? ', answered' : '') + '">' + (k + 1) + '</button>'; }).join('') + '</div><button class="btn" id="finish2">Finish ' + EXAM_WORD + '</button></details>';
     } else if (!it.done) {
       foot = '<label class="check"><input type="checkbox" id="guess"' + (it.guessed ? ' checked' : '') + '> I guessed (it will come back tomorrow even if right)</label><div class="row"><button class="btn primary big" id="checkA"' + (answered(it) ? '' : ' disabled') + '>Check answer</button><button class="btn ghost" id="quit">End session</button></div>';
     } else {
@@ -339,7 +346,7 @@
     var redraw = function (sel, keepFocus) { if (ss.exam) it.touched = answered(it); runQ(keepFocus ? '#' + (document.activeElement && document.activeElement.id) : sel); };
     if (!(it.done && !ss.exam)) bindQ(it, redraw);
     if (focusSel && $(focusSel)) $(focusSel).focus();
-    var sy = $('#say'); if (sy) sy.onclick = function () { var u = new SpeechSynthesisUtterance(q.q); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+    var sy = $('#say'); if (sy) sy.onclick = function () { var u = new SpeechSynthesisUtterance((q.say || q.q) + (c.speakChoices && it.v.choices ? '. ' + it.v.choices.map(function (t, i) { return String.fromCharCode(65 + i) + ': ' + t; }).join('. ') : '')); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
     var g = $('#guess'); if (g) g.onchange = function () { it.guessed = g.checked; };
     var ck = $('#checkA'); if (ck) ck.onclick = function () {
       it.ok = S.grade(it.v, it.resp); it.done = true;
@@ -365,7 +372,7 @@
       tick();
     }
   }
-  function confirmFinish(left, fl) { return window.confirm((left ? left + ' unanswered. ' : '') + (fl ? fl + ' flagged. ' : '') + 'Finish the exam now?'); }
+  function confirmFinish(left, fl) { return window.confirm((left ? left + ' unanswered. ' : '') + (fl ? fl + ' flagged. ' : '') + 'Finish the ' + EXAM_WORD + ' now?'); }
   document.addEventListener('keydown', function (e) {
     if (!session || !/\/(run)$/.test(location.hash) || e.target.matches('input, select, textarea')) return;
     var it = session.items[session.i];
@@ -386,11 +393,12 @@
   // ---------- Practice exams ----------
   function examPage(c) {
     var s = state(c.id);
-    paint(back(c) + '<h1>Practice exam</h1><p>Like test day: a timer, no feedback until you finish, and you can flag questions to come back to. Results are broken down by domain.</p>' +
-      c.forms.map(function (f) { var pool = c.questions.filter(function (q) { return !f.domains || f.domains.indexOf(c.objIndex[q.obj].domain) >= 0; }).length; return '<section class="card"><h2>' + esc(f.name) + '</h2><p class="muted">' + esc(f.note) + '</p><p class="small">' + Math.min(f.count, pool) + ' questions · ' + f.minutes + ' minutes</p><button class="btn primary" data-form="' + f.id + '">Start</button></section>'; }).join(''), 'Practice exam');
+    paint(back(c) + (SCHOOL ? '<h1>Check on learning</h1><p>Tests show what has really been learned: no hints and no feedback until the end, then every answer is explained. Results are broken down by subject and saved for grown-ups to see.</p>'
+      : '<h1>Practice exam</h1><p>Like test day: a timer, no feedback until you finish, and you can flag questions to come back to. Results are broken down by domain.</p>') +
+      c.forms.map(function (f) { var pool = c.questions.filter(function (q) { return !f.domains || f.domains.indexOf(c.objIndex[q.obj].domain) >= 0; }).length; return '<section class="card"><h2>' + esc(f.name) + '</h2><p class="muted">' + esc(f.note) + '</p><p class="small">' + Math.min(f.count, pool) + ' questions · ' + (f.minutes ? f.minutes + ' minutes' : 'no time limit') + '</p><button class="btn primary" data-form="' + f.id + '">Start</button></section>'; }).join(''), 'Practice exam');
     $$('[data-form]').forEach(function (b) { b.onclick = function () {
       var f = c.forms.filter(function (x) { return x.id === b.dataset.form; })[0], qs = S.exam(c, f);
-      session = { c: c, title: f.name, form: f, exam: true, i: 0, deadline: Date.now() + f.minutes * 60e3, items: qs.map(function (q) { return { v: S.view(q), resp: null, touched: false, flag: false }; }) };
+      session = { c: c, title: f.name, form: f, exam: true, i: 0, deadline: f.minutes ? Date.now() + f.minutes * 60e3 : 0, items: qs.map(function (q) { return { v: S.view(q), resp: null, touched: false, flag: false }; }) };
       session.items.forEach(initResp);
       go('#/c/' + c.id + '/exam/run');
     }; });
@@ -399,6 +407,7 @@
     clearInterval(timer);
     var show = function () {
       if (!session || !session.exam) return clearInterval(timer);
+      if (!session.deadline) { var u = $('#timer'); if (u) u.textContent = 'No time limit'; return clearInterval(timer); }
       var left = Math.max(0, session.deadline - Date.now()), el = $('#timer');
       if (el) { var m = Math.floor(left / 60e3), sec = Math.floor(left % 60e3 / 1000); el.textContent = '⏱ ' + m + ':' + ('0' + sec).slice(-2) + ' left'; el.classList.toggle('low', left < 5 * 60e3); }
       if (!left) { clearInterval(timer); toast('Time is up'); finishExam(); }
@@ -422,9 +431,9 @@
     var pass = e.score >= (e.pass || c.scale.pass), emax = e.max || c.scale.max, epass = e.pass || c.scale.pass;
     var doms = c.domains.filter(function (d) { return e.dom[d.id]; }).map(function (d) { var x = e.dom[d.id]; return '<li><span>' + esc(d.name) + '</span><span class="muted small">' + x[0] + '/' + x[1] + '</span>' + bar(x[0] / x[1]) + '</li>'; }).join('');
     var rev = (e.review || []).map(function (x) { var q = c.qIndex[x.id]; if (!q) return ''; return '<details class="rev ' + (x.ok ? 'good' : 'bad') + '"><summary>' + (x.ok ? '✓ ' : '✗ ') + esc(q.q.length > 120 ? q.q.slice(0, 120) + '…' : q.q) + '</summary><p><strong>Answer:</strong> ' + esc(S.rightText(q)) + '</p><p>' + esc(q.ex) + '</p><p class="small"><a href="#/c/' + c.id + '/lesson/' + q.obj + '">' + esc(objName(c, q.obj)) + '</a></p></details>'; }).join('');
-    paint(back(c) + '<h1>Exam results</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + emax + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + epass + ')</span>' : '<span class="chip bad">below pass (' + epass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p><p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
-      '<section class="card"><h2>By domain</h2><ul class="list doms">' + doms + '</ul></section>' + (rev ? '<section class="card"><h2>Review every question</h2>' + rev + '</section>' : '') +
-      '<div class="row"><a class="btn primary" href="#/c/' + c.id + '/review">Practice what I missed</a><a class="btn" href="#/c/' + c.id + '">Dashboard</a></div>', 'Exam results');
+    paint(back(c) + '<h1>' + (SCHOOL ? 'Test results' : 'Exam results') + '</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + emax + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + epass + ')</span>' : '<span class="chip bad">below pass (' + epass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p><p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
+      '<section class="card"><h2>By ' + (SCHOOL ? 'subject' : 'domain') + '</h2><ul class="list doms">' + doms + '</ul></section>' + (rev ? '<section class="card"><h2>Review every question</h2>' + rev + '</section>' : '') +
+      '<div class="row"><a class="btn primary" href="#/c/' + c.id + '/review">Practice what I missed</a><a class="btn" href="#/c/' + c.id + '">Dashboard</a></div>', SCHOOL ? 'Test results' : 'Exam results');
     var rb = $('a[href$="/review"]'); if (rb) rb.onclick = function (ev) { ev.preventDefault(); var m = (e.review || []).filter(function (x) { return !x.ok; }).map(function (x) { return c.qIndex[x.id]; }).filter(Boolean); if (!m.length) return toast('You got them all right.'); startStudy(c, 'Exam mistakes', m); };
   }
 
@@ -449,9 +458,9 @@
   // ---------- Plan ----------
   function planPage(c) {
     var s = state(c.id), p = S.planInfo(c, s);
-    paint(back(c) + '<h1>Study plan</h1><form class="card" id="plan"><div class="field"><label for="date">Test date (if you have one)</label><input type="date" id="date" value="' + esc(p.date) + '"></div>' +
+    paint(back(c) + '<h1>Study plan</h1><form class="card" id="plan"><div class="field"><label for="date">' + (SCHOOL ? 'Goal date (for example, the end of the school year)' : 'Test date (if you have one)') + '</label><input type="date" id="date" value="' + esc(p.date) + '"></div>' +
       '<div class="field"><label for="per">Questions per day</label><select id="per">' + [10, 15, 20, 25, 30, 40, 60].map(function (n) { return '<option' + (n === p.perDay ? ' selected' : '') + '>' + n + '</option>'; }).join('') + '</select></div><button class="btn primary">Save plan</button></form>' +
-      '<section class="card"><h2>A plan that works for most people</h2><ol><li>Every day: the daily drill and the flashcards that are due (15 to 25 minutes).</li><li>Each week: read the lessons for your three weakest objectives.</li><li>Every two weeks: a practice exam under time.</li><li>Book the real test when practice exams are comfortably above the pass mark' + (c.id === 'ged' ? ' and the official GED Ready test says Green' : '') + '.</li></ol></section>', 'Study plan');
+      (SCHOOL ? '<section class="card"><h2>A plan that works for most students</h2><ol><li>Most days: the daily drill (10 to 20 minutes; younger children 5 to 10 minutes with a grown-up).</li><li>Each week: read the lesson for one weak topic in each subject, then do its quick check.</li><li>When a subject shows Almost there or Mastered: take that subject\'s test.</li><li>When every subject is Mastered: take the end-of-grade test, then move up a grade.</li></ol></section>' : '<section class="card"><h2>A plan that works for most people</h2><ol><li>Every day: the daily drill and the flashcards that are due (15 to 25 minutes).</li><li>Each week: read the lessons for your three weakest objectives.</li><li>Every two weeks: a practice exam under time.</li><li>Book the real test when practice exams are comfortably above the pass mark' + (c.id === 'ged' ? ' and the official GED Ready test says Green' : '') + '.</li></ol></section>'), 'Study plan');
     $('#plan').onsubmit = function (e) { e.preventDefault(); s.plan = { date: $('#date').value, perDay: +$('#per').value }; s.t = Date.now(); save(c.id); toast('Plan saved'); go('#/c/' + c.id); };
   }
 
@@ -487,6 +496,7 @@
 
   // ---------- About ----------
   function about() {
+    if (SITE.aboutHtml) return paint(SITE.aboutHtml, 'How it works');
     paint('<h1>How Learning Garage Study works</h1><section class="card"><p>We built this the way the most effective prep tools work, using what learning research says helps adults pass.</p><ul>' +
       '<li><strong>Practice testing.</strong> You learn more by answering questions than by re-reading. Every question explains why the answer is right.</li>' +
       '<li><strong>Spaced review.</strong> Questions you miss come back in 10 minutes, then tomorrow. Ones you know wait 3, 7, 16, then 35 days.</li>' +

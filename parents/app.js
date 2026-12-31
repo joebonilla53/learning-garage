@@ -216,6 +216,22 @@
       '<a class="btn" href="../learn/index.html">' + (rows ? 'Open Learning Garage Study' : 'Start studying') + '</a></section>';
   }
 
+  // ---------- School grades (school/) ----------
+  // school/ keeps a summary on this device (lgSchoolSummary): each started grade with a 0-100 mastery score per subject.
+  // Read on this device only, like the study card, so it needs no cloud rules.
+  function schoolCard() {
+    var sum = null; try { sum = JSON.parse(localStorage.getItem('lgSchoolSummary')); } catch (e) {}
+    var ids = sum ? Object.keys(sum).sort(function (a, b) { return (sum[a].grade || 0) - (sum[b].grade || 0); }) : [];
+    var label = { ready: 'Mastered', close: 'Almost there', build: 'Keep practicing' };
+    var rows = ids.map(function (k) {
+      var x = sum[k];
+      var subj = (x.subjects || []).map(function (s) { return '<span class="schoolsub">' + esc(s.name) + ' <b>' + s.score + '</b> <span class="muted">(' + esc(label[s.band] || '') + ')</span></span>'; }).join(' · ');
+      return '<li><a href="../school/index.html#/c/' + encodeURIComponent(k) + '">' + esc(x.title) + '</a> <span class="muted small">' + x.seen + ' of ' + x.total + ' questions tried · overall ' + x.score + '/100</span><div class="small">' + subj + '</div></li>';
+    }).join('');
+    return '<section class="card schoolcard"><h2>School: grade-level lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : '<p>Lessons and check-on-learning tests for every grade from Pre-K to 12th: reading and English, math, science, and social studies. Results show up here.</p>') +
+      '<a class="btn" href="../school/index.html">' + (rows ? 'Open Learning Garage School' : 'Pick a grade') + '</a></section>';
+  }
+
   // ---------- Family ----------
   async function family() {
     paint(LOADING, 'Family'); watchLoading();
@@ -232,7 +248,7 @@
     var canAdd = store.mode !== 'device';
     var first = store.mode !== 'demo' && !E.chosen();
     paint((first ? editionCard(true) : '') + E.verseHtml() + '<div class="row spread"><h1>' + (store.mode === 'demo' ? 'Demo family' : 'Your family') + '</h1>' + '<div class="row">' + (views.length ? '<a class="btn ghost" href="#/children">Manage children</a>' : '') + (canAdd ? '<a class="btn primary" href="#/add">+ Add a child</a>' : '') + '</div></div>' + dupNote(kids) +
-      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + studyCard() + shareCard(), 'Family');
+      (views.length ? '<div class="kids">' + cards + '</div>' : '<div class="card empty"><div class="big" aria-hidden="true">👋</div><h2>Add your first child</h2><p>Pick a theme and how long sessions should be. It takes a minute.</p><a class="btn primary" href="#/add">Add a child</a></div>') + schoolCard() + studyCard() + shareCard(), 'Family');
     wireEdition();
     if (store.mode === 'cloud') E.pullFromAccount().then(function (changed) { if (changed && location.hash.indexOf('family') >= 0) render(); });
   }
