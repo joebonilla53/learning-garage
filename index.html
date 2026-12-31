@@ -106,6 +106,7 @@
     <h1>Quest Race</h1>
     <h2 class="rh">1 · Pick your car</h2>
     <div class="rcars" id="rCars"></div>
+    <button class="rcruise" id="rCruise" hidden><span class="ico">🌇</span><span><b>Cruise Town</b><small>Drive anywhere: parts shop, crew house, café, race!</small></span></button>
     <h2 class="rh">2 · Pick your quest</h2>
     <div class="rquests" id="rQuests"></div>
     <button class="btn green rgo" id="rGo"><span class="ico">🏁</span> <span class="lbl">Race!</span></button>
@@ -128,6 +129,22 @@
       <div class="rd-items"></div><p class="rd-score"></p><p class="rd-note"></p>
       <div class="rd-btns"><button class="btn green" data-go="quest"><span class="ico">🏎️</span> Race again</button><button class="btn" data-go="home"><span class="ico">🏠</span> Home</button></div>
     </div>
+  </div>
+  <!-- CRUISE TOWN: free drive around a small 3D town (js/cruise.js, docs/CRUISE-TOWN.md) -->
+  <div class="rrace crace" id="cRace" hidden>
+    <canvas id="cGL" aria-hidden="true"></canvas>
+    <div id="cFx" aria-label="Hold to drive. Slide left or right to steer."></div>
+    <div class="rhud">
+      <button class="home-btn rexit" data-go="home" aria-label="Stop driving">🏠</button>
+      <button class="rcard" id="cCard" aria-label="Hear it again"></button>
+      <canvas id="cMap" width="200" height="200" aria-label="Town map"></canvas>
+    </div>
+    <div class="cchips" id="cChips" aria-label="Places to drive to"></div>
+    <button class="cbtn chorn" id="cHorn" aria-label="Honk">📣</button>
+    <button class="cbtn cboost" id="cBoost" aria-label="Boost">🔥</button>
+    <div class="rpop" id="cPop" hidden></div>
+    <div class="rtip" id="cTip" hidden><span>👆</span> Hold to go. Slide to steer!</div>
+    <div class="cload" id="cLoad" hidden><b></b></div>
   </div>
 </section>
 
@@ -293,6 +310,7 @@
 <script src="js/stories.js"></script>
 <script src="js/report.js"></script>
 <script src="js/racer.js"></script>
+<script src="js/cruise.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

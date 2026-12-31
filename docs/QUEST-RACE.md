@@ -80,6 +80,8 @@ On the normal play screen it is a missing-letter question (picture + `c _ t`).
 | RACE-10 | Spell It: unlocked by letter sounds level 2, one record per word on `words.spell` | |
 | RACE-11 | Live 3D with the real Sketchfab models; every model loads 4.4 m long on the ground; a 3D race finishes and saves; no WebGL = same race on the 2D road | software WebGL (SwiftShader) in headless Chrome |
 
+Free driving in a 3D town, opened from the same screen: [CRUISE-TOWN.md](CRUISE-TOWN.md).
+
 ## Live 3D (Joe, 2026-12-14: "use the 3d model from sketchfab for the racing games to look more realistic")
 
 The race now renders the real Sketchfab car models live with three.js r170 (`vendor/three/`, MIT), not pictures:
