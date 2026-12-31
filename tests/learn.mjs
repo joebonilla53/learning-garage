@@ -6,6 +6,7 @@ import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { passGate } from './pin.mjs';
 import { useFakeFirebase, fakeDb } from './fake-firebase.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -302,8 +303,7 @@ const settle = page => page.waitForTimeout(150);
   await page.goto(base + 'parents/index.html');
   check('parent site: menu links to Adult study', !!(await page.$('#topnav a[href="../learn/index.html"]')));
   await page.click('#useDevice');
-  const [ga, gb] = (await page.textContent('.modal p')).match(/(\d+) \+ (\d+)/).slice(1).map(Number);
-  await page.fill('#gate', String(ga + gb)); await page.click('.modal .btn.primary');
+  await passGate(page);
   await page.waitForSelector('.study');
   check('parent site: home shows "Your own study" with the readiness estimate, linking to the course', (await page.textContent('.study')).includes('Estimated 640 / 900') && !!(await page.$('.study a[href="../learn/index.html#/c/secplus"]')));
   await ctx.close();

@@ -58,3 +58,7 @@ Learner profiles and the Texas skills check are in [SKILLS-CHECK.md](SKILLS-CHEC
 
 - More topics per subject (a full year is roughly 8 to 12 units per subject); add them topic by topic in the grade files.
 - Picture-based items (drag, count objects in SVG) for Pre-K to 1st, like the kids' app games.
+
+## Look, sign-in and honest tests
+
+One plain look for every grade, a learner dashboard (`school/home.js`) and protected tests from 3rd grade up (`school/focus.js`): see [ACCOUNTS-AND-TESTS.md](ACCOUNTS-AND-TESTS.md).

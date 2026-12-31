@@ -21,18 +21,17 @@
 <body data-share-page="school" class="school">
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar" role="banner">
-  <button type="button" class="menubtn" id="menuBtn" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr">Grades menu</span></button>
+  <button type="button" class="menubtn" id="menuBtn" aria-controls="side" aria-expanded="false"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true" focusable="false"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span class="sr">Menu</span></button>
   <a class="brand" href="#/">
     <svg class="mark" viewBox="0 0 32 32" width="30" height="30" aria-hidden="true" focusable="false"><rect x="1" y="1" width="30" height="30" rx="6" fill="#fff7e6"/><path d="M16 7l10 5-10 5-10-5z" fill="none" stroke="#0f4c5c" stroke-width="2.2" stroke-linejoin="round"/><path d="M10 14v5c3 2.5 9 2.5 12 0v-5" fill="none" stroke="#0f4c5c" stroke-width="2.2" stroke-linecap="round"/></svg>
     <span class="bname">Learning Garage</span><span class="bsub"><span class="sr"> </span>School</span>
   </a>
   <nav class="topnav" aria-label="Main">
-    <a href="#/" data-nav="home">Grades</a>
+    <a href="#/" data-nav="home">Home</a>
     <a href="#/check" data-nav="check">Skills check</a>
+    <a href="#/grades" data-nav="grades">All grades</a>
     <a href="#/about" data-nav="about">How it works</a>
-    <a href="../parents/index.html" data-nav="parents">Family dashboard</a>
-    <a href="../learn/index.html" data-nav="study">Adult study</a>
-    <a href="#share" data-nav="share" data-share="school">Share</a>
+    <a href="#/who" data-nav="who" id="me" class="me">Sign in</a>
   </nav>
 </header>
 <div id="sync" class="sync" role="status" aria-live="polite"></div>
@@ -43,14 +42,12 @@
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <footer class="foot">
-  <span>No ads. Progress is saved on this device.</span>
-  <a href="#/about">How it works</a><span aria-hidden="true">·</span><a href="../parents/index.html#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="#share" data-share="school">Share</a><span aria-hidden="true">·</span><a href="#" data-feedback>Report a problem or idea</a>
+  <span>No ads.</span>
+  <a href="../parents/index.html">Family dashboard</a><span aria-hidden="true">·</span><a href="../learn/index.html">Adult study</a><span aria-hidden="true">·</span><a href="../parents/index.html#/privacy">Privacy</a><span aria-hidden="true">·</span><a href="#share" data-share="school">Share</a><span aria-hidden="true">·</span><a href="#" data-feedback>Report a problem or idea</a>
 </footer>
 <script>
 window.LG_SITE = {
-  mode: 'school', name: 'Learning Garage School', summaryKey: 'lgSchoolSummary',
-  homeTitle: 'Pick a grade',
-  homeIntro: 'Lessons and check-on-learning tests for every grade from Pre-K to 12th: reading and English, math, science, and social studies. Each subject gets a mastery score out of 100, and grown-ups can see every result on the family dashboard.'
+  mode: 'school', name: 'Learning Garage School', summaryKey: 'lgSchoolSummary'
 };
 window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section class="card"><p>Every grade has four subjects. Every subject has topics taken from the standards most U.S. schools use, and every topic has three parts.</p><ol>' +
   '<li><strong>Learn.</strong> A short lesson with the key ideas and one line to remember.</li>' +
@@ -59,6 +56,7 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
   '<p>Questions you miss come back in about 10 minutes and again the next day. Questions you know wait 3, 7, 16, then 35 days, so learning sticks. Tick <em>I guessed</em> and a lucky answer will not count as learned.</p>' +
   '<p><strong>Mastery score.</strong> Each subject is scored 0 to 100 from how well each topic is known and the last few tests. 80 or more is <em>Mastered</em>, 65 to 79 is <em>Almost there</em>.</p>' +
   '<p><strong>Young learners.</strong> Pre-K to 1st grade tests have no timer and every question has a Read aloud button that reads the answer choices too. A grown-up should sit alongside. Up to 3rd grade, questions can be read aloud.</p></section>' +
+  '<section class="card"><h2>Honest tests</h2><p>From 3rd grade up, tests run on a protected page. Copying is blocked, and if you leave the page the question is hidden and usually swapped. The result shows how often you left and how many answers were too fast to have been read. A parent can then confirm a result by asking about a few answers. No website can see a phone on the desk, so an honest try and a short talk matter most.</p></section>' +
   '<section class="card"><h2>Standards</h2><p>English and math follow the Common Core State Standards, science follows the Next Generation Science Standards, social studies follows the C3 Framework, and Pre-K follows the Head Start Early Learning Outcomes Framework. Each lesson names its standard. The skills check and the Texas skills lessons for ages 12 to 14 follow the Texas Essential Knowledge and Skills (TEKS). Your state or school may teach topics in a different order.</p></section>' +
   '<section class="card"><h2>Your data</h2><p>Progress is saved on this device. A grown-up can sign in with Google to back it up to the family account. A learner aged 13 or older can sign in with their own Google account after a parent links it, and then reaches only their own school work. Parents in the family can see each learner\'s results. No ads, and names are never shared outside the family account.</p></section>';
 </script>
@@ -70,6 +68,7 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
 <script src="../shared/share.js"></script>
 <script src="../learn/engine.js"></script>
 <script src="learners.js"></script>
+<script src="focus.js"></script>
 <script src="school.js"></script>
 <script src="grades/prek.js"></script>
 <script src="grades/k.js"></script>
@@ -91,5 +90,6 @@ window.LG_SITE.aboutHtml = '<h1>How Learning Garage School works</h1><section cl
 <script src="grades/g12.js"></script>
 <script src="../learn/app.js"></script>
 <script src="check.js"></script>
+<script src="home.js"></script>
 </body>
 </html>

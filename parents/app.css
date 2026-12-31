@@ -267,3 +267,8 @@ form[data-sub] section.gone { display: none !important; }
 .subj { border-top: 1px solid #e3e7ee; padding: .5rem 0; }
 .subj summary { cursor: pointer; min-height: 32px; }
 .subj .subst { margin-left: .5rem; }
+
+.avatar.letter { font-size: 1.35rem; font-weight: 700; background: #0f4c5c; color: #fff; }
+.trust { margin: .4rem 0 .6rem; }
+.trust ol { padding-left: 1.2rem; }
+.subj summary .badge { margin-left: .4rem; }

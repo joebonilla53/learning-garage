@@ -2,6 +2,7 @@
 // Run: npm install && npx playwright install chromium && npm test
 // Plays every game the way a child would, checks the mastery model, the dashboard and the UI gate. Exits non-zero on any failure.
 import { chromium } from 'playwright';
+import { passGate } from './pin.mjs';
 import http from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
@@ -228,8 +229,7 @@ await home();
 
 // 9. Grown-up gate, dashboard tabs, check-up
 await page.click('#kidnav [data-go="gate"]');
-const [a, , b] = (await page.textContent('#gateQ')).split(' ');
-await page.click(`#gateOpts .opt:has(b:text-is("${+a + +b}"))`);
+await passGate(page);
 check('dashboard opens after the gate', (await activeScreen()) === 'parent');
 const tabs = await page.$$eval('#parentBody .tabs button', bs => bs.map(b => b.dataset.tab));
 const tabErr = [];
@@ -316,8 +316,7 @@ check('kids\' menu: hidden during a game so it can\'t be tapped by mistake (NAV-
 // Who's playing → Grown-ups → Children, the path a parent looks for first.
 await page.click('#kidnav [data-go="profiles"]');
 await page.click('#profiles [data-go="gate:children"]');
-const [ga, , gb] = (await page.textContent('#gateQ')).split(' ');
-await page.click(`#gateOpts .opt:has(b:text-is("${+ga + +gb}"))`);
+await passGate(page);
 const kidsTab = await page.evaluate(() => document.querySelector('#parentBody .tabs .on')?.dataset.tab);
 check('Who\'s playing links to Grown-ups → Children behind the grown-up check (MGMT-06)', kidsTab === 'children' && (await page.$$('#parentBody .kidcard')).length === 2 && !(await navInfo()).shown);
 await shot('parent-children', true);
@@ -362,7 +361,7 @@ check('offline cache registers', await page.evaluate(async () => {
 
 // 13. UI gate: kid screens fit one tablet screen; answer targets big; dashboard tabs not a long scroll
 const tooTall = [];
-for (const id of ['home', 'strand', 'play', 'finish', 'garage', 'profiles', 'gate']) {
+for (const id of ['home', 'strand', 'play', 'finish', 'garage', 'profiles']) {
   if (id === 'strand') await page.evaluate(() => document.querySelector('[data-go="strand:numbers"]').click());
   const h = await page.evaluate(id => { document.querySelectorAll('.screen').forEach(s => s.classList.toggle('active', s.id === id)); return document.documentElement.scrollHeight; }, id);
   if (h > 1280 * 1.1) tooTall.push(`${id}=${h}px`);

@@ -24,7 +24,7 @@
     document.body.dataset.screen = id;
     try { if (window.LGMetrics) LGMetrics.screen(id); } catch (e) {}
     // Kids' menu: hidden during a game (the top Home button ends it) and in the grown-ups area.
-    const nav = $('#kidnav'), hide = id === 'play' || id === 'gate' || id === 'parent';
+    const nav = $('#kidnav'), hide = id === 'play' || id === 'parent';
     nav.hidden = hide; document.body.classList.toggle('with-nav', !hide);
     $$('#kidnav [data-for]').forEach(b => { if (b.dataset.for === id) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
   }
@@ -70,6 +70,7 @@
   // ---------- Home ----------
   function goHome(silent) {
     clearTimeout(timer); session = null; A.stop(); if (window.LGRacer) LGRacer.stop();
+    LGGate.lock(); // back on the child's home: the parent area needs the PIN again
     applyCloudChild(); applyTheme(); refreshStars();
     LG_STRANDS.forEach(s => {
       const el = $('#strand-' + s.id + ' .meter > div');
@@ -1323,22 +1324,8 @@
   setInterval(() => { if (idle()) pullCloud(); }, 120000);
 
   // ---------- Grown-up gate ----------
-  let gateNext = null; // dashboard tab to open after the grown-up check
-  function openGate(next) {
-    gateNext = next || null;
-    const a = 4 + G.rand(5), b = 5 + G.rand(5), ans = a + b;
-    $('#gateQ').textContent = a + ' + ' + b + ' = ?';
-    const opts = shuffle([ans, ans + 1 + G.rand(3), ans - 1 - G.rand(3), ans + 5]);
-    $('#gateOpts').innerHTML = '';
-    opts.forEach(n => {
-      const btn = document.createElement('button');
-      btn.className = 'opt num'; btn.innerHTML = '<b>' + n + '</b>';
-      btn.onclick = () => n === ans ? openParent(gateNext) : goHome(true);
-      $('#gateOpts').appendChild(btn);
-    });
-    A.stop();
-    show('gate');
-  }
+  // The parent PIN (shared/gate.js). next: dashboard tab to open once it is unlocked.
+  function openGate(next) { A.stop(); LGGate.ask(() => openParent(next)); }
   // Grown-ups menu: on phones the links fold behind a Menu button (css: .pmenu).
   function setPMenu(open) { $('#parent').classList.toggle('menu-open', open); $('#pmenuBtn').setAttribute('aria-expanded', open ? 'true' : 'false'); }
   $('#pmenuBtn').onclick = () => setPMenu(!$('#parent').classList.contains('menu-open'));

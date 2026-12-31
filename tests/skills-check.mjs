@@ -40,9 +40,15 @@ const settle = (page, ms = 250) => page.waitForTimeout(ms);
 const wide = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 const look = async (page, name) => { await page.screenshot({ path: join(shots, 'skills-' + name + '.png'), fullPage: true }); return { axe: await axe(page), wide: await wide(page) }; };
 const clean = r => r.axe.length === 0 && r.wide <= 0;
+// Agrees to the test rules, when they are shown, and waits for the question.
+async function begin(page) {
+  await page.waitForSelector('#begin, #idk'); await settle(page, 400);
+  if (await page.locator('#begin').count()) { await page.check('#agree'); await page.click('#begin'); }
+  await page.waitForSelector('#idk');
+}
 // Answers a whole subject on screen: ability is the hardest level this learner gets right.
 async function sit(page, sid, ability) {
-  await page.goto(base + 'school/index.html#/check/q/' + sid); await page.reload(); await page.waitForSelector('#idk'); await settle(page, 400);
+  await page.goto(base + 'school/index.html#/check/q/' + sid); await page.reload(); await begin(page);
   await page.evaluate(a => {
     for (let i = 0; i < 60 && document.querySelector('#idk'); i++) {
       const t = document.querySelector('#stem').textContent;
@@ -81,14 +87,16 @@ async function sit(page, sid, ability) {
   check('new learner form is accessible', clean(await look(page, 'who')));
   await page.fill('#nm', 'Sam'); await page.selectOption('#ng', 'g8'); await page.click('#addForm button'); await settle(page);
   const home = await page.locator('main').innerText();
-  check('home greets the learner, offers the skills check and puts 8th grade first (SKC-03)', /Hi, Sam/.test(home) && /Start the skills check/.test(home) && await page.evaluate(() => { const h = [...document.querySelectorAll('main a[href^="#/c/"]')].map(a => a.getAttribute('href')); return h[0] === '#/c/g8' && h.some(x => x === '#/c/tx13'); }));
+  check('home greets the learner, offers the skills check and puts 8th grade first (SKC-03)', /Good (morning|afternoon|evening), Sam/.test(home) && /Start the skills check/.test(home) && await page.evaluate(() => { const h = [...document.querySelectorAll('main a[href^="#/c/"]')].map(a => a.getAttribute('href')); return h.length > 4 && h.every(x => x.startsWith('#/c/g8')) && !!document.querySelector('#side a[href="#/c/tx13"]'); }));
   check('home is accessible', clean(await look(page, 'home')));
   await page.goto(base + 'school/index.html#/check'); check('intro is accessible', clean(await look(page, 'intro')));
   await page.goto(base + 'school/index.html#/check/q/ela');
+  check('rules come first, and are accessible (ACC-07)', await page.locator('#begin').isDisabled() && clean(await look(page, 'rules')));
+  await begin(page);
   check('no right or wrong shown, and "I don’t know yet" is offered (SKC-04)', await page.locator('#idk').count() === 1 && await page.locator('#ans').isDisabled());
   await page.locator('.choice').first().click(); await page.locator('#ans').click();
   check('question page is accessible, no feedback on the last answer', clean(await look(page, 'question')) && !/Correct|Not quite/.test(await page.locator('main').innerText()));
-  await page.reload(); await settle(page);
+  await page.reload(); await begin(page);
   check('stopping keeps the place (SKC-05)', /Question 2 of/.test(await page.locator('.qhead').innerText()));
   const lv = { ela: 9, math: 6, sci: 8, world: 0, hist: 7, well: 9 };
   for (const s of Object.keys(lv)) await sit(page, s, lv[s]);
@@ -103,7 +111,7 @@ async function sit(page, sid, ability) {
   check('lesson is accessible', clean(await look(page, 'lesson')));
   // Second learner on the same device
   await page.goto(base + 'school/index.html#/who'); await page.fill('#nm', 'Ana'); await page.selectOption('#ng', 'g4'); await page.click('#addForm button'); await settle(page);
-  check('a second learner starts empty, and a 4th grader is not offered the middle school check (SKC-08)', await page.evaluate(() => LGApp.state('tx13').checks.length === 0) && await page.locator('.checkcard').count() === 0);
+  check('a second learner starts empty, and a 4th grader is not offered the middle school check (SKC-08)', await page.evaluate(() => LGApp.state('tx13').checks.length === 0) && !/skills check/i.test(await page.locator('main').innerText()));
   await page.goto(base + 'parents/index.html'); await settle(page);
   check('no page errors', !page.errors.length, page.errors.join('|'));
   await ctx.close();
@@ -130,7 +138,7 @@ async function sit(page, sid, ability) {
   check('teen: sees who linked the account and must say yes (SKC-10)', /mom@example.com/.test(await page.locator('#offer').innerText()));
   check('teen: confirm card is accessible', clean(await look(page, 'teen-offer')));
   await page.click('#offerYes'); await settle(page, 600);
-  check('teen: own profile opens', /Hi, Sam/.test(await page.locator('main').innerText()));
+  check('teen: own profile opens', /Good (morning|afternoon|evening), Sam/.test(await page.locator('main').innerText()));
   await sit(page, 'math', 7); await settle(page, 200);
   await page.evaluate(() => LGApp.flush()); await settle(page, 400);
   check('teen: phone report is accessible', (await page.goto(base + 'school/index.html#/check/report'), await settle(page, 500), clean(await look(page, 'report-phone'))));
@@ -148,7 +156,7 @@ async function sit(page, sid, ability) {
     const id = LGLearners.active().id, who = { family: 'mom', child: id }, st = await LGCloud.getCourse(who, 'tx13'), r = st.checks[0];
     LGTexas.answer(r, LGTexas.next(r, 'sci', []).id, 1); st.t = Date.now(); await LGCloud.saveCourse(who, 'tx13', st); return { n: r.a.length };
   });
-  await page.goto(base + 'school/index.html#/check/q/sci'); await page.reload(); await page.waitForSelector('#idk'); await settle(page, 400);
+  await page.goto(base + 'school/index.html#/check/q/sci'); await page.reload(); await begin(page);
   check('teen: opening a question directly loads newer answers first (SKC-05)', /Question 2 of/.test(await page.locator('.qhead').innerText()), await page.locator('.qhead').innerText());
   // Another device saves while this one is open: both sets survive.
   const kept = await page.evaluate(async () => {
@@ -169,7 +177,7 @@ async function sit(page, sid, ability) {
   await page.evaluate(() => { const a = document.createElement('a'); a.dataset.openschool = ''; document.body.append(a); a.click(); a.remove(); });
   check('parent: general School links open no learner’s profile (SKC-08)', await page.evaluate(() => localStorage.getItem('lgSchoolActive') === null));
   await page.locator('.headbtns [data-openschool]').click(); await settle(page, 900);
-  check('parent: Open School goes to that learner, with the same results', /Hi, Sam/.test(await page.locator('main').innerText()));
+  check('parent: Open School goes to that learner, with the same results', /Good (morning|afternoon|evening), Sam/.test(await page.locator('main').innerText()));
   await page.goto(base + 'parents/index.html#/family'); await settle(page, 700); await page.locator('.kid', { hasText: 'Sam' }).click(); await settle(page, 700);
   await page.click('#unlinkS'); await page.click('[data-ok]'); await settle(page, 600);
   check('parent: removing the sign-in brings the add form back', await page.locator('#linkForm').count() === 1);
