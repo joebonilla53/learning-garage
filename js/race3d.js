@@ -62,7 +62,7 @@ export async function create(opts) {
     const len = N * SEG; zg = ((zg % len) + len) % len;
     const i = Math.floor(zg / SEG), t = zg / SEG - i, j = i + 1;
     out.p.set(P[i * 3] + (P[j * 3] - P[i * 3]) * t, P[i * 3 + 1] + (P[j * 3 + 1] - P[i * 3 + 1]) * t, P[i * 3 + 2] + (P[j * 3 + 2] - P[i * 3 + 2]) * t);
-    out.h = H[i] + (H[j] - H[i]) * t;
+    out.h = H[i] + (H[j] - H[i]) * t; out.up = Math.atan2(P[j * 3 + 1] - P[i * 3 + 1], SEG * U);   // up: the road's slope here
     out.f.set(Math.sin(out.h), 0, -Math.cos(out.h)); out.r.set(Math.cos(out.h), 0, Math.sin(out.h));
     return out;
   }
@@ -243,7 +243,7 @@ export async function create(opts) {
   let camH = null, lastT = 0;
 
   function placeCar(g, zg, lat, yaw, roll, bob) {
-    const a = at(zg, A); g.position.copy(a.p).addScaledVector(a.r, lat); g.rotation.set(0, -a.h + yaw, 0);
+    const a = at(zg, A); g.position.copy(a.p).addScaledVector(a.r, lat); g.rotation.set(a.up, -a.h + yaw, 0, 'YXZ');   // turn, then tilt with the hill
     const pv = g.userData.pivot; pv.rotation.set(0, 0, roll); pv.position.y = bob;
   }
 
