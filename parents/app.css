@@ -275,3 +275,5 @@ form[data-sub] section.gone { display: none !important; }
 .subj summary .badge { margin-left: .4rem; }
 main:focus-visible { outline: none; }
 main > .kids, main > .card { margin-bottom: 1rem; }
+/* Phones: tighter spacing, so long reports need less scrolling. */
+@media (max-width: 600px) { .card { padding: .9rem; } .stack > * + * { margin-top: .75rem; } .grid { gap: .75rem; } main > .kids, main > .card { margin-bottom: .75rem; } }
