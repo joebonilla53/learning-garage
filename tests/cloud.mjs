@@ -338,7 +338,7 @@ for (const where of ['ios', 'android', 'web']) {
   await page.evaluate(() => { Object.keys(localStorage).filter(k => k !== '__fakeFb').forEach(k => localStorage.removeItem(k)); });
   await page.reload();
   const dup = await page.evaluate(async () => {
-    LGApp.updateProfile({ name: 'luisito ' });
+    LGApp.updateProfile({ name: 'theo ' });
     LGModel.skillState(state, 'numbers.count').items['3'] = { s: 4, c: 4, b: 1, d: '2026-12-09', due: '', h: '1' };
     state.stars = 2; LGApp.save();
     const before = state.cloudId || null;
@@ -351,7 +351,7 @@ for (const where of ['ios', 'android', 'web']) {
   // Not signed in, or a different name: nothing is guessed.
   const none = await page.evaluate(() => LGModel.pickCloudChild([{ id: 'a', display_name: 'Maya' }, { id: 'b', display_name: 'Theo' }], LGModel.freshProfile('', 'cars')));
   const two = await page.evaluate(() => { const big = LGModel.freshProfile('Theo'); LGModel.skillState(big, 'letters.names').items.A = { s: 9, c: 9 };
-    return LGModel.pickCloudChild([{ id: 'empty', display_name: 'Theo', progress: {} }, { id: 'real', display_name: 'LUISITO', progress: big }], LGModel.freshProfile('Theo')); });
+    return LGModel.pickCloudChild([{ id: 'empty', display_name: 'Theo', progress: {} }, { id: 'real', display_name: 'THEO', progress: big }], LGModel.freshProfile('Theo')); });
   check('SYNC-03 an unnamed tablet with two different children on the account asks instead of guessing', none === null);
   check('SYNC-03 two account profiles with the same name: the one with progress wins, the other is merged in', two.child.id === 'real' && two.also[0].id === 'empty');
   // Profiles screen: the child taps their own name (saved on the account) and carries on (SYNC-04).
