@@ -32,6 +32,15 @@
     { id: 'toddler', label: 'Toddler (2–3)' }, { id: 'prek', label: 'Pre-K (4)' },
     { id: 'k', label: 'Kindergarten (5–6)' }, { id: 'grade1', label: '1st grade (6–7)' }, { id: 'grade2', label: '2nd grade (7–8)' }
   ];
+  // 3rd grade and up use Learning Garage School instead of the kids' app. The child is saved with an age band
+  // (g3-5, g6-8, g9-12) plus settings.school_grade ('g8'), which picks the lessons and the skills check level.
+  var SCHOOL_GRADES = [3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (n) { return { id: 'g' + n, n: n, band: n < 6 ? 'g3-5' : n < 9 ? 'g6-8' : 'g9-12', label: n + (n === 3 ? 'rd' : 'th') + ' grade (' + (n + 5) + '–' + (n + 6) + ')' }; });
+  function schoolGrade(c) {
+    if (!LGCloud.schoolAge(c)) return null;
+    var id = (c.settings || {}).school_grade || { 'g3-5': 'g4', 'g6-8': 'g8', 'g9-12': 'g9' }[c.age_band];
+    return SCHOOL_GRADES.filter(function (g) { return g.id === id; })[0];
+  }
+  function gradeText(c) { var g = schoolGrade(c); return g ? g.label : (AGE_BANDS.filter(function (b) { return b.id === c.age_band; })[0] || {}).label || ''; }
   var DEFAULT_SETTINGS = { session_minutes: 10, daily_goal_days: 5, focus_areas: [], goals: [], quiet_hours: null, audio_hints: true };
 
   function skills() { return window.LG_SKILLS || []; }
@@ -351,7 +360,7 @@
   }
 
   window.LGP = {
-    THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
+    THEMES: THEMES, themeChoices: themeChoices, AVATARS: AVATARS, AGE_BANDS: AGE_BANDS, SCHOOL_GRADES: SCHOOL_GRADES, schoolGrade: schoolGrade, gradeText: gradeText, DEFAULT_SETTINGS: DEFAULT_SETTINGS, OFFLINE: OFFLINE,
     skills: skills, skillById: skillById, stage: stage, accuracy: accuracy, iso: iso, today: today,
     lastNDays: lastNDays, sumSkills: sumSkills, weekStats: weekStats, streak: streak,
     recommendations: recommendations, offlineIdeas: offlineIdeas, withDefaults: withDefaults, makeStore: makeStore, rewardsSummary: rewardsSummary, appPrefs: appPrefs

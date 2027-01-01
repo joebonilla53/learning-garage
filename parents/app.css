@@ -261,3 +261,9 @@ ul.plain { padding-left: 1.1rem; display: grid; gap: .5rem; }
 .tr-bar { display: inline-block; vertical-align: middle; width: 56px; height: 8px; border-radius: 5px; background: rgba(128,128,128,.2); overflow: hidden; }
 .tr-bar i { display: block; height: 100%; background: var(--good, #2e7d32); }
 @media (max-width: 520px) { .trc-ms { gap: .3rem; } .trc-m span { font-size: 1.2rem; } .trc-m b { font-size: 1rem; } .trc-m small { font-size: .7rem; } .tr-table thead th:nth-child(2), .tr-table td:nth-child(2) { display: none; } }
+/* School-age learners */
+.gone { display: none !important; }
+form[data-sub] section.gone { display: none !important; }
+.subj { border-top: 1px solid #e3e7ee; padding: .5rem 0; }
+.subj summary { cursor: pointer; min-height: 32px; }
+.subj .subst { margin-left: .5rem; }

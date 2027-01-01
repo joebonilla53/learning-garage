@@ -47,7 +47,7 @@
 
   // ---------- State ----------
   function today(now) { var d = new Date(now || Date.now()); return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); }
-  function fresh() { return { v: 1, q: {}, c: {}, exams: [], days: {}, lessons: {}, essays: [], plan: {}, t: 0 }; }
+  function fresh() { return { v: 1, q: {}, c: {}, exams: [], days: {}, lessons: {}, essays: [], plan: {}, checks: [], t: 0 }; }
   function normalize(s) {
     var f = fresh();
     if (!s || typeof s !== 'object') return f;
@@ -286,6 +286,10 @@
     out.exams = a.exams.concat(b.exams).filter(function (e) { var key = e.at + ':' + e.form; if (seen[key]) return false; seen[key] = 1; return true; }).sort(function (x, y) { return x.at - y.at; }).slice(-50);
     seen = {};
     out.essays = a.essays.concat(b.essays).filter(function (e) { if (seen[e.at]) return false; seen[e.at] = 1; return true; }).sort(function (x, y) { return x.at - y.at; }).slice(-10);
+    // Skills check rounds (school/check.js): the copy of a round with more answers wins.
+    seen = {};
+    a.checks.concat(b.checks).forEach(function (r) { var o = seen[r.id]; if (!o || r.a.length > o.a.length) seen[r.id] = r; });
+    out.checks = Object.keys(seen).map(function (k) { return seen[k]; }).sort(function (x, y) { return x.at - y.at; }).slice(-10);
     out.days = Object.assign({}, a.days);
     Object.keys(b.days).forEach(function (d) { var x = out.days[d], y = b.days[d]; out.days[d] = !x ? y : { n: Math.max(x.n, y.n), r: Math.max(x.r, y.r), s: Math.max(x.s || 0, y.s || 0) }; });
     out.lessons = Object.assign({}, a.lessons, b.lessons);

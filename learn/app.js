@@ -21,7 +21,10 @@
   function paint(html, title) { main.innerHTML = html; document.title = (title ? title + ' · ' : '') + SITE_NAME; main.focus({ preventScroll: true }); window.scrollTo(0, 0); }
 
   // ---------- Saving ----------
-  var KEY = function (id) { return 'lgStudy:' + id; };
+  // school/ keeps each learner's work apart (school/learners.js). No learner chosen, or learn/: the plain keys.
+  var L = SCHOOL && window.LGLearners || null;
+  function who() { return L ? L.active() : null; }
+  var KEY = function (id) { var w = who(); return 'lgStudy:' + (w ? '@' + w.id + ':' : '') + id; };
   var states = {};
   function state(id) {
     if (!states[id]) { var raw = null; try { raw = JSON.parse(localStorage.getItem(KEY(id))); } catch (e) {} states[id] = S.normalize(raw); }
@@ -32,27 +35,45 @@
     writeSummary();
   }
   function writeSummary() {
-    var sum = {};
+    var sum = {}, w = who();
     S.list().forEach(function (c) {
       var s = states[c.id] || state(c.id);
-      if (!s.t) return;
       var r = S.readiness(c, s);
+      if (!s.t || (c.kind === 'texas' && !r.seen)) return; // the skills check alone is not lesson work
       sum[c.id] = { title: c.title, code: c.code, grade: c.gradeOrder, score: r.score, pass: c.scale.pass, max: c.scale.max, band: r.band, seen: r.seen, total: r.total, at: s.t,
         subjects: units(c) ? units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return { name: u.short || u.name, score: x.score, band: x.band }; }) : null };
     });
-    try { localStorage.setItem(SUMMARY_KEY, JSON.stringify(sum)); } catch (e) {}
+    if (window.LGTexas) {
+      var ck = (states[LGTexas.ID] || state(LGTexas.ID)).checks.slice(-1)[0], rep = ck && LGTexas.report(ck);
+      if (rep && rep.subjects.length) sum._check = Object.assign(rep, { t: ck.t });
+    }
+    try { localStorage.setItem(SUMMARY_KEY + (w ? ':' + w.id : ''), JSON.stringify(sum)); } catch (e) {}
+    return sum;
   }
   var syncTimers = {}, syncNote = '';
   function signedIn() { return !!(Cloud && Cloud.enabled() && Cloud.session()); }
   function setSync(t) { syncNote = t; var el = $('#sync'); el.textContent = t; el.hidden = !t; }
   function save(id) {
     saveLocal(id);
-    if (!signedIn()) return;
+    if (!canSync()) return;
     clearTimeout(syncTimers[id]);
     syncTimers[id] = setTimeout(function () { push(id); }, 3000);
   }
+  // A learner's work goes to that child in the family; anyone else's to their own account.
+  function cloudGet(id) { var c = L && L.cloud(); return c ? Cloud.getCourse(c, id) : Cloud.getStudy(id); }
+  function cloudPut(id, st) {
+    var c = L && L.cloud(); if (!c) return Cloud.saveStudy(id, st);
+    var sum = writeSummary();
+    // Add to what another device saved, never replace it. This page picks the additions up the next time it loads.
+    return Cloud.getCourse(c, id).then(function (remote) { return Cloud.saveCourse(c, id, remote ? S.merge(st, remote) : st); }).then(function () { return Cloud.getCourse(c, 'summary'); }).then(function (old) {
+      // Another device may hold newer scores for other grades: the newest of each wins.
+      Object.keys(old || {}).forEach(function (k) { var o = old[k], n = sum[k]; if (!n || (o.t || o.at || 0) > (n.t || n.at || 0)) sum[k] = o; });
+      return Cloud.saveCourse(c, 'summary', sum);
+    });
+  }
+  function canSync() { var w = who(); return signedIn() && (!w || !!L.cloud()); }
   function push(id) {
-    return Cloud.saveStudy(id, states[id]).then(function () { setSync(''); }, function (e) {
+    return cloudPut(id, states[id]).then(function () { setSync(''); }, function (e) {
       if (e && e.code === 'permission-denied') setSync('Saved on this device. Cloud backup for study needs the updated Firebase rules (see docs/ADULT-LEARNING.md).');
       else if (e && e.code === 'offline') setSync('Offline: saved on this device, will back up when you are online.');
       else setSync('Saved on this device. Cloud backup failed: ' + (e && e.message || 'unknown error'));
@@ -60,9 +81,11 @@
   }
   var pulled = {};
   function pull(id) {
-    if (!signedIn() || pulled[id]) return Promise.resolve();
+    if (!canSync() || pulled[id]) return Promise.resolve();
     pulled[id] = true;
-    return Cloud.getStudy(id).then(function (remote) {
+    var at = KEY(id);
+    return cloudGet(id).then(function (remote) {
+      if (KEY(id) !== at) return; // the learner was switched while this was loading
       if (!remote) { if (state(id).t) return push(id); return; }
       states[id] = S.merge(state(id), remote);
       saveLocal(id);
@@ -72,7 +95,7 @@
       if (e && e.code === 'permission-denied') setSync('Saved on this device. Cloud backup for study needs the updated Firebase rules (see docs/ADULT-LEARNING.md).');
     });
   }
-  window.addEventListener('online', function () { S.list().forEach(function (c) { if (states[c.id] && signedIn()) push(c.id); }); });
+  window.addEventListener('online', function () { S.list().forEach(function (c) { if (states[c.id] && canSync()) push(c.id); }); });
 
 
   // ---------- Icons: plain line icons (original, drawn here), so the adult area never uses the kids' emoji look ----------
@@ -116,14 +139,22 @@
   }
 
   // ---------- Side menu: every course, grouped, with readiness. A fixed column on wide screens, a drawer on phones. ----------
+  // Courses by group. A school learner gets their own part of school first, then the next one up; the rest are marked other.
+  function courseGroups() {
+    var groups = [], mine = who() && S.get(who().grade);
+    S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
+    if (!mine) return groups;
+    var at = groups.map(function (g) { return g.name; }).indexOf(mine.group), near = groups.slice(at, at + 2), rank = function (c) { return c === mine ? 0 : c.kind === 'texas' ? 1 : 2; };
+    near[0].list = near[0].list.slice().sort(function (a, b) { return rank(a) - rank(b); });
+    return near.concat(groups.filter(function (g) { return near.indexOf(g) < 0; }).map(function (g) { g.other = true; return g; }));
+  }
   function side(cur) {
     var el = $('#side'); if (!el) return;
-    var groups = [];
-    S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
+    var groups = courseGroups();
     var site = '<nav class="mnav" aria-label="Site"><ul>' + $$('.topnav a').map(function (a) { return '<li><a href="' + esc(a.href) + '"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + esc(a.textContent) + '</a></li>'; }).join('') + '</ul></nav>';
-    el.innerHTML = site + '<nav aria-label="Courses">' + groups.map(function (g) {
+    el.innerHTML = site + '<nav aria-label="Courses">' + groups.filter(function (g) { return !g.other || g.list.some(function (c) { return c.id === cur; }); }).map(function (g) {
       return '<p class="sidegroup">' + esc(g.name) + '</p><ul>' + g.list.map(function (c) {
-        var s = state(c.id), r = s.t ? S.readiness(c, s) : null;
+        var s = state(c.id), r = s.t ? S.readiness(c, s) : null; if (r && c.kind === 'texas' && !r.seen) r = null;
         return '<li><a href="#/c/' + c.id + '"' + (c.id === cur ? ' aria-current="page"' : '') + '>' + icon(c.id) + '<span class="sname">' + esc(c.short || c.title) + '</span>' + (r ? '<span class="sscore" title="' + (SCHOOL ? 'Mastery estimate, out of 100' : 'Readiness estimate') + '">' + r.score + '</span>' : '') + '</a></li>';
       }).join('') + '</ul>';
     }).join('') + '</nav>';
@@ -148,6 +179,7 @@
     side(p[0] === 'c' ? p[1] : '');
     menu(false);
     if (p[0] === 'about') return about();
+    if (SITE.pages && SITE.pages[p[0]]) return SITE.pages[p[0]](p.slice(1));
     if (p[0] !== 'c') return home();
     var c = S.get(p[1]);
     if (!c) return home();
@@ -171,19 +203,22 @@
   // ---------- Home ----------
   function home() {
     var card = function (c) {
-      var s = state(c.id), r = S.readiness(c, s), started = !!s.t;
+      var s = state(c.id), r = S.readiness(c, s), started = !!s.t && (c.kind !== 'texas' || r.seen > 0);
       return '<a class="course" href="#/c/' + c.id + '"><div class="ico">' + icon(c.id) + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
         (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small start">Not started <span aria-hidden="true">·</span> <strong>' + (SCHOOL ? 'Open grade' : 'Open course') + '</strong></p>') + '</div></a>';
     };
-    var groups = [];
-    S.list().forEach(function (c) { var g = c.group || 'Courses', x = groups.filter(function (y) { return y.name === g; })[0]; if (!x) groups.push(x = { name: g, list: [] }); x.list.push(c); });
+    var groups = courseGroups();
+    var section = function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; };
+    var title = who() ? 'Your school' : SITE.homeTitle || 'My courses';
     var acct = !Cloud || !Cloud.enabled() ? '<p class="muted small">Progress is saved on this device.</p>'
+      : L && who() ? L.syncLine()
       : signedIn() ? '<p class="small">Signed in as <strong>' + esc((Cloud.session().user || {}).email || 'you') + '</strong>. Your study is backed up to your Google account and only you can see it.</p>'
       : '<p class="small">Progress is saved on this device. <button class="btn small" id="signin">Sign in with Google</button> to back it up and study on any device.</p>';
-    paint('<header class="pagehead"><h1>' + esc(SITE.homeTitle || 'My courses') + '</h1><p class="muted">' + esc(SITE.homeIntro || 'Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.') + '</p></header>' + (SITE.homeExtra || '') + '<section class="acct">' + acct + '</section>' +
-      groups.map(function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; }).join(''), SITE.homeTitle || 'My courses');
+    paint('<header class="pagehead"><h1>' + esc(title) + '</h1><p class="muted">' + esc(who() ? 'Your grade comes first, and the next level up is open too. Go as far as you like.' : SITE.homeIntro || 'Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.') + '</p></header>' + (SITE.homeTop ? SITE.homeTop() : '') + '<section class="acct">' + acct + '</section>' +
+      groups.filter(function (g) { return !g.other; }).map(section).join('') + (groups.some(function (g) { return g.other; }) ? '<details class="card others"><summary><strong>Other grades</strong></summary>' + groups.filter(function (g) { return g.other; }).map(section).join('') + '</details>' : ''), title);
+    if (SITE.homeWire) SITE.homeWire();
     var b = $('#signin');
-    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
+    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; if (L) L.refresh(); toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
   }
 
   // ---------- Course dashboard ----------
@@ -193,7 +228,7 @@
     var readyHtml = units(c)
       ? '<div class="subjects">' + units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return '<div class="subj"><h3>' + esc(u.name) + '</h3><div class="row">' + scoreLine(c, x) + '</div>' + chip(x.band) + bar(x.pct, u.name + ' readiness ' + pct(x.pct)) + '</div>'; }).join('') + '</div><p class="small muted">' + esc(c.unitsNote || '') + '</p>'
       : '<div class="readiness"><div>' + scoreLine(c, r) + '</div>' + chip(r.band) + bar(r.pct, 'Readiness ' + pct(r.pct)) +
-        '<p class="small muted">' + c.scale.label + ' from your mastery of each topic' + (r.examPct != null ? ' and your last practice tests (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried.' + (c.kind === 'grade' ? ' 80 or more means the grade\'s skills are mastered.' : c.kind === 'skill' ? ' Reach the goal to finish the course.' : ' Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on practice exams before you book.') + '</p></div>';
+        '<p class="small muted">' + c.scale.label + ' from your mastery of each topic' + (r.examPct != null ? ' and your last practice tests (' + pct(r.examPct) + ')' : '') + '. ' + r.seen + ' of ' + r.total + ' questions tried.' + (SCHOOL ? ' 80 or more means the grade\'s skills are mastered.' : c.kind === 'skill' ? ' Reach the goal to finish the course.' : ' Aim for ' + pct(c.scale.passPct + 0.05) + ' or more on practice exams before you book.') + '</p></div>';
     var todayHtml = '<div class="today"><div><strong>' + plan.todayN + '</strong> / ' + plan.perDay + ' questions today</div><div><strong>' + plan.week + '</strong> of the last 7 days</div>' +
       (plan.daysLeft != null ? '<div><strong>' + Math.max(0, plan.daysLeft) + '</strong> days to your ' + (SCHOOL ? 'goal' : 'test') + '</div>' : '<div><a href="#/c/' + c.id + '/plan">Set your ' + (SCHOOL ? 'goal' : 'test') + ' date</a></div>') + '</div>' + bar(Math.min(1, plan.todayN / plan.perDay), 'Today ' + plan.todayN + ' of ' + plan.perDay);
     var weak = S.weakest(c, s, 3).map(function (w) { return '<li><span>' + esc(objName(c, w.obj.id)) + '</span><span class="row"><span class="muted small">' + pct(w.m) + '</span><a class="btn small" href="#/c/' + c.id + '/lesson/' + w.obj.id + '">Study</a></span></li>'; }).join('');
@@ -236,14 +271,14 @@
     var h = location.hash.split('#')[2]; if (h && document.getElementById(h)) document.getElementById(h).scrollIntoView();
   }
   function lesson(c, obj) {
-    var L = c.lessons[obj], o = c.objIndex[obj];
+    var L = c.lessons[obj], o = c.objIndex[obj]; // L here is the lesson
     if (!L || !o) return go('#/c/' + c.id + '/learn');
     var s = state(c.id), n = (c.byObj[obj] || []).length;
     var cards = (c.cards || []).filter(function (k) { return k.obj === obj; });
     paint(back(c, '/learn', 'Learn') + '<h1>' + esc(objName(c, obj)) + '</h1><section class="card lesson"><p class="lead">' + esc(L.sum) + '</p><ul>' + L.pts.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
       (L.hook ? '<p class="hook"><strong>Remember:</strong> ' + esc(L.hook) + '</p>' : '') + (o.std ? '<p class="small muted std">Standard: ' + esc(o.std) + '</p>' : '') + '</section>' +
       (cards.length ? '<section class="card"><h2>Key terms</h2><dl class="terms">' + cards.map(function (k) { return '<dt>' + esc(k.front) + '</dt><dd>' + esc(k.back) + '</dd>'; }).join('') + '</dl></section>' : '') +
-      '<div class="row"><button class="btn primary big" id="check">Quick check (' + n + ' questions)</button><span class="muted small">Mastery ' + pct(S.objMastery(c, s, obj)) + '</span></div>', o.name);
+      '<div class="row"><button class="btn primary big" id="check">Quick check (' + n + ' questions)</button>' + (L.more ? '<a class="btn" href="#/c/' + L.more[0] + '/lesson/' + L.more[0] + '-' + L.more[1] + '">Go further: ' + esc(objName(S.get(L.more[0]), L.more[0] + '-' + L.more[1])) + '</a>' : '') + '<span class="muted small">Mastery ' + pct(S.objMastery(c, s, obj)) + '</span></div>', o.name);
     S.markLesson(s, obj); save(c.id);
     $('#check').onclick = function () { startStudy(c, 'Quick check: ' + objName(c, obj), S.practice(c, s, { obj: obj })); };
   }
@@ -507,6 +542,11 @@
       '<p class="small muted">All questions and lessons are original and mapped to the published exam objectives or official topics. Learning Garage is not affiliated with CompTIA, GED Testing Service, USCIS, FMCSA, or any state DMV.</p></section>' +
       '<section class="card"><h2>Your data</h2><p>Your progress is saved on this device. If you sign in with Google, it is also backed up to your account where only you can read it. It is kept separate from any children in your family account, and other parents in your family cannot see it.</p></section>', 'How it works');
   }
+
+  // For school/check.js and school/learners.js, which add their own pages to these screens.
+  window.LGApp = { state: state, save: save, pull: pull, paint: paint, esc: esc, go: go, toast: toast, metric: metric, bar: bar, render: render, back: '<a class="back" href="#/">← ' + (SCHOOL ? 'All grades' : 'My courses') + '</a>',
+    reset: function () { states = {}; pulled = {}; Object.keys(syncTimers).forEach(function (k) { clearTimeout(syncTimers[k]); }); session = null; writeSummary(); render(); },
+    flush: function () { return Promise.all(Object.keys(syncTimers).map(function (k) { clearTimeout(syncTimers[k]); return states[k] && canSync() ? push(k) : null; })); } };
 
   // Inside the Android/iPhone app the parent site is not bundled: point its links at the website instead.
   if (window.Capacitor) $$('a[href^="../parents/"]').forEach(function (a) { a.href = 'https://learn.leadthewaylogistics.info/parents/' + a.getAttribute('href').replace('../parents/index.html', '').replace('../parents/', ''); });
