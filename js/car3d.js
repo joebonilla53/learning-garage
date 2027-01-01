@@ -56,7 +56,7 @@ export const CARS = {
   mustang: { pm: '^surfaceShader9SG$', hue: 226, ref: 0.02 },
   modelt: { rot: 180, pm: '^body_true$', flat: true },
   gullwing: { pm: '^main_color$' },
-  p930: { pm: '^(paint|coat)$', flat: true },
+  p930: { pm: '^(paint|coat)$', flat: true, hide: '^material_0$' },
   police: { stock: 'black', pm: '^body$', dark: 0.05 },
   sheriff: { stock: 'black', rot: 180, pm: '^Bodycolor$', dark: 0.05 },
   roadster: { pm: '^car_main_paint$' },
