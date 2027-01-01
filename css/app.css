@@ -887,3 +887,10 @@ button.next-reward { display:flex; background:none; border:none; color: rgba(255
   body .shop-tabs .stab { flex: 0 0 auto; }
   body .shop-car { font-size: 6rem; }
 }
+
+/* Tune Shop: the next car to win shows how close it is; cars with a built-in wing say so. */
+.part.locked.next { border-color: #ffd54f; }
+.part.locked.next .art { opacity: .8; }
+.part .nbar { display: block; width: 86%; height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; margin: 4px auto 2px; }
+.part .nbar b { display: block; height: 100%; background: #ffd54f; border-radius: 4px; }
+.shop-fixed { grid-column: 1 / -1; text-align: center; color: #fff; font-size: 1.2rem; font-weight: 800; line-height: 1.5; padding: 24px 12px; margin: 0; }

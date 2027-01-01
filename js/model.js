@@ -91,6 +91,18 @@
   const NEW_EMOJI = ['🪨','🦭','🪸','🦤'];
   Object.values(THEMES).forEach(t => { t.collect = t.collect.filter(c => !NEW_EMOJI.includes(c[0])); });
   const STARS_PER_PRIZE = 25; // one theme prize (car, animal...) per 25 stars (PACE-03, was 10)
+  // Street cars get harder to win as the garage fills (PACE-04, Joe 2026-12-31): [from this car on, stars each].
+  const CAR_PRICES = [[0, 25], [33, 40], [43, 60], [51, 80]];
+  function prizeCost(themeId, i) { return themeId === 'street' ? CAR_PRICES.filter(c => i >= c[0]).pop()[1] : STARS_PER_PRIZE; }
+  // The next theme prize: which one, what it costs in stars, and how far along the child is. p.prizeAt = the star count the
+  // last prize was won at; older saves have none and start from the last multiple of 25, as before.
+  function nextPrize(p) {
+    const stars = p.stars || 0, list = (THEMES[p.theme] || THEMES.cars).collect;
+    const i = list.findIndex(c => !(p.garage || []).includes(p.theme + ':' + c[0]));
+    const at = p.prizeAt != null && p.prizeAt <= stars ? p.prizeAt : Math.floor(stars / STARS_PER_PRIZE) * STARS_PER_PRIZE;
+    const cost = prizeCost(p.theme, i < 0 ? list.length : i);
+    return { item: i < 0 ? null : list[i], cost, at, have: Math.min(cost, stars - at), left: Math.max(0, cost - (stars - at)) };
+  }
 
   // ---------- Dates ----------
   const pad = n => String(n).padStart(2, '0');
@@ -277,7 +289,7 @@
   }
 
   function addStars(p, n) {
-    const before = Math.floor(p.stars / STARS_PER_PRIZE);
+    let np = nextPrize(p); p.prizeAt = np.at;
     const beforeR = Math.floor((p.stars || 0) / REWARD_STEP);
     p.stars += n;
     for (let k = beforeR + 1; k <= Math.floor(p.stars / REWARD_STEP); k++) {
@@ -289,10 +301,9 @@
     const day = p.days[dayKey()] || (p.days[dayKey()] = { secs: 0, drives: 0, stars: 0, sk: {} });
     day.stars += n;
     const prizes = [];
-    const theme = THEMES[p.theme] || THEMES.cars;
-    for (let k = before; k < Math.floor(p.stars / STARS_PER_PRIZE); k++) {
-      const next = theme.collect.find(c => !p.garage.includes(p.theme + ':' + c[0]));
-      if (next) { p.garage.push(p.theme + ':' + next[0]); prizes.push(next); }
+    while (p.stars - p.prizeAt >= (np = nextPrize(p)).cost) {
+      p.prizeAt += np.cost;   // a full collection keeps counting, so cars added later are earned, not handed out at once
+      if (np.item) { p.garage.push(p.theme + ':' + np.item[0]); prizes.push(np.item); }
     }
     touch(p);
     return prizes;
@@ -355,6 +366,7 @@
   // Buys a part (or just fits it if owned or free). Returns 'fitted', 'bought' or 'short'.
   function buyPart(p, kind, id, price) {
     const ride = p.ride || (p.ride = {});
+    if (!ride.car) { const k = rideKey(p); if (k) ride.car = k; }   // remember which prize car this is before it changes
     if (kind === 'paint') delete ride.look;   // a new paint replaces a street-racer livery
     if (price > 0 && !owns(p, kind, id)) {
       if (cash(p) < price) return 'short';
@@ -365,6 +377,23 @@
     }
     ride[kind] = id; p.metaAt = Date.now(); touch(p);
     return 'fitted';
+  }
+
+  // Every car keeps its own paint and parts: driving another car parks this one as it is (p.tunes, by prize car id).
+  // Older saves don't say which prize car they drive, so it is worked out from the body and colours.
+  function rideKey(p) {
+    const r = p.ride, C = window.LGCars; if (!C) return null; if (!r) return Object.keys(C.PRESETS)[0]; if (r.car && C.PRESETS[r.car]) return r.car;
+    const mine = Object.keys(C.PRESETS).filter((k, i) => C.PRESETS[k][0].shape === (r.shape || 'coupe') && (i === 0 || (p.garage || []).includes('street:car:' + k)));
+    return mine.find(k => C.PRESETS[k][0].paint === r.paint && (C.PRESETS[k][0].look || '') === (r.look || '')) || mine[0] || null;
+  }
+  function driveCar(p, key, fresh) {
+    const from = rideKey(p), tunes = p.tunes || (p.tunes = {});
+    if (from && p.ride) tunes[from] = Object.assign({}, p.ride, { car: from });
+    p.ride = Object.assign({}, (!fresh && tunes[key]) || LGCars.PRESETS[key][0], { car: key });
+    // The parts that came on a car you won are yours to swap back to for free.
+    const owned = p.owned || (p.owned = []), base = LGCars.PRESETS[key][0];
+    ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance'].forEach(k => { const id = k + ':' + base[k]; if (!owned.includes(id)) owned.push(id); });
+    p.metaAt = Date.now(); touch(p);
   }
 
   // ---------- Store: several children on one device ----------
@@ -462,6 +491,8 @@
     [...(a.earned || []), ...(b.earned || [])].forEach(e => { const o = er.get(e.at); er.set(e.at, o ? Object.assign({}, o, { given: Math.max(o.given || 0, e.given || 0) }) : Object.assign({}, e)); });
     out.earned = [...er.values()].sort((x, y) => x.at - y.at);
     out.owned = Array.from(new Set([...(a.owned || []), ...(b.owned || [])]));
+    if (a.prizeAt != null || b.prizeAt != null) out.prizeAt = Math.max(a.prizeAt || 0, b.prizeAt || 0);
+    if (a.tunes || b.tunes) out.tunes = Object.assign({}, (meta === a ? b : a).tunes, meta.tunes);   // each car's own paint and parts
     if (meta.ride || a.ride || b.ride) out.ride = Object.assign({}, meta.ride || a.ride || b.ride);
     Object.entries(b.skills || {}).forEach(([id, sb]) => {
       const so = out.skills[id];
@@ -532,9 +563,9 @@
     return { skills, day: { date: dayKey(), minutes: Math.round(d.secs / 60), stars: d.stars, sessions: d.drives, skills: daySkills } };
   }
 
-  window.LGModel = { THEMES, themeChoices, fixGarage, STARS_PER_PRIZE, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
+  window.LGModel = { THEMES, themeChoices, fixGarage, STARS_PER_PRIZE, CAR_PRICES, prizeCost, nextPrize, INTERVAL, MASTERED, WINDOW, NEEDED, dayKey, addDays, daysBetween, uid,
     freshProfile, skillState, levelItems, itemsUpTo, allItems, isDue, pickItem, record, canLevelUp, touch,
     itemStatus, skillMastery, skillCounts, strandMastery, isReady, snapshot, addStars,
-    loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart,
+    loadStore, saveStore, fromV2, fromV1, merge, summary, pickCloudChild, answers, KEY, CASH_PER_STAR, cash, owns, buyPart, rideKey, driveCar,
     REWARD_STEP, DEFAULT_REWARDS, BADGES, BONUS_CASH, missionsFor, claimMissions, nitro, MISSION_STARS, MISSION_ALL_BONUS, NITRO_EVERY, NITRO_MAX, strandAnswers, rewardPlan, rewardFor, badgeFor, nextReward, takeMilestones, markGiven, applyAccountChoices, nextCheer };
 })();

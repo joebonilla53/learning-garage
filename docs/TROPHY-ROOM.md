@@ -27,6 +27,7 @@ Street racers) came every 10 stars, so about 3 cars a day.
 | PACE-01 | Stars only for answers right on the first try. A right answer after a miss still gets effort praise (FUN-02), not a star. |
 | PACE-02 | Pit Crew jobs pay 1 star each (+2 when all three are done): at most 5 a day instead of 8. |
 | PACE-03 | Theme prize (car, animal, ...) every 25 stars instead of 10. |
+| PACE-04 | Street cars cost more as the garage fills: 25 stars each for the first 33, then 40 (cars 34 to 43), 60 (44 to 51), 80 (52 on). `CAR_PRICES` in js/model.js. Cars already won stay won; `prizeAt` counts from the last car won, so new cars are earned one at a time. |
 
 Rough day (one normal Today's Drive, 16 questions, ~70% first try): ~11 + 3 finish + ~1 nitro + up to 5 jobs = about
 20 stars, so one car a day or so and a real-world prize (every 100 stars) about every 5 days. Grown-ups still choose the

@@ -30,6 +30,13 @@ Each age band reuses the same shell (spoken prompts, stars, levels, check-in) wi
 - Cars use generic descriptive names (turbo coupe, GT racer, rotary racer...), not maker or film names, to stay clear of trademarks.
 - Checks: tests/street.mjs (STREET-01..06).
 
+### Jan 2027 round: 56 cars, and a shop where everything works
+- TUNE-01 Every car takes every paint. Seven livery cars (Evo, AE86, Civic, S15, Huracan, Cybertruck, jeep) used to take the cash and stay the same. `stock` in js/cars.js and js/car3d.js names the colour that shows the car as it came.
+- TUNE-02 Every car keeps its own paint and parts (`tunes`); "Like new" on the Paint tab puts back how it was won.
+- TUNE-03 Wheels, vinyl and wings are see-through layers rendered from the same 3D model and camera (`img/cars/parts/`), tinted in the app. Cars whose wing is part of the model say so and sell no wings.
+- Adding a car: model folder + paint rule in js/car3d.js, `FILES` in scripts/render-cars.mjs, a line in `PHOTO` and `PRESETS` (js/cars.js), scripts/build-race-models.mjs, and its credit in img/cars/credits.html. tests/tune-shop.mjs fails if any picture is missing.
+- Paint and parts show in the shop and on the home screen. The race shows paint and neon, not yet wheels, vinyl or added wings.
+
 ## Game modules (Dec 2026)
 - New areas Feelings, Wonder (science) and Music, a Puzzle pieces game, Nitro combos and daily Pit Crew jobs. Research and design: `docs/GAME-MODULES.md`.
 - Next: recorded voice for stories and beats, co-play cards, drag-to-fit puzzles, a free-play beat maker, Spanish audio.

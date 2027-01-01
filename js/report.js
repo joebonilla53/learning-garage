@@ -269,7 +269,7 @@
         '<div class="row"><button class="pbtn" data-act="rwSave">Save prizes</button><button class="pbtn ghost" data-act="rwDefault">Use suggested prizes</button></div><p id="rwMsg" class="small"></p></div>';
     }
     if (window.LGTrophies) h += '<div class="card2" id="trophyCard"><h3>🏆 Trophy Room: learning objectives</h3>' + (app ? '<div class="row"><button class="pbtn" data-act="trShare">Share trophy picture</button><span class="small muted">No name or photo on it. Sent only where you choose.</span></div>' : '') + LGTrophies.objectivesHtml(p) + '</div>';
-    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every ' + M.STARS_PER_PRIZE + ' stars wins a theme prize (a car, animal...).</li><li>Trophy Room medals come only from mastery: see below.</li></ul></div>';
+    h += '<div class="card2"><h3>Also in the app</h3><ul class="small"><li>Driver badges at each 100: ' + M.BADGES.map(b => b[1] + ' ' + esc(b[0])).join(', ') + '.</li><li>In the Street racers theme, each 100 stars adds a $' + M.BONUS_CASH.toLocaleString('en-US') + ' Tune Shop bonus.</li><li>Every ' + M.STARS_PER_PRIZE + ' stars wins a theme prize (a car, animal...). Street cars get harder: ' + M.CAR_PRICES.map((c, i) => c[1] + ' stars each ' + (i ? 'from car ' + (c[0] + 1) : 'at first')).join(', ') + '.</li><li>Trophy Room medals come only from mastery: see below.</li></ul></div>';
     return h;
   }
   function tierRow(at, pr) {
