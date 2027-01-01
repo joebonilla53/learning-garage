@@ -1,7 +1,7 @@
 # Accounts, the parent PIN and honest tests
 
 How a parent proves they are a parent, how a learner gets in, and how School keeps a test result worth trusting.
-Code: `shared/gate.js`, `school/focus.js`, `school/home.js`, `school/check.js`, `learn/app.js`, `parents/app.js`. Tests: `tests/accounts.mjs`.
+Code: `shared/gate.js`, `school/focus.js`, `school/home.js`, `school/check.js`, `learn/app.js`, `parents/app.js`. Tests: `tests/accounts.mjs`, `tests/voice.mjs`.
 
 ## Requirements
 
@@ -19,6 +19,7 @@ Code: `shared/gate.js`, `school/focus.js`, `school/home.js`, `school/check.js`, 
 | ACC-10 | Each result shows times left, seconds away and answers too fast to have read the question. Results that stand out say "Worth a retake" | `trust`, `flagged` |
 | ACC-11 | The parent report gives up to three questions the learner got right, to talk through | `talk` |
 | ACC-12 | A parent can confirm a result. It is saved in the child's settings, which only a parent account can write | `settings.confirmed` |
+| ACC-13 | One front door for every age. A first visit to the web address asks who is learning and sends them to the right place. It lists learners already on the device | `start/` |
 
 ## Who signs in, and how
 

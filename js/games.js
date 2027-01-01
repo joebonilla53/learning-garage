@@ -148,7 +148,7 @@
       const opts = shuffle([match, ...wrong]);
       return { say: target + '. Which one starts like ' + target + '? ' + opts.join(', ') + '?', prompt: 'Starts like ' + target + '?',
         visual: '<div class="bigq">' + PIC[target] + '</div>', options: opts.map(w => opt(w, picTile(w), 'pic3')), answer: match, cols: 3,
-        praise: 'Yes! ' + target + ' and ' + match + ' start the same!', hint: target + ', ' + match + '. Same first sound.', names: opts };
+        praise: 'Yes! ' + target + ', ' + match + '. They start the same!', hint: target + ', ' + match + '. Same first sound.', names: opts };
     },
     'sounds.syllables'(item, p, level) {
       const parts = SYL[item], n = parts.length, max = level >= 3 ? 4 : 3;
@@ -157,7 +157,7 @@
       return { say: item + '. Clap the parts: ' + item + '. How many claps?', prompt: 'How many claps?', parts,
         visual: '<div class="bigq">' + PIC[item] + '</div><div class="syl">' + parts.map(x => '<span>' + esc(x) + '</span>').join('') + '</div>',
         options: opts, answer: String(n), cols: max,
-        praise: item + ' has ' + n + (n === 1 ? ' part!' : ' parts!'), hint: 'Clap with me: ' + parts.join(', ') + '.' };
+        praise: item + ' has ' + n + (n === 1 ? ' part!' : ' parts!'), hint: 'Say it slowly and clap with me: ' + item + '.' };
     },
     'sounds.blend'(item, p, level) {
       const parts = BLEND[item];
@@ -202,7 +202,7 @@
     'numbers.count'(item, p) {
       const n = +item, [emoji, name] = pick(theme(p).things);
       return { mode: 'count', n, say: 'How many ' + name + '? Tap each one and count!', prompt: 'Tap each one to count!', emoji, name,
-        options: numberOptions(n, 1, 22), answer: String(n), praise: 'Yes! ' + n + ' ' + name + '!', hint: "Let's count them again." };
+        options: numberOptions(n, 1, 22), answer: String(n), praise: n === 1 ? 'Yes! Just one!' : 'Yes! ' + n + ' ' + name + '!', hint: "Let's count them again." };
     },
     'numbers.numerals'(item) {
       const n = +item, extra = [];

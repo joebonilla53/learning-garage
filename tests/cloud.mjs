@@ -354,14 +354,14 @@ for (const where of ['ios', 'android', 'web']) {
     return LGModel.pickCloudChild([{ id: 'empty', display_name: 'Luisito', progress: {} }, { id: 'real', display_name: 'LUISITO', progress: big }], LGModel.freshProfile('Luisito')); });
   check('SYNC-03 an unnamed tablet with two different children on the account asks instead of guessing', none === null);
   check('SYNC-03 two account profiles with the same name: the one with progress wins, the other is merged in', two.child.id === 'real' && two.also[0].id === 'empty');
-  // Players screen: the child taps their own name (saved on the account) and carries on (SYNC-04).
+  // Profiles screen: the child taps their own name (saved on the account) and carries on (SYNC-04).
   await page.evaluate(() => { Object.keys(localStorage).filter(k => k !== '__fakeFb').forEach(k => localStorage.removeItem(k)); });
   await page.reload();
   await page.evaluate(async () => { LGApp.updateProfile({ name: 'Maya' }); await LGCloud.signInWithGoogle(); await LGApp.autoLink(); });
   await page.evaluate(() => document.querySelector('[data-go="profiles"]') ? document.querySelector('[data-go="profiles"]').click() : null);
   const tapped = await page.waitForSelector('#profileList .saved', { timeout: 8000 }).then(async b => { await b.click();
     await page.waitForFunction(() => state.cloudId, null, { timeout: 8000 }); return page.evaluate(() => ({ id: state.cloudId, name: state.name, answers: LGModel.answers(state), kids: Object.keys(LGApp.store.profiles).length })); }, e => ({ err: e.message }));
-  check('SYNC-04 the Players screen shows the child saved on the account; tapping it resumes their progress', tapped.id === kidId && tapped.name === 'Luisito' && tapped.answers >= 105 && tapped.kids === 2, JSON.stringify(tapped));
+  check('SYNC-04 the Profiles screen shows the child saved on the account; tapping it resumes their progress', tapped.id === kidId && tapped.name === 'Luisito' && tapped.answers >= 105 && tapped.kids === 2, JSON.stringify(tapped));
   check('SYNC no script errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }

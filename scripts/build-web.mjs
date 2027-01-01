@@ -11,7 +11,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const out = join(root, 'www');
 const ROOT_EXT = new Set(['.html', '.webmanifest', '.js', '.css', '.svg', '.png', '.json', '.ico']);
 const ROOT_SKIP = new Set(['package.json', 'package-lock.json', 'capacitor.config.json']);
-const DIRS = ['css', 'js', 'shared', 'icons', 'assets', 'audio', 'img', 'learn', 'school', 'vendor'];
+const DIRS = ['css', 'js', 'shared', 'icons', 'assets', 'audio', 'img', 'learn', 'school', 'start', 'voice', 'vendor'];
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out);

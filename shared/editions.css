@@ -21,7 +21,7 @@
 html[data-surface="parents"] h1, html[data-surface="parents"] h2, html[data-surface="parents"] .brand { font-family: var(--font-display, inherit); letter-spacing: .2px; }
 html[data-surface="parents"] h1 { font-weight: 600; }
 html[data-surface="parents"] .hero h1 { font-size: 2.2rem; }
-html[data-surface="parents"] .topbar { border-bottom: 3px solid var(--gold, transparent); }
+html[data-surface="parents"] .topbar { border-bottom: 1px solid var(--gold, transparent); }
 html[data-surface="parents"] .brand, html[data-surface="parents"] .topnav a[aria-current="page"] { color: var(--topbar-ink, #fff); }
 html[data-surface="parents"] .topnav a { color: var(--topbar-ink, #dbe4ff); }
 html[data-surface="parents"] .brand em { color: var(--topbar-accent, inherit); opacity: 1; }
@@ -79,8 +79,8 @@ html[data-surface="kid"] body[data-screen="parent"] .seg { background: var(--ed-
 html[data-surface="kid"] body[data-screen="parent"] .seg button.on { color: var(--ed-primary, #1a56c4); }
 html[data-surface="kid"] body[data-screen="parent"] .link { color: var(--ed-primary, #1a56c4); }
 html[data-surface="kid"] body[data-screen="parent"] .theme.on { border-color: var(--ed-gold, #1a56c4); }
-html[data-surface="kid"] body[data-screen="parent"] h2,
-html[data-surface="kid"] body[data-screen="parent"] h3 { font-family: Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h2,
+html[data-edition="faith"][data-surface="kid"] body[data-screen="parent"] h3 { font-family: Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif; }
 html[data-surface="kid"] .verse cite { color: var(--ed-gold-ink, #8a6420); }
 html[data-surface="kid"] .edpick button { background: #fff; color: #1a2233; border-color: #dde3ec; }
 html[data-surface="kid"] .edpick button[aria-checked="true"] { border-color: var(--ed-primary, #1a56c4); box-shadow: 0 0 0 2px var(--ed-primary, #1a56c4) inset; }
@@ -89,3 +89,11 @@ html[data-surface="kid"] #home .btn.race { background: linear-gradient(135deg, #
 html[data-surface="kid"] body[data-screen="parent"] .tabbody > p, html[data-surface="kid"] body[data-screen="parent"] .tabbody > .muted,
 html[data-surface="kid"] body[data-screen="parent"] .tabbody > h3 { color: var(--ed-head-muted, #5b6576); }
 html[data-surface="kid"] .st-new, html[data-surface="kid"] .b-none { color: #565d69; }
+
+/* Classic edition: the clean School look on the family dashboard. */
+html[data-edition="neutral"][data-surface="parents"] { --r: 10px; --shadow: none; }
+html[data-edition="neutral"][data-surface="parents"] h1 { font-weight: 680; letter-spacing: -.02em; }
+html[data-edition="neutral"][data-surface="parents"] .topnav a { color: #374151; }
+html[data-edition="neutral"][data-surface="parents"] .topnav a[aria-current="page"] { color: #0f4c5c; background: #eaf4f5; }
+html[data-edition="neutral"][data-surface="parents"] .menubtn { color: #111827; background: #fff; border-color: #c5cbd6; }
+html[data-edition="neutral"][data-surface="parents"] .btn { border-radius: 8px; }

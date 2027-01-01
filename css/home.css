@@ -1,0 +1,30 @@
+/* Early learning home, January 2027: one calm surface, flat tiles and a single bright button, so the next thing to do is
+   obvious. The child's theme still sets the background, the buddy and the accent colour. Loaded last: it overrides the
+   glossy buttons of app.css on the home and profile screens only. */
+#home { --tile: rgba(255,255,255,.09); --edge: rgba(255,255,255,.16); }
+body #home .btn, body #home .strand, body #home .mission, body #home .chip { box-shadow: none; text-shadow: none; }
+body #home .chip { background: var(--tile); border: 1px solid var(--edge); font-weight: 700; }
+body #home .starbox { background: var(--tile); border: 1px solid var(--edge); font-weight: 700; }
+body #home h1 { font-weight: 800; letter-spacing: -.01em; text-shadow: none; }
+body #home .missions { background: none; padding-left: 0; padding-right: 0; }
+body #home .mission { background: var(--tile); border: 1px solid var(--edge); }
+body #home .mission.done { background: rgba(102,187,106,.28); }
+
+/* The main button */
+body #home .btn.drive { background: #ffd54f; color: #14213d; border-radius: 18px; animation: none; font-weight: 800; }
+/* Everything else is a quiet tile; a coloured badge behind the picture tells them apart */
+body #home .strand, body #home .playrow .btn.jobtown, html body #home .playrow .btn.quest, body #home .row3 .btn.small,
+body[data-theme] #home .strand, html body[data-theme] #home .row3 .btn.small:not(.x) {
+  background: var(--tile); border: 1px solid var(--edge); border-radius: 18px; color: #fff; font-weight: 750; animation: none; box-shadow: none; }
+body #home .strand .ico, body #home .row3 .btn.small .ico { filter: none; }
+body #home .strand:not(.x) { border-bottom: 4px solid var(--c, var(--edge)); }
+body #home .s-letters { --c: #64b5f6; } body #home .s-sounds { --c: #81c784; } body #home .s-words { --c: #ff8a65; } body #home .s-numbers { --c: #ffd54f; }
+body #home .s-feelings { --c: #f48fb1; } body #home .s-wonder { --c: #4dd0e1; } body #home .s-music { --c: #b39ddb; }
+body #home .meter { background: rgba(0,0,0,.3); } body #home .meter > div { background: var(--c, #ffd54f); }
+body #home .btn.race { position: relative; }
+body #home button:hover { border-color: rgba(255,255,255,.4); }
+body .kidnav .ico { font-size: 1.6rem; }
+
+/* Profiles */
+body #profiles .btn.profile { background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.18); border-radius: 18px; box-shadow: none; font-weight: 750; }
+a.parent-link { display: block; text-align: center; text-decoration: none; }

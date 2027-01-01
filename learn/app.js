@@ -190,6 +190,7 @@
   var session = null; // the questions being answered right now (study or exam)
   function render() {
     if (window.LGFocus) LGFocus.stop();
+    if (window.LGVoice) LGVoice.stop();
     var p = (location.hash.replace(/^#\/?/, '') || '').split('/');
     $$('.topnav a').forEach(function (a) { if (a.dataset.nav === (p[0] || 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     side(p[0] === 'c' ? p[1] : '');
@@ -395,7 +396,7 @@
     if (!it.t0) it.t0 = Date.now();
     var head = '<div class="qhead"><span>' + esc(ss.title) + ' · Question ' + (ss.i + 1) + ' of ' + ss.items.length + '</span>' + (ss.exam ? '<span class="timer" id="timer" role="timer" aria-live="off"></span>' : '<span class="muted small">' + esc(objName(c, q.obj)) + '</span>') + '</div>';
     var pbq = q.pbq ? '<span class="chip">Performance-based</span> ' : q.type === 'multi' ? '<span class="chip">Select all that apply</span> ' : '';
-    var speak = c.speak && window.speechSynthesis ? '<button type="button" class="btn small" id="say">Read aloud</button>' : '';
+    var speak = c.speak && (window.LGVoice || window.speechSynthesis) ? '<button type="button" class="btn small" id="say">Read aloud</button>' : '';
     var body = '<section class="card q"><p class="stem">' + pbq + esc(q.q) + '</p>' + speak + qHtml(it, !ss.exam && it.done) + '</section>';
     var foot = '';
     if (ss.exam) {
@@ -413,7 +414,12 @@
     var redraw = function (sel, keepFocus) { if (ss.exam) it.touched = answered(it); runQ(keepFocus ? '#' + (document.activeElement && document.activeElement.id) : sel); };
     if (!(it.done && !ss.exam)) bindQ(it, redraw);
     if (focusSel && $(focusSel)) $(focusSel).focus();
-    var sy = $('#say'); if (sy) sy.onclick = function () { var u = new SpeechSynthesisUtterance((q.say || q.q) + (c.speakChoices && it.v.choices ? '. ' + it.v.choices.map(function (t, i) { return String.fromCharCode(65 + i) + ': ' + t; }).join('. ') : '')); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+    var sy = $('#say'); if (sy) sy.onclick = function () {
+      // The recorded voice reads each part as its own line (shared/voice.js); the device's voice is the backup.
+      var lines = [q.say || q.q]; if (c.speakChoices && it.v.choices) it.v.choices.forEach(function (t, i) { lines.push(String.fromCharCode(65 + i)); if (/[\p{L}\p{N}]/u.test(t)) lines.push(t); }); // a choice that is only a picture is not read
+      var device = function () { if (!window.speechSynthesis) return; var u = new SpeechSynthesisUtterance(lines.join('. ')); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+      if (window.LGVoice && lines.every(LGVoice.has)) LGVoice.play(lines, { gap: 380, fail: device }); else device();
+    };
     var g = $('#guess'); if (g) g.onchange = function () { it.guessed = g.checked; };
     var ck = $('#checkA'); if (ck) ck.onclick = function () {
       it.ok = S.grade(it.v, it.resp); it.done = true;
