@@ -490,6 +490,8 @@
     out.drives = union(a.drives, b.drives).slice(-120);
     out.races = union(a.races, b.races);
     out.checkups = union(a.checkups, b.checkups);
+    if (a.cruise || b.cruise) { const x = a.cruise || {}, y = b.cruise || {};   // Cruise Town: most trips, every lug nut found on any device
+      out.cruise = { trips: Math.max(x.trips || 0, y.trips || 0), jobs: Math.max(x.jobs || 0, y.jobs || 0), found: Array.from(new Set([...(x.found || []), ...(y.found || [])])), last: [x.last, y.last].filter(Boolean).sort().pop() || null }; }
     if (a.quests || b.quests) out.quests = union(a.quests, b.quests).slice(-120);
     out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
     // Trophy Room: stickers already celebrated, and proud moments sent to grown-ups (js/trophies.js).

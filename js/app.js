@@ -262,6 +262,7 @@
         save();
         return { stars };
       },
+      saved() { M.touch(state); save(); },   // Cruise Town progress (js/cruise.js)
       done(sum) {
         const today = M.dayKey();
         state.quests = (state.quests || []).concat([Object.assign({ t: Date.now(), date: today, secs: Math.round((Date.now() - quest.t) / 1000) }, sum)]).slice(-120);

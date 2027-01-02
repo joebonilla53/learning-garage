@@ -54,6 +54,7 @@ add(await page.evaluate(() => {
   Object.values(LGCars.PRESETS).forEach(x => { say(x[1] + '!'); });
   LGCars.SHOP.forEach(s => { say(s.label); s.list.forEach && s.list.forEach(v => { say(s.name(v) + '!'); }); if (!s.list.forEach) Object.values(s.list).forEach(v => { say(s.name(v) + '!'); }); });
   if (window.LGRacer) Object.values(LGRacer.QUESTS).forEach(x => { say(x.title + '. ' + x.blurb); say(x.title + '!'); });
+  if (window.LGCruise) LGCruise.lines().forEach(say);
   M.allItems(LG_SKILL['words.spell'] || LG_SKILL['words.sight']).forEach(w => { say('Spell ' + w + '!'); say(w + '.'); say(w + '!'); say('What sound does ' + w + ' start with?'); say('What sound does ' + w + ' end with?'); say('What sound is in the middle of ' + w + '?'); say('Say it slowly: ' + w + '.'); say(w.split('').join(', ') + '.'); });
   for (let i = 0; i < 26; i++) { const l = String.fromCharCode(65 + i); say(l); say('That is ' + l + '.'); say('That is ' + l.toLowerCase() + '.'); }
   S.ORDER.forEach(id => S.get(id).pages.forEach(pg => { say(pg.text); say(pg.act.prompt); say('Good try! Listen again: ' + pg.act.prompt); say(pg.act.done); (pg.act.items || []).forEach(x => say(x[1])); (pg.act.options || []).forEach(x => say(x[1])); }));

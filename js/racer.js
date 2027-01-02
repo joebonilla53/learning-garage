@@ -187,6 +187,9 @@
   const ME = (document.currentScript && document.currentScript.src) || location.href;
   function canGL() { if (window.LG_RACE_2D) return false; try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; } }
   let r3mod = null;
+  // The live 3D model of a car spec: file, paint, look, neon (also used by Cruise Town, js/cruise.js).
+  function carId(spec) { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe;
+    return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; }
   let game = null, raf = 0, lastT = 0, imgs = {};
 
   function spriteFor(spec) {
@@ -275,11 +278,14 @@
   }
 
   // ---------- Screens inside #racer ----------
-  function open(h) {
+  function grab(h) {
     host = h;
     el = { root: $('#racer'), pick: $('#rPick'), race: $('#rRace'), cars: $('#rCars'), quests: $('#rQuests'), go: $('#rGo'), hud: $('#rHud'),
       card: $('#rCard'), slots: $('#rSlots'), place: $('#rPlace'), count: $('#rCount'), done: $('#rDone'), tip: $('#rTip'), pop: $('#rPop') };
     cvs = $('#rCanvas'); ctx = cvs.getContext('2d');
+  }
+  function open(h) {
+    grab(h);
     stop();
     const state = host.state(), cars = ownedCars(state), quests = questChoices(state);
     let car = cars.find(c => c.id !== 'ride' && C.PRESETS[c.id] && JSON.stringify(C.PRESETS[c.id][0]) === JSON.stringify(state.ride)) || cars[0], quest = quests[0];
@@ -297,6 +303,8 @@
     drawCars(); drawQuests();
     el.go.disabled = !quests.length;
     el.go.onclick = () => { if (quest) start(car, quest); };
+    // Cruise Town needs live 3D; without it the button stays away and the races work as before.
+    const cb = $('#rCruise'); if (cb) { cb.hidden = !(window.LGCruise && canGL()); cb.onclick = () => window.LGCruise.start(host, car); }
     host.speak('Pick your car and your quest!');
     cars.forEach(c => loadImg(spriteFor(c.spec)));
   }
@@ -323,9 +331,8 @@
       el.go.classList.add('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Loading cars…');
       try {
         r3mod = r3mod || await import(new URL('race3d.js', ME).href);
-        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; };
         r3 = await r3mod.create({ canvas: $('#rGL'), world, W: WORLDS[world], segs, SEG, S: buildSprites.cache[world], L: buildLayers.cache[world],
-          cars: [id(car.spec), ...rivals.map(r => Object.assign(id(r.spec), { neon: null }))], base: new URL('../', ME).href,
+          cars: [carId(car.spec), ...rivals.map(r => Object.assign(carId(r.spec), { neon: null }))], base: new URL('../', ME).href,
           playerZ: () => PLAYER_Z, lanes: LANES, startZ: (Math.floor(PLAYER_Z / SEG) + 5) * SEG });
         if (mine !== run) { r3.dispose(); return; }
         r3.resize(W, H);
@@ -676,6 +683,7 @@
   }
 
   function stop() {
+    if (window.LGCruise) window.LGCruise.stop();
     run++; if (el.go) { el.go.disabled = false; el.go.classList.remove('loading'); const l = el.go.querySelector('.lbl'); if (l && l.textContent === 'Loading cars…') l.textContent = 'Race!'; }
     if (game) { clearTimeout(game.cd); }
     cancelAnimationFrame(raf); engine(false);
@@ -720,5 +728,7 @@
     step: (sec, draw = true) => { debug.hold = true; for (let k = 0; k < sec * 30 && game; k++) { if (game.phase === 'count') { clearTimeout(game.cd); game.phase = 'race'; el.count.hidden = true; nextGate(true); } update(1 / 30); } if (game && draw) paint(performance.now() / 1000); },
     start
   };
-  window.LGRacer = { open, stop, QUESTS, ownedCars, questChoices, spriteFor, debug };
+  // Arriving at the Night Strip in Cruise Town: straight to the starting line with the same car.
+  function raceNow(h, car) { grab(h); const q = questChoices(host.state())[0]; if (q) start(car, q); else open(h); }
+  window.LGRacer = { open, stop, raceNow, carId, sound: engine, tune: engineTune, QUESTS, ownedCars, questChoices, spriteFor, debug };
 })();
