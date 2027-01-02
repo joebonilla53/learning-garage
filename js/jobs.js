@@ -153,7 +153,7 @@
       const cards = shuffle(right.map(w => ({ key: w, html: pic(G.PIC[w]), name: w, bin: 'truck' })).concat(wrong.map(w => ({ key: w, html: pic(G.PIC[w]), name: w, bin: null }))));
       return { engine: 'sort', cards, bins: [{ key: 'truck', html: pic('🚜'), label: 'Starts like ' + keyWord }],
         say: 'Load the farm truck with things that start like ' + keyWord + '. ' + keyWord + '.',
-        prompt: 'Starts like “' + keyWord + '”', praise: right.join(' and ') + ' start the same!', hint: 'Say each word. Listen to the very first sound.' };
+        prompt: 'Starts like “' + keyWord + '”', praise: right.join(', ') + '. They start the same!', hint: 'Say each word. Listen to the very first sound.' };
     } },
     'farm.eggs': { skill: 'numbers.add', accepts: () => true, make(item) {
       let [a, b] = item.split('+').map(Number); if (Math.random() < 0.5) [a, b] = [b, a];

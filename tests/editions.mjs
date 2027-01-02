@@ -51,7 +51,7 @@ async function axe(page) {
   await page.goto(base + 'index.html'); await settle(page);
   check('neutral is the default edition', await page.evaluate(() => document.documentElement.dataset.edition === 'neutral' && LGEdition.id() === 'neutral' && !LGEdition.chosen()));
   check('neutral: kid home unchanged (title, no tagline)', (await page.textContent('#homeTitle')) === 'Learning Garage' && await page.isHidden('#homeTagline'));
-  check('neutral: grown-up screens use the brand linen palette', (await cssVar(page, '--ed-bg')) === '#f6f1e7' && (await cssVar(page, '--ed-primary')) === '#1e2a44');
+  check('neutral: grown-up screens use the clean School palette', (await cssVar(page, '--ed-bg')) === '#f7f8f9' && (await cssVar(page, '--ed-primary')) === '#0f4c5c');
   check('neutral: no script errors', page.errors.length === 0, page.errors.join(' | '));
   await ctx.close();
 }
@@ -76,7 +76,7 @@ async function axe(page) {
   check('parents: verse can be turned off', !(await page.$('.verse')));
   await page.goto(base + 'parents/index.html#/account'); await settle(page);
   await page.click('#edcard button[data-edition="neutral"]'); await settle(page);
-  check('parents: switching back to neutral gives the linen palette', (await cssVar(page, '--bg')) === '#f6f1e7' && await page.evaluate(() => document.documentElement.dataset.edition === 'neutral'));
+  check('parents: switching back to neutral gives the clean palette', (await cssVar(page, '--bg')) === '#f7f8f9' && await page.evaluate(() => document.documentElement.dataset.edition === 'neutral'));
   check('parents: no script errors', page.errors.length === 0, page.errors.join(' | '));
   await ctx.close();
 }

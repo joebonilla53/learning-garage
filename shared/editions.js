@@ -23,23 +23,24 @@
   // fallbacks keep the look close without loading anything from the web.
   var DISPLAY = 'Fraunces, "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif';
   var UI = 'Lexend, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+  var CLEAN = 'Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
   var EDITIONS = {
     neutral: {
-      id: 'neutral', label: 'Classic', blurb: 'Warm linen, chapel navy and lamplight gold. The standard Learning Garage look.',
+      id: 'neutral', label: 'Classic', blurb: 'Clean white with a teal accent. The standard Learning Garage look, the same as School.',
       brand: 'Learning Garage', tagline: '', verse: false, copy: {},
-      // Brand guide, light: linen ground, navy ink, gold as a fill, darker gold for text.
+      // The School look (school/school.css): white, ink text, one teal accent.
       vars: {
-        parents: { '--bg': '#f6f1e7', '--card': '#fbf8f2', '--ink': '#1e2a44', '--ink-2': '#3d4559', '--ink-3': '#5b5e66', '--line': '#e2d9c7', '--line-strong': '#b9ad96',
-                   '--navy': '#1e2a44', '--primary': '#1e2a44', '--primary-ink': '#fff', '--primary-hover': '#2c3c5e', '--primary-soft': '#ece4d3', '--learn': '#1e2a44',
-                   '--gold': '#c9a24a', '--gold-ink': '#8a6420', '--topbar-ink': '#f6f1e7', '--topbar-accent': '#e7cf95',
-                   '--font': UI, '--font-display': DISPLAY },
-        kid:     { '--ed-bg': '#f6f1e7', '--ed-card': '#fbf8f2', '--ed-ink': '#1e2a44', '--ed-muted': '#5b5e66', '--ed-line': '#e2d9c7', '--ed-primary': '#1e2a44',
-                   '--ed-primary-ink': '#fff', '--ed-soft': '#ece4d3', '--ed-gold': '#c9a24a', '--ed-gold-ink': '#8a6420', '--ed-head': '#1e2a44', '--ed-head-muted': '#5b5e66' }
+        parents: { '--bg': '#f7f8f9', '--card': '#fff', '--ink': '#111827', '--ink-2': '#374151', '--ink-3': '#5b6472', '--line': '#dfe3e8', '--line-strong': '#8a93a3',
+                   '--navy': '#fff', '--primary': '#0f4c5c', '--primary-ink': '#fff', '--primary-hover': '#0b6e7f', '--primary-soft': '#eaf4f5', '--learn': '#0f4c5c',
+                   '--gold': '#dfe3e8', '--gold-ink': '#0b6e7f', '--topbar-ink': '#111827', '--topbar-accent': '#0b6e7f',
+                   '--font': CLEAN, '--font-display': CLEAN },
+        kid:     { '--ed-bg': '#f7f8f9', '--ed-card': '#fff', '--ed-ink': '#111827', '--ed-muted': '#5b6472', '--ed-line': '#dfe3e8', '--ed-primary': '#0f4c5c',
+                   '--ed-primary-ink': '#fff', '--ed-soft': '#eaf4f5', '--ed-gold': '#0b6e7f', '--ed-gold-ink': '#0b6e7f', '--ed-head': '#111827', '--ed-head-muted': '#5b6472' }
       },
       welcome: null // null keeps the parent site's built-in landing copy
     },
     faith: {
-      id: 'faith', label: 'Lamplight (faith)', blurb: 'Warm linen, chapel navy and lamplight gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
+      id: 'faith', label: 'Lamplight (faith)', blurb: 'Chapel navy and lamplight gold, gentle words of encouragement, and an optional daily verse for grown-ups.',
       brand: 'Learning Garage', tagline: 'Growing in wisdom, one small step at a time.', verse: true, bibleStories: true,
       // Brand guide, dark: navy ground, linen text, one gold for fill and text.
       vars: {

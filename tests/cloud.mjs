@@ -169,7 +169,7 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   const as = (uid, email) => page.evaluate(([uid, email]) => { window.__fakeGoogleUser = { uid, email, displayName: uid }; return LGCloud.signOut().then(() => LGCloud.signInWithGoogle()); }, [uid, email]);
 
   await as('dad', 'dad@example.com');
-  const kid = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Luisito', theme: 'cars' }));
+  const kid = await page.evaluate(() => LGCloud.saveChild({ display_name: 'Theo', theme: 'cars' }));
   await page.evaluate(id => LGCloud.pushProgress(id, { day: { date: '2026-12-07', minutes: 14, stars: 8, sessions: 1, skills: {} } }), kid.id);
   check('family: a bad email is refused', await page.evaluate(() => LGCloud.inviteParent('not-an-email').then(() => 'ok', e => e.code)) === 'bad_email');
   await page.evaluate(() => LGCloud.inviteParent('Mom@Example.com'));
@@ -185,7 +185,7 @@ const cloudSrc = await readFile(join(root, 'shared/cloud.js'), 'utf8');
   await as('mom', 'mom@example.com');
   const momKids = await page.evaluate(() => LGCloud.listChildren());
   const momDays = await page.evaluate(id => LGCloud.getDailyActivity(id), kid.id);
-  check('family: the invited parent signs in with Google and sees the same child and progress', momKids.length === 1 && momKids[0].display_name === 'Luisito' && momDays[0].minutes === 14);
+  check('family: the invited parent signs in with Google and sees the same child and progress', momKids.length === 1 && momKids[0].display_name === 'Theo' && momDays[0].minutes === 14);
   check('family: the used invite is cleared', !(await fakeDb(page)).docs['invites/mom@example.com']);
   f = await page.evaluate(() => LGCloud.getFamily());
   check('family: the second parent is shown as sharing the owner\'s family', !f.owner && f.ownerEmail === 'dad@example.com' && f.invites.length === 0 && f.parents.some(p => p.you && p.email === 'mom@example.com'));
@@ -318,13 +318,13 @@ for (const where of ['ios', 'android', 'web']) {
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await useFakeFirebase(page, { base });
   await page.goto(base + 'index.html');
-  // The old tablet: Luisito played, bought a part and earned a reward; it all went to the parent account.
+  // The old tablet: Theo played, bought a part and earned a reward; it all went to the parent account.
   const kidId = await page.evaluate(async () => {
     await LGCloud.signInWithGoogle();
-    const p = LGModel.freshProfile('Luisito', 'street');
+    const p = LGModel.freshProfile('Theo', 'street');
     p.stars = 140; p.spent = 300; p.owned = ['wheel:mesh']; p.ride = { wheel: 'mesh' }; p.earned = [{ at: 100, given: 0 }];
     LGModel.skillState(p, 'letters.names').items.A = { s: 105, c: 89, b: 1, d: '2026-12-08', due: '', h: '1' };
-    const k = await LGCloud.saveChild({ display_name: 'Luisito', theme: 'street', progress: p });
+    const k = await LGCloud.saveChild({ display_name: 'Theo', theme: 'street', progress: p });
     return k.id;
   });
   // The new tablet: empty storage, still signed in (or signs in on the parent website in the same browser).
@@ -332,13 +332,13 @@ for (const where of ['ios', 'android', 'web']) {
   await page.reload();
   await page.waitForFunction(() => window.state && window.state.cloudId, null, { timeout: 8000 }).catch(() => {});
   const got = await page.evaluate(() => ({ id: state.cloudId, name: state.name, stars: state.stars, cash: LGModel.cash(state), owned: state.owned, ride: state.ride, earned: (state.earned || []).length, answers: LGModel.answers(state) }));
-  check('SYNC-01 a fresh tablet signed in to the account finds the child and restores progress', got.id === kidId && got.name === 'Luisito' && got.answers === 105, JSON.stringify(got));
+  check('SYNC-01 a fresh tablet signed in to the account finds the child and restores progress', got.id === kidId && got.name === 'Theo' && got.answers === 105, JSON.stringify(got));
   check('SYNC-01 stars, shop cash, car parts and rewards come back too', got.stars === 140 && got.owned.includes('wheel:mesh') && got.ride.wheel === 'mesh' && got.earned === 1 && got.cash === 140 * 100 + 1000 - 300);
-  // Started over on a tablet that wasn't signed in, made a new "Luisito" and played a bit; then a grown-up signs in.
+  // Started over on a tablet that wasn't signed in, made a new "Theo" and played a bit; then a grown-up signs in.
   await page.evaluate(() => { Object.keys(localStorage).filter(k => k !== '__fakeFb').forEach(k => localStorage.removeItem(k)); });
   await page.reload();
   const dup = await page.evaluate(async () => {
-    LGApp.updateProfile({ name: 'luisito ' });
+    LGApp.updateProfile({ name: 'theo ' });
     LGModel.skillState(state, 'numbers.count').items['3'] = { s: 4, c: 4, b: 1, d: '2026-12-09', due: '', h: '1' };
     state.stars = 2; LGApp.save();
     const before = state.cloudId || null;
@@ -349,19 +349,19 @@ for (const where of ['ios', 'android', 'web']) {
   });
   check('SYNC-02 signing in on a tablet that started over links to the child on the account and keeps both copies of play', dup.before === null && dup.id === kidId && dup.answers === 109 && dup.stars === 140 && dup.kids === 1, JSON.stringify(dup));
   // Not signed in, or a different name: nothing is guessed.
-  const none = await page.evaluate(() => LGModel.pickCloudChild([{ id: 'a', display_name: 'Maya' }, { id: 'b', display_name: 'Luisito' }], LGModel.freshProfile('', 'cars')));
-  const two = await page.evaluate(() => { const big = LGModel.freshProfile('Luisito'); LGModel.skillState(big, 'letters.names').items.A = { s: 9, c: 9 };
-    return LGModel.pickCloudChild([{ id: 'empty', display_name: 'Luisito', progress: {} }, { id: 'real', display_name: 'LUISITO', progress: big }], LGModel.freshProfile('Luisito')); });
+  const none = await page.evaluate(() => LGModel.pickCloudChild([{ id: 'a', display_name: 'Maya' }, { id: 'b', display_name: 'Theo' }], LGModel.freshProfile('', 'cars')));
+  const two = await page.evaluate(() => { const big = LGModel.freshProfile('Theo'); LGModel.skillState(big, 'letters.names').items.A = { s: 9, c: 9 };
+    return LGModel.pickCloudChild([{ id: 'empty', display_name: 'Theo', progress: {} }, { id: 'real', display_name: 'THEO', progress: big }], LGModel.freshProfile('Theo')); });
   check('SYNC-03 an unnamed tablet with two different children on the account asks instead of guessing', none === null);
   check('SYNC-03 two account profiles with the same name: the one with progress wins, the other is merged in', two.child.id === 'real' && two.also[0].id === 'empty');
-  // Players screen: the child taps their own name (saved on the account) and carries on (SYNC-04).
+  // Profiles screen: the child taps their own name (saved on the account) and carries on (SYNC-04).
   await page.evaluate(() => { Object.keys(localStorage).filter(k => k !== '__fakeFb').forEach(k => localStorage.removeItem(k)); });
   await page.reload();
   await page.evaluate(async () => { LGApp.updateProfile({ name: 'Maya' }); await LGCloud.signInWithGoogle(); await LGApp.autoLink(); });
   await page.evaluate(() => document.querySelector('[data-go="profiles"]') ? document.querySelector('[data-go="profiles"]').click() : null);
   const tapped = await page.waitForSelector('#profileList .saved', { timeout: 8000 }).then(async b => { await b.click();
     await page.waitForFunction(() => state.cloudId, null, { timeout: 8000 }); return page.evaluate(() => ({ id: state.cloudId, name: state.name, answers: LGModel.answers(state), kids: Object.keys(LGApp.store.profiles).length })); }, e => ({ err: e.message }));
-  check('SYNC-04 the Players screen shows the child saved on the account; tapping it resumes their progress', tapped.id === kidId && tapped.name === 'Luisito' && tapped.answers >= 105 && tapped.kids === 2, JSON.stringify(tapped));
+  check('SYNC-04 the Profiles screen shows the child saved on the account; tapping it resumes their progress', tapped.id === kidId && tapped.name === 'Theo' && tapped.answers >= 105 && tapped.kids === 2, JSON.stringify(tapped));
   check('SYNC no script errors', errors.length === 0, errors.join(' | '));
   await ctx.close();
 }
@@ -376,10 +376,10 @@ for (const where of ['ios', 'android', 'web']) {
   const DAY = 86400000;
   const kidId = await kid.evaluate(async (DAY) => {
     await LGCloud.signInWithGoogle();
-    const p = LGModel.freshProfile('Luisito', 'cars');
+    const p = LGModel.freshProfile('Theo', 'cars');
     p.stars = 342; p.garage = ['cars:🚗', 'cars:🚕'];
     p.earned = [{ at: 100, prize: 'Hot Wheels car', t: Date.now() - 9 * DAY, given: Date.now() - 8 * DAY }, { at: 200, prize: 'Sticker pack', t: Date.now() - 5 * DAY, given: 0 }, { at: 300, prize: 'Ice cream trip', t: Date.now() - DAY, given: 0 }];
-    const k = await LGCloud.saveChild({ display_name: 'Luisito', theme: 'cars', progress: p });
+    const k = await LGCloud.saveChild({ display_name: 'Theo', theme: 'cars', progress: p });
     return k.id;
   }, DAY);
   await kid.evaluate(async () => { await LGApp.autoLink(); });

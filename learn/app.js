@@ -41,6 +41,7 @@
       var r = S.readiness(c, s);
       if (!s.t || (c.kind === 'texas' && !r.seen)) return; // the skills check alone is not lesson work
       sum[c.id] = { title: c.title, code: c.code, grade: c.gradeOrder, score: r.score, pass: c.scale.pass, max: c.scale.max, band: r.band, seen: r.seen, total: r.total, at: s.t,
+        tests: SCHOOL ? s.exams.slice(-3).map(function (e) { var f = c.forms.filter(function (x) { return x.id === e.form; })[0]; return { name: f ? f.name : 'Test', at: e.at, score: e.score, right: e.right, n: e.n, trust: e.trust || null }; }) : undefined,
         subjects: units(c) ? units(c).map(function (u) { var x = S.readiness(c, s, u.domains, u.scale); return { name: u.short || u.name, score: x.score, band: x.band }; }) : null };
     });
     if (window.LGTexas) {
@@ -118,9 +119,21 @@
     exam: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/>',
     plan: '<rect x="3" y="5" width="18" height="16" rx="1.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     essay: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
-    ref: '<path d="M18 4H6l6 8-6 8h12"/>'
+    ref: '<path d="M18 4H6l6 8-6 8h12"/>',
+    home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+    check: '<rect x="5" y="4" width="14" height="17" rx="1.5"/><path d="M9 4V3h6v1M8.5 13l2.5 2.5 4.5-5"/>',
+    report: '<path d="M4 20h16M7 16v-5M12 16V6M17 16v-8"/>',
+    ela: '<path d="M12 6c-2-1.6-5-2-9-2v14c4 0 7 .4 9 2 2-1.6 5-2 9-2V4c-4 0-7 .4-9 2zM12 6v14"/>',
+    math: '<path d="M4 8h7M7.5 4.5v7M14 8h6M5 14.5l5 5M10 14.5l-5 5M14 15.5h6M14 19h6"/>',
+    sci: '<path d="M9 3h6M10 3v6l-5.5 9a2 2 0 001.7 3h11.6a2 2 0 001.7-3L14 9V3M7.5 15h9"/>',
+    soc: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3.5 6 3.5 9s-.5 6-3.5 9c-3-3-3.5-6-3.5-9S9 6 12 3z"/>',
+    tx13: '<path d="M12 3l2.6 5.8 6.4.7-4.8 4.2 1.4 6.3-5.6-3.3L6.400 20l1.4-6.3L3 9.5l6.4-.7z"/>'
   };
-  function icon(id, cls) { return '<svg class="' + (cls || 'i') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (IC[id] || IC.course) + '</svg>'; }
+  function icon(id, cls) {
+    var g = SCHOOL && !IC[id] && S.get(id); // a grade shows its number
+    if (g) return '<span class="gnum ' + (cls || 'i') + '" aria-hidden="true">' + (id === 'prek' ? 'PK' : id === 'k' ? 'K' : id.slice(1)) + '</span>';
+    return '<svg class="' + (cls || 'i') + '" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (IC[id] || IC.course) + '</svg>';
+  }
 
   // ---------- Bits ----------
   var BAND = SCHOOL ? { ready: ['Mastered', 'good'], close: ['Almost there', 'warn'], build: ['Keep practicing', 'bad'] }
@@ -150,8 +163,10 @@
   }
   function side(cur) {
     var el = $('#side'); if (!el) return;
-    var groups = courseGroups();
-    var site = '<nav class="mnav" aria-label="Site"><ul>' + $$('.topnav a').map(function (a) { return '<li><a href="' + esc(a.href) + '"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + esc(a.textContent) + '</a></li>'; }).join('') + '</ul></nav>';
+    if (SITE.chrome) SITE.chrome();
+    var own = SITE.side && SITE.side(cur), groups = courseGroups();
+    var site = '<nav class="mnav" aria-label="Site"><ul>' + $$('.topnav a:not([hidden])').map(function (a) { return '<li><a href="' + esc(a.href) + '"' + (a.getAttribute('aria-current') ? ' aria-current="page"' : '') + '>' + esc(a.textContent) + '</a></li>'; }).join('') + '</ul></nav>';
+    if (own) { el.innerHTML = site + own; return; }
     el.innerHTML = site + '<nav aria-label="Courses">' + groups.filter(function (g) { return !g.other || g.list.some(function (c) { return c.id === cur; }); }).map(function (g) {
       return '<p class="sidegroup">' + esc(g.name) + '</p><ul>' + g.list.map(function (c) {
         var s = state(c.id), r = s.t ? S.readiness(c, s) : null; if (r && c.kind === 'texas' && !r.seen) r = null;
@@ -174,6 +189,8 @@
   // ---------- Router ----------
   var session = null; // the questions being answered right now (study or exam)
   function render() {
+    if (window.LGFocus) LGFocus.stop();
+    if (window.LGVoice) LGVoice.stop();
     var p = (location.hash.replace(/^#\/?/, '') || '').split('/');
     $$('.topnav a').forEach(function (a) { if (a.dataset.nav === (p[0] || 'home')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     side(p[0] === 'c' ? p[1] : '');
@@ -202,23 +219,25 @@
 
   // ---------- Home ----------
   function home() {
-    var card = function (c) {
+    if (SITE.home && SITE.home()) return;
+    if (L) { if (!SITE.homeTop) return; paint(SITE.homeTop() + '<h2 class="sec">Pick a grade</h2>' + courseList(), 'Home'); SITE.homeWire(); return; }
+    homeList();
+  }
+  function courseCard(c) {
       var s = state(c.id), r = S.readiness(c, s), started = !!s.t && (c.kind !== 'texas' || r.seen > 0);
       return '<a class="course" href="#/c/' + c.id + '"><div class="ico">' + icon(c.id) + '</div><div class="body"><h2>' + esc(c.title) + ' <span class="code">' + esc(c.code) + '</span></h2><p class="muted">' + esc(c.tagline) + '</p>' +
         (started ? '<div class="row">' + scoreLine(c, r) + chip(r.band) + '</div>' + bar(r.pct, 'Readiness ' + pct(r.pct)) + '<p class="small muted">' + r.seen + ' of ' + r.total + ' questions tried</p>' : '<p class="small start">Not started <span aria-hidden="true">·</span> <strong>' + (SCHOOL ? 'Open grade' : 'Open course') + '</strong></p>') + '</div></a>';
-    };
-    var groups = courseGroups();
-    var section = function (g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(card).join('') + '</div>'; };
-    var title = who() ? 'Your school' : SITE.homeTitle || 'My courses';
+  }
+  function courseSection(g) { return '<h2 class="h">' + esc(g.name) + '</h2><div class="courses">' + g.list.map(courseCard).join('') + '</div>'; }
+  function courseList() { return courseGroups().map(courseSection).join(''); }
+  function homeList() {
+    var title = 'My courses';
     var acct = !Cloud || !Cloud.enabled() ? '<p class="muted small">Progress is saved on this device.</p>'
-      : L && who() ? L.syncLine()
       : signedIn() ? '<p class="small">Signed in as <strong>' + esc((Cloud.session().user || {}).email || 'you') + '</strong>. Your study is backed up to your Google account and only you can see it.</p>'
       : '<p class="small">Progress is saved on this device. <button class="btn small" id="signin">Sign in with Google</button> to back it up and study on any device.</p>';
-    paint('<header class="pagehead"><h1>' + esc(title) + '</h1><p class="muted">' + esc(who() ? 'Your grade comes first, and the next level up is open too. Go as far as you like.' : SITE.homeIntro || 'Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.') + '</p></header>' + (SITE.homeTop ? SITE.homeTop() : '') + '<section class="acct">' + acct + '</section>' +
-      groups.filter(function (g) { return !g.other; }).map(section).join('') + (groups.some(function (g) { return g.other; }) ? '<details class="card others"><summary><strong>Other grades</strong></summary>' + groups.filter(function (g) { return g.other; }).map(section).join('') + '</details>' : ''), title);
-    if (SITE.homeWire) SITE.homeWire();
+    paint('<header class="pagehead"><h1>' + title + '</h1><p class="muted">Certification and exam prep: short lessons, explained practice questions, spaced review, timed practice exams, and a readiness score on the real exam scale.</p></header><section class="acct">' + acct + '</section>' + courseList(), title);
     var b = $('#signin');
-    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; if (L) L.refresh(); toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
+    if (b) b.onclick = function () { b.disabled = true; Cloud.signInWithGoogle().then(function () { metric('signin:learn'); pulled = {}; toast('Signed in'); render(); }, function (e) { b.disabled = false; toast(e && e.message || 'Sign-in failed'); }); };
   }
 
   // ---------- Course dashboard ----------
@@ -357,13 +376,27 @@
   }
 
   var timer = null;
+  // School tests from 3rd grade up run on the protected page (school/focus.js). A question left open is swapped for
+  // another on the same topic, or at least the same subject, when there is one left and nothing has been answered yet.
+  function guard(ss) {
+    LGFocus.start({ note: 'If you had not answered yet, the question has been swapped.', resume: function () { runQ(); }, away: function (ms) {
+      ss.left++; ss.away += Math.max(1, Math.round(ms / 1000));
+      var it = ss.items[ss.i], used = {}; ss.items.forEach(function (x) { used[x.v.q.id] = 1; });
+      var c = ss.c, topic = it.v.q.obj, free = c.questions.filter(function (x) { return !used[x.id] && c.objIndex[x.obj].domain === c.objIndex[topic].domain; });
+      var same = free.filter(function (x) { return x.obj === topic; }), other = !it.touched && S.shuffle(same.length ? same : free)[0];
+      ss.at += ms; if (other) { ss.items[ss.i] = { v: S.view(other), resp: null, touched: false, flag: it.flag }; ss.last = null; }
+    } });
+  }
+  function clock(ss, it) { var now = Date.now(); if (ss.last) ss.last.ms = (ss.last.ms || 0) + now - ss.at; ss.last = it; ss.at = now; }
   function runQ(focusSel) {
     var ss = session, c = ss.c, it = ss.items[ss.i], q = it.v.q;
+    if (ss.exam) clock(ss, it);
+    if (ss.guarded) guard(ss);
     initResp(it);
     if (!it.t0) it.t0 = Date.now();
     var head = '<div class="qhead"><span>' + esc(ss.title) + ' · Question ' + (ss.i + 1) + ' of ' + ss.items.length + '</span>' + (ss.exam ? '<span class="timer" id="timer" role="timer" aria-live="off"></span>' : '<span class="muted small">' + esc(objName(c, q.obj)) + '</span>') + '</div>';
     var pbq = q.pbq ? '<span class="chip">Performance-based</span> ' : q.type === 'multi' ? '<span class="chip">Select all that apply</span> ' : '';
-    var speak = c.speak && window.speechSynthesis ? '<button type="button" class="btn small" id="say">Read aloud</button>' : '';
+    var speak = c.speak && (window.LGVoice || window.speechSynthesis) ? '<button type="button" class="btn small" id="say">Read aloud</button>' : '';
     var body = '<section class="card q"><p class="stem">' + pbq + esc(q.q) + '</p>' + speak + qHtml(it, !ss.exam && it.done) + '</section>';
     var foot = '';
     if (ss.exam) {
@@ -377,11 +410,16 @@
         (it.ok ? '' : '<p><strong>Answer:</strong> ' + esc(S.rightText(q)) + '</p>') + '<p>' + esc(q.ex) + '</p><p class="small"><a href="#/c/' + c.id + '/lesson/' + q.obj + '">Read the lesson: ' + esc(objName(c, q.obj)) + '</a></p></section>' +
         '<div class="row"><button class="btn primary big" id="nextS">' + (ss.i < ss.items.length - 1 ? 'Next question →' : 'See results') + '</button><button class="btn ghost" id="quit">End session</button></div>';
     }
-    paint(head + body + foot, ss.exam ? 'Practice exam' : ss.title);
+    paint(head + body + foot, ss.exam ? (SCHOOL ? ss.title : 'Practice exam') : ss.title);
     var redraw = function (sel, keepFocus) { if (ss.exam) it.touched = answered(it); runQ(keepFocus ? '#' + (document.activeElement && document.activeElement.id) : sel); };
     if (!(it.done && !ss.exam)) bindQ(it, redraw);
     if (focusSel && $(focusSel)) $(focusSel).focus();
-    var sy = $('#say'); if (sy) sy.onclick = function () { var u = new SpeechSynthesisUtterance((q.say || q.q) + (c.speakChoices && it.v.choices ? '. ' + it.v.choices.map(function (t, i) { return String.fromCharCode(65 + i) + ': ' + t; }).join('. ') : '')); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+    var sy = $('#say'); if (sy) sy.onclick = function () {
+      // The recorded voice reads each part as its own line (shared/voice.js); the device's voice is the backup.
+      var lines = [q.say || q.q]; if (c.speakChoices && it.v.choices) it.v.choices.forEach(function (t, i) { lines.push(String.fromCharCode(65 + i)); if (/[\p{L}\p{N}]/u.test(t)) lines.push(t); }); // a choice that is only a picture is not read
+      var device = function () { if (!window.speechSynthesis) return; var u = new SpeechSynthesisUtterance(lines.join('. ')); u.lang = 'en-US'; u.rate = 0.9; speechSynthesis.cancel(); speechSynthesis.speak(u); };
+      if (window.LGVoice && lines.every(LGVoice.has)) LGVoice.play(lines, { gap: 380, fail: device }); else device();
+    };
     var g = $('#guess'); if (g) g.onchange = function () { it.guessed = g.checked; };
     var ck = $('#checkA'); if (ck) ck.onclick = function () {
       it.ok = S.grade(it.v, it.resp); it.done = true;
@@ -407,7 +445,8 @@
       tick();
     }
   }
-  function confirmFinish(left, fl) { return window.confirm((left ? left + ' unanswered. ' : '') + (fl ? fl + ' flagged. ' : '') + 'Finish the ' + EXAM_WORD + ' now?'); }
+  function confirmFinish(left, fl) { return quietly((left ? left + ' unanswered. ' : '') + (fl ? fl + ' flagged. ' : '') + 'Finish the ' + EXAM_WORD + ' now?'); }
+  function quietly(text) { var ask = function () { return window.confirm(text); }; return window.LGFocus ? LGFocus.quietly(ask) : ask(); }
   document.addEventListener('keydown', function (e) {
     if (!session || !/\/(run)$/.test(location.hash) || e.target.matches('input, select, textarea')) return;
     var it = session.items[session.i];
@@ -432,10 +471,12 @@
       : '<h1>Practice exam</h1><p>Like test day: a timer, no feedback until you finish, and you can flag questions to come back to. Results are broken down by domain.</p>') +
       c.forms.map(function (f) { var pool = c.questions.filter(function (q) { return !f.domains || f.domains.indexOf(c.objIndex[q.obj].domain) >= 0; }).length; return '<section class="card"><h2>' + esc(f.name) + '</h2><p class="muted">' + esc(f.note) + '</p><p class="small">' + Math.min(f.count, pool) + ' questions · ' + (f.minutes ? f.minutes + ' minutes' : 'no time limit') + '</p><button class="btn primary" data-form="' + f.id + '">Start</button></section>'; }).join(''), 'Practice exam');
     $$('[data-form]').forEach(function (b) { b.onclick = function () {
-      var f = c.forms.filter(function (x) { return x.id === b.dataset.form; })[0], qs = S.exam(c, f);
-      session = { c: c, title: f.name, form: f, exam: true, i: 0, deadline: f.minutes ? Date.now() + f.minutes * 60e3 : 0, items: qs.map(function (q) { return { v: S.view(q), resp: null, touched: false, flag: false }; }) };
+      var f = c.forms.filter(function (x) { return x.id === b.dataset.form; })[0], qs = S.exam(c, f), guarded = !!window.LGFocus && c.gradeOrder >= 4;
+      var start = function () { session = { guarded: guarded, left: 0, away: 0, at: Date.now(), last: null, c: c, title: f.name, form: f, exam: true, i: 0, deadline: f.minutes ? Date.now() + f.minutes * 60e3 : 0, items: qs.map(function (q) { return { v: S.view(q), resp: null, touched: false, flag: false }; }) };
       session.items.forEach(initResp);
-      go('#/c/' + c.id + '/exam/run');
+      go('#/c/' + c.id + '/exam/run'); };
+      if (!guarded) return start();
+      LGFocus.rules(window.LGApp, c.short + ': ' + f.name, qs.length + ' questions, ' + (f.minutes ? f.minutes + ' minutes.' : 'no time limit.'), '#/c/' + c.id, start);
     }; });
   }
   function tick() {
@@ -452,9 +493,11 @@
   function finishExam() {
     clearInterval(timer);
     var ss = session, c = ss.c, s = state(c.id);
+    clock(ss, null);
     var items = ss.items.map(function (x) { return { q: x.v.q, ok: x.touched || x.v.q.type === 'order' ? S.grade(x.v, x.resp) : false, resp: x.resp, v: x.v }; });
     var res = S.scoreExam(c, s, ss.form, items);
     metric('exam:' + c.id); if (res && res.score >= (res.pass || c.scale.pass)) metric('pass:' + c.id);
+    if (ss.guarded) { res.trust = { left: ss.left, away: ss.away, n: ss.items.length, fast: ss.items.filter(function (x) { return x.touched && LGTexas.tooFast({ q: x.v.q.q, choices: x.v.q.choices || [] }, (x.ms || 0) / 1000); }).length }; res.trust.flag = LGTexas.flagged(res.trust); }
     res.review = items.map(function (x) { return { id: x.q.id, ok: x.ok }; });
     save(c.id);
     session = null;
@@ -466,7 +509,7 @@
     var pass = e.score >= (e.pass || c.scale.pass), emax = e.max || c.scale.max, epass = e.pass || c.scale.pass;
     var doms = c.domains.filter(function (d) { return e.dom[d.id]; }).map(function (d) { var x = e.dom[d.id]; return '<li><span>' + esc(d.name) + '</span><span class="muted small">' + x[0] + '/' + x[1] + '</span>' + bar(x[0] / x[1]) + '</li>'; }).join('');
     var rev = (e.review || []).map(function (x) { var q = c.qIndex[x.id]; if (!q) return ''; return '<details class="rev ' + (x.ok ? 'good' : 'bad') + '"><summary>' + (x.ok ? '✓ ' : '✗ ') + esc(q.q.length > 120 ? q.q.slice(0, 120) + '…' : q.q) + '</summary><p><strong>Answer:</strong> ' + esc(S.rightText(q)) + '</p><p>' + esc(q.ex) + '</p><p class="small"><a href="#/c/' + c.id + '/lesson/' + q.obj + '">' + esc(objName(c, q.obj)) + '</a></p></details>'; }).join('');
-    paint(back(c) + '<h1>' + (SCHOOL ? 'Test results' : 'Exam results') + '</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + emax + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + epass + ')</span>' : '<span class="chip bad">below pass (' + epass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p><p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
+    paint(back(c) + '<h1>' + (SCHOOL ? 'Test results' : 'Exam results') + '</h1><section class="card"><p class="big">' + e.score + ' <span class="muted">/ ' + emax + '</span> ' + (pass ? '<span class="chip good">at or above pass (' + epass + ')</span>' : '<span class="chip bad">below pass (' + epass + ')</span>') + '</p><p>' + e.right + ' of ' + e.n + ' correct (' + pct(e.pct) + ').</p>' + (e.trust && SITE.trustLine ? '<p>' + SITE.trustLine(e.trust) + '</p>' : '') + '<p class="small muted">This is an estimate from our own questions, not an official score.</p></section>' +
       '<section class="card"><h2>By ' + (SCHOOL ? 'subject' : 'domain') + '</h2><ul class="list doms">' + doms + '</ul></section>' + (rev ? '<section class="card"><h2>Review every question</h2>' + rev + '</section>' : '') +
       '<div class="row"><a class="btn primary" href="#/c/' + c.id + '/review">Practice what I missed</a><a class="btn" href="#/c/' + c.id + '">Dashboard</a></div>', SCHOOL ? 'Test results' : 'Exam results');
     var rb = $('a[href$="/review"]'); if (rb) rb.onclick = function (ev) { ev.preventDefault(); var m = (e.review || []).filter(function (x) { return !x.ok; }).map(function (x) { return c.qIndex[x.id]; }).filter(Boolean); if (!m.length) return toast('You got them all right.'); startStudy(c, 'Exam mistakes', m); };
@@ -544,7 +587,7 @@
   }
 
   // For school/check.js and school/learners.js, which add their own pages to these screens.
-  window.LGApp = { state: state, save: save, pull: pull, paint: paint, esc: esc, go: go, toast: toast, metric: metric, bar: bar, render: render, back: '<a class="back" href="#/">← ' + (SCHOOL ? 'All grades' : 'My courses') + '</a>',
+  window.LGApp = { icon: icon, courseList: courseList, googleG: '<svg class="g" viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/><path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/></svg>', state: state, save: save, pull: pull, paint: paint, esc: esc, go: go, toast: toast, metric: metric, bar: bar, render: render, back: '<a class="back" href="#/">← ' + (SCHOOL ? 'All grades' : 'My courses') + '</a>',
     reset: function () { states = {}; pulled = {}; Object.keys(syncTimers).forEach(function (k) { clearTimeout(syncTimers[k]); }); session = null; writeSummary(); render(); },
     flush: function () { return Promise.all(Object.keys(syncTimers).map(function (k) { clearTimeout(syncTimers[k]); return states[k] && canSync() ? push(k) : null; })); } };
 
