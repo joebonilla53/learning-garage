@@ -1,0 +1,18 @@
+/* The front door for every age (docs/ACCOUNTS-AND-TESTS.md, ACC-13). Uses the School look. */
+.start .topbar { justify-content: space-between; }
+.start main { max-width: 1040px; margin: 0 auto; padding: 2.5rem 1.25rem 2rem; width: 100%; }
+.start main h1 { font-size: 2.1rem; margin-bottom: 1.5rem; }
+.start main h2 { font-size: 1.1rem; margin: 0 0 .75rem; }
+.start section { margin-bottom: 2.25rem; }
+.people { display: flex; flex-wrap: wrap; gap: .75rem; }
+.person { display: flex; align-items: center; gap: .75rem; min-width: 210px; padding: .75rem 1rem; background: #fff; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); text-decoration: none; text-align: left; font: inherit; cursor: pointer; }
+.person:hover, .stages a:hover { border-color: var(--primary); }
+.person .ava { width: 40px; height: 40px; font-size: 1.05rem; }
+.person strong { display: block; line-height: 1.3; }
+.stages { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: .75rem; }
+.stages li { display: flex; }
+.stages a { flex: 1; display: flex; flex-direction: column; gap: .35rem; padding: 1.25rem; background: #fff; border: 1px solid var(--line); border-radius: 10px; color: var(--ink-2); text-decoration: none; }
+.stages strong { color: var(--ink); font-size: 1.15rem; line-height: 1.3; }
+.stages .ages { color: var(--primary); font-weight: 650; font-size: .9rem; }
+.parentline { color: var(--ink-2); }
+@media (max-width: 560px) { .start main { padding-top: 1.5rem; } .start main h1 { font-size: 1.7rem; } .person { flex: 1 1 100%; } .stages { grid-template-columns: 1fr; } .stages a { padding: 1rem; } }

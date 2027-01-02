@@ -4,6 +4,11 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Learning Garage</title>
+<script>
+// A first visit to the plain web address opens the front door for all ages (start/). A device that already has a child's
+// progress, a link to index.html and the tablet apps go straight to the early learning app.
+(function () { try { if (/\/$/.test(location.pathname) && !window.Capacitor && !localStorage.getItem('learningGarage')) location.replace('start/'); } catch (e) {} })();
+</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#1a2a4a">
@@ -19,6 +24,7 @@
 <link rel="stylesheet" href="shared/editions.css">
 <link rel="stylesheet" href="css/jobs.css">
 <link rel="stylesheet" href="css/racer.css">
+<link rel="stylesheet" href="css/home.css">
 </head>
 <body data-theme="cars">
 
@@ -187,8 +193,9 @@
 <!-- WHO IS PLAYING -->
 <section id="profiles" class="screen">
   <div class="topbar"><button class="home-btn" data-go="home" aria-label="Home">🏠</button><span></span></div>
-  <h1>Who is playing?</h1>
+  <h1>Who is learning today?</h1>
   <div id="profileList"></div>
+  <a class="parent-link dark" href="start/index.html">School, 1st grade and up</a>
   <button class="parent-link dark" data-go="gate:children">Grown-ups: add, rename or remove a child</button>
 </section>
 
@@ -259,7 +266,7 @@
   <button data-go="trophies" data-for="trophies" id="navTrophies"><span class="ico" aria-hidden="true">🏅</span><span class="lbl">Trophies</span></button>
   <button data-go="garage" data-for="garage" id="navPrizes"><span class="ico" aria-hidden="true">🏆</span><span class="lbl">Prizes</span></button>
   <button data-go="shop" data-for="shop" id="navShop" hidden><span class="ico" aria-hidden="true">🔧</span><span class="lbl">Shop</span></button>
-  <button data-go="profiles" data-for="profiles"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Players</span></button>
+  <button data-go="profiles" data-for="profiles"><span class="ico" aria-hidden="true">👤</span><span class="lbl">Profiles</span></button>
   <button data-go="gate" data-for="gate" class="grown"><span class="ico" aria-hidden="true">🔒</span><span class="lbl">Grown-ups</span></button>
 </nav>
 
@@ -276,6 +283,8 @@
 <script src="js/cars.js"></script>
 <script src="js/model.js"></script>
 <script src="js/trophies.js"></script>
+<script src="voice/list.js"></script>
+<script src="shared/voice.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/games.js"></script>
 <script src="js/jobart.js" onerror="void 0"></script>

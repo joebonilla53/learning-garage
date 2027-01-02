@@ -61,8 +61,8 @@ async function axe(page) {
 {
   const { ctx, page } = await newPage();
   await page.goto(base + 'parents/index.html');
-  check('parent site: Share in the main menu and the footer', !!(await page.$('#topnav a[data-share]')) && !!(await page.$('.foot a[data-share]')));
-  await page.click('#topnav a[data-share]');
+  check('parent site: Share in the footer', !!(await page.$('.foot a[data-share]')));
+  await page.click('.foot a[data-share]');
   await page.waitForSelector('.lgshare');
   const link = await page.inputValue('#lgs-link');
   check('parent site: link points at the public parent site with a share tag', link === SITE + 'parents/?ref=share-copy', link);

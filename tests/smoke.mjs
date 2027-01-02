@@ -301,8 +301,8 @@ const navInfo = () => page.evaluate(() => {
     cur: (n.querySelector('[aria-current="page"]') || {}).dataset?.for, labels: bs.map(b => b.textContent.trim()) };
 });
 const onHome = await navInfo();
-check('kids\' menu: on home with Home, Play, Trophies, Players and Grown-ups, all 64px+ tall (NAV-04)', onHome.shown && onHome.n === 5 && onHome.minH >= 64 && onHome.cur === 'home'
-  && ['Home', 'Play', 'Players', 'Grown-ups'].every(l => onHome.labels.some(x => x.includes(l))), JSON.stringify(onHome));
+check('kids\' menu: on home with Home, Play, Trophies, Profiles and Grown-ups, all 64px+ tall (NAV-04)', onHome.shown && onHome.n === 5 && onHome.minH >= 64 && onHome.cur === 'home'
+  && ['Home', 'Play', 'Profiles', 'Grown-ups'].every(l => onHome.labels.some(x => x.includes(l))), JSON.stringify(onHome));
 await page.click('#kidnav [data-go="profiles"]');
 const onProfiles = await navInfo();
 await page.click('#kidnav [data-go="trophies"]');

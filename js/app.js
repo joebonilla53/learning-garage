@@ -52,7 +52,7 @@
     $$('.cashbox').forEach(e => { e.hidden = !t.tuneShop; });
     $('#driveLabel').textContent = t.drive;
     $('#homeTitle').textContent = state.name ? state.name + "'s " + t.place : (state.theme === 'cars' ? ed.brand : t.place);
-    $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'Player');
+    $('#profileChip').innerHTML = '<span>' + art(t.mascot) + '</span>' + esc(state.name || 'My profile');
     A.setRate(state.settings.rate || 0.85);
     A.setSound(state.settings.sound !== false);
     A.setCharacter(state.settings.voice || 'coach');
@@ -82,7 +82,7 @@
     $('#rest').hidden = !quietNow();
     show('home');
     if (showCheer()) return;
-    if (!silent) A.speak('Hi ' + kid() + '! What do you want to play?');
+    if (!silent) A.speak('Hi! What do you want to play?');
     sync();
   }
   // A cheer a grown-up sent from the parent website: shown and spoken once on the home screen, never mid-game.
@@ -91,7 +91,7 @@
     if (!c || quietNow()) return false;
     state.cheerSeen = c.t; M.touch(state); save(); sync();
     const from = String(c.from || 'A grown-up').slice(0, 24);
-    later(() => celebrate(c.emoji || '💌', from + ' says:', String(c.text).slice(0, 80), () => { if (document.body.dataset.screen === 'home') showCheer(); }), 300);
+    later(() => celebrate(c.emoji || '💌', from + ' says:', String(c.text).slice(0, 80), () => { if (document.body.dataset.screen === 'home') showCheer(); }, from + ' says: ' + String(c.text).slice(0, 80)), 300);
     return true;
   }
   // Pit Crew missions on the home screen: three chips; tap one to hear it, tap a strand mission to go play it.
@@ -228,7 +228,7 @@
     metric('play:drive'); session = { kind: 'drive', plan: buildDrive(), i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     window.DRIVE = session;
     A.sfx.vroom();
-    A.speak("Let's go, " + kid() + '!');
+    A.speak("Let's go!");
     show('play'); setRoad();
     later(nextQuestion, 1200);
   }
@@ -611,7 +611,7 @@
       prizes = M.addStars(state, 3);
       state.drives.push({ t: Date.now(), date: today, secs, n: s.n, c: s.c, skills: s.results });
       sub = '+' + (state.stars - s.stars) + ' ⭐';
-      A.speak('You made it, ' + kid() + '! Great job!');
+      A.speak('You made it! Great job!');
     } else if (s.kind === 'race') {
       const st = M.skillState(state, 'words.sight'), n = s.plan.length, pass = s.c >= Math.ceil(n * 0.8);
       state.races.push({ t: Date.now(), date: today, week: st.level, c: s.c, n, pass });
@@ -727,7 +727,7 @@
     metric('play:job'); metric('job:' + id);
     session = { kind: 'job', job: id, plan, i: 0, n: 0, c: 0, shown: {}, t: Date.now(), stars: state.stars, results: {} };
     A.sfx.vroom();
-    A.speak(job.blurb + " Let's go, " + kid() + '!');
+    A.speak(job.blurb + " Let's go!");
     show('play'); setRoad();
     later(nextQuestion, 3200);
   }
@@ -868,7 +868,7 @@
     $('#storyItems').className = 'sitems end';
     $('#storyItems').innerHTML = '<button class="btn green" data-again="' + s.id + '"><span class="ico">🔁</span> Again!</button><button class="btn" data-go="stories"><span class="ico">📚</span> More stories</button>';
     $('#storyDone').textContent = ''; $('#storyNext').hidden = true;
-    A.sfx.fanfare(); A.speak('The end! Great listening, ' + kid() + '!');
+    A.sfx.fanfare(); A.speak('The end! Great listening!');
   }
   (function wireStories() {
     $('#storyList').addEventListener('click', e => { const b = e.target.closest('[data-story]'); if (b) openStory(b.dataset.story); });
@@ -896,14 +896,14 @@
       setTimeout(() => s.remove(), 1100);
     }
   }
-  function celebrate(icon, title, sub, then) {
+  function celebrate(icon, title, sub, then, say) {
     const o = $('#celebrate');
     o.querySelector('.big').innerHTML = art(icon);
     o.querySelector('h2').textContent = title;
     o.querySelector('p').textContent = sub || '';
     o.hidden = false;
     A.sfx.fanfare();
-    A.speak(title + ' ' + (sub || ''));
+    A.speak(say || title);
     const close = () => { o.hidden = true; o.onclick = null; clearTimeout(t2); if (then) then(); };
     o.onclick = close;
     const t2 = setTimeout(close, 3500);
@@ -921,7 +921,7 @@
     const ok = $('#mOk');
     ok.disabled = true;
     A.sfx.fanfare(); setTimeout(() => A.sfx.fanfare(), 700); setTimeout(() => A.sfx.fanfare(), 1400);
-    A.speak('Wow, ' + kid() + '! ' + m.at + ' stars! You are a ' + badge[0] + '! You earned a prize: ' + m.prize + '! Go show a grown-up!');
+    A.speak('Wow! You are a ' + badge[0] + '! You earned a prize! Go show a grown-up!');
     const bits = ['⭐', '🎉', '✨', '🏆', '🎁', '🌟'].concat(t.tuneShop ? ['💵', t.mover] : [t.mover]);
     let waves = 0;
     const burst = () => {
@@ -940,7 +940,7 @@
     setTimeout(() => { ok.disabled = false; }, 2500); // no accidental skip
     ok.onclick = () => { o.hidden = true; ok.onclick = null; showMilestones(rest, then); };
   }
-  function prize(p, then) { celebrate(p[0], 'New prize!', 'You won a ' + p[1] + '!', then); }
+  function prize(p, then) { celebrate(p[0], 'New prize!', 'You won a ' + p[1] + '!', then, 'New prize! ' + p[1] + '!'); }
 
   // ---------- My collection ----------
   function openGarage() {
@@ -957,7 +957,7 @@
       b.onclick = () => {
         if (b.classList.contains('locked')) { A.speak('Keep playing to win this one!'); return; }
         b.classList.remove('zoom'); void b.offsetWidth; b.classList.add('zoom');
-        A.sfx.vroom(); A.speak(b.dataset.name);
+        A.sfx.vroom(); A.speak(b.dataset.name + '!');
       };
     });
     show('garage');
@@ -999,7 +999,7 @@
     $('#trDetail').hidden = true;
     $$('#trBook .stk').forEach(b => { b.onclick = () => stickerTap(b.dataset.stk, b); });
     $$('#trophies [data-say]').forEach(b => { b.onclick = () => { A.sfx.tap(); A.speak(b.dataset.say); }; });
-    $('#trHero').onclick = () => { A.sfx.tick(); A.speak('You have ' + state.stars + ' stars! ' + nx.left + ' more for ' + nx.prize + '!'); };
+    $('#trHero').onclick = () => { A.sfx.tick(); A.speak('Look at all your stars! Keep learning to earn your next prize!'); };
     $('#trShow').onclick = openProud;
     show('trophies');
     metric('trophies');
@@ -1008,7 +1008,7 @@
       const top = fresh[0], word = top.tier >= 2 ? MEDAL_WORD[top.tier] + ' medal' : 'new sticker';
       T.markSeen(state); M.touch(state); save(); sync();
       A.sfx.sparkle();
-      A.speak('Wow! ' + (fresh.length > 1 ? fresh.length + ' new! ' : '') + 'A ' + word + ' for ' + kidLabel(LG_SKILL[top.id] || top) + '!');
+      A.speak('Wow! ' + 'A ' + word + ' for ' + kidLabel(LG_SKILL[top.id] || top) + '!');
       const el = $('#trBook [data-stk="' + top.id + '"]'); if (el) { el.scrollIntoView({ block: 'center', behavior: 'smooth' }); confetti(el); }
       if (top.tier >= 2) setTimeout(() => { if (document.body.dataset.screen === 'trophies') A.playCheer(); }, 3800);
     } else A.speak(T.sayShelf(sh));
@@ -1079,7 +1079,7 @@
     if (tab) shopTab = tab;
     renderShop();
     show('shop');
-    A.speak('Welcome to the Tune Shop! You have ' + M.cash(state) + ' dollars.');
+    A.speak('Welcome to the Tune Shop! What will you pick?');
   }
   function renderShop() {
     const ride = Object.assign({}, C2.STARTER, state.ride || {});
@@ -1123,17 +1123,17 @@
       const owned = state.owned || (state.owned = []);
       ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance'].forEach(k => { const key = k + ':' + state.ride[k]; if (!owned.includes(key)) owned.push(key); });
       state.metaAt = Date.now(); M.touch(state); save();
-      A.sfx.vroom(); A.speak('You are driving the ' + b.dataset.name + '!');
+      A.sfx.vroom(); A.speak('Vroom! ' + b.dataset.name + '!');
     } else {
       const res = M.buyPart(state, shopTab, b.dataset.part, +b.dataset.price);
       if (res === 'short') {
         const need = +b.dataset.price - M.cash(state);
         b.classList.remove('wrong'); void b.offsetWidth; b.classList.add('wrong');
-        A.sfx.wrong(); A.speak('You need ' + need + ' more dollars. Keep learning to earn more cash!');
+        A.sfx.wrong(); A.speak('You need more cash for that one. Keep learning to earn it!');
         return;
       }
       save();
-      if (res === 'bought') { A.sfx.fanfare(); A.speak('You bought ' + b.dataset.name + '!'); confetti($('#shopCar')); }
+      if (res === 'bought') { A.sfx.fanfare(); A.speak('Nice pick! ' + b.dataset.name + '!'); confetti($('#shopCar')); }
       else { A.sfx.vroom(); A.speak(b.dataset.name + '!'); }
     }
     renderShop(); applyTheme(); sync();
@@ -1144,12 +1144,12 @@
     const list = Object.values(store.profiles);
     $('#profileList').innerHTML = list.map(p => {
       const t = M.THEMES[p.theme] || M.THEMES.cars;
-      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(p.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(p.name || 'Player') + '</button>';
+      return '<button class="btn profile" data-id="' + p.id + '"><span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(p.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(p.name || 'My profile') + '</button>';
     }).join('');
     if (C2) C2.setRide(state.ride);
     $$('#profileList .profile').forEach(b => { b.onclick = () => { switchProfile(b.dataset.id); goHome(); }; });
     show('profiles');
-    A.speak('Who is playing?');
+    A.speak('Who is learning today?');
     addAccountKids();
   }
   // Children saved on the parent account who aren't on this device yet: a child taps their own name and carries on
@@ -1163,7 +1163,7 @@
     kids.filter(k => !here.includes(k.id)).forEach(k => {
       const t = M.THEMES[k.theme] || M.THEMES.cars, b = document.createElement('button');
       b.className = 'btn profile saved'; b.dataset.cloud = k.id;
-      b.innerHTML = '<span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(k.progress && k.progress.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(k.display_name || 'Player') + ' <small>☁️ saved</small>';
+      b.innerHTML = '<span class="ico">' + (C2 && C2.isCar(t.mascot) ? (C2.setRide(k.progress && k.progress.ride), art(t.mascot)) : t.mascot) + '</span>' + esc(k.display_name || 'My profile') + ' <small>☁️ saved</small>';
       b.onclick = async () => { b.disabled = true; try { await playAccountChild(k); } catch (e) { b.disabled = false; } goHome(); };
       list.appendChild(b);
     });

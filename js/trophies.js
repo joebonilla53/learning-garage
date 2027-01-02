@@ -99,18 +99,18 @@
 
   // What the voice says about the shelf, in short words for a pre-reader.
   function sayShelf(s) {
-    const parts = ['You have ' + s.stars + ' stars!'];
+    const parts = [];
     const medals = [[s.gold, 'gold'], [s.silver - s.gold, 'silver'], [s.bronze - s.silver, 'bronze']].filter(m => m[0] > 0);
-    if (medals.length) parts.push(medals.map(m => m[0] + ' ' + m[1]).join(', ') + (s.bronze === 1 ? ' medal.' : ' medals.'));
-    parts.push('You found ' + s.found + ' of ' + s.total + ' stickers.');
+    if (medals.length) parts.push('You have ' + medals.map(m => m[1]).join(', ') + (s.bronze === 1 ? ' medal.' : ' medals.'));
+    parts.push('You found ' + s.found + (s.found === 1 ? ' sticker!' : ' stickers!'));
     return parts.join(' ');
   }
   function saySticker(x, kidLabel) {
     const name = kidLabel || x.label;
     if (x.tier === 0) return name + '. Play it to find this sticker!';
     const medal = x.tier >= 2 ? ' ' + TIERS[x.tier].label + ' medal!' : '';
-    const more = x.tier >= 4 ? ' You know them all!' : x.left ? ' Learn ' + x.left + ' more for ' + (x.tier < 2 ? 'bronze' : TIERS[x.tier + 1].label.toLowerCase()) + '.' : '';
-    return name + '.' + medal + ' You know ' + x.mastered + ' of ' + x.total + '.' + more;
+    const more = x.tier >= 4 ? ' You know them all!' : x.left ? ' Learn a few more for ' + (x.tier < 2 ? 'bronze' : TIERS[x.tier + 1].label.toLowerCase()) + '.' : '';
+    return name + '.' + medal + (x.mastered ? ' You know ' + x.mastered + '!' : '') + more;
   }
 
   // Draws a shareable picture of the shelf (no name, no photo): 1080x1350 PNG for a grown-up to send.

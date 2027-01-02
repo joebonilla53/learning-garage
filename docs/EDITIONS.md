@@ -13,7 +13,7 @@ every edition.
 
 | Edition | id | Look |
 |---|---|---|
-| Classic | `neutral` | Brand guide, light: linen #F6F1E7 ground, raised #FBF8F2, chapel navy #1E2A44 ink, gold #C9A24A as a fill and #8A6420 for gold text. Default. |
+| Classic | `neutral` | The School look since January 2027: white cards on #F7F8F9, ink #111827, one teal accent #0F4C5C, system sans type. No tagline or verse |
 | Lamplight (faith) | `faith` | Brand guide, dark: navy #141B2D ground, raised #1E2840, linen #F3ECDD text, gold #D9B565. Tagline "Growing in wisdom, one small step at a time.", optional daily verse (World English Bible, public domain) on the grown-ups dashboards. No religious icons in the learning screens. |
 
 Both editions use the brand play colours on the kid home tiles (dusk blue, sage, clay in place of red, gold) and the

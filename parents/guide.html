@@ -14,19 +14,19 @@
 /* VOICE: calm, warm, plain words for a parent skimming on a phone.
    IDEA: the folded welcome card a good church or school hands a new family.
    PICTURE: parent website, your account and the child's tablet joined by a gold thread of light.
-   COLOUR and TYPE: linen ground, chapel navy ink and bands, lamplight gold accent; Fraunces titles, Lexend text.
+   COLOUR and TYPE: white ground, ink text, one teal accent, the same as School; Lexend type.
    LAYOUT: navy title band with the picture, section links, then one calm column of numbered steps and short answers. */
 :root{color-scheme:light dark;
-  --bg:light-dark(#F6F1E7,#141c2f);--ink:light-dark(#1E2A44,#F6F1E7);--muted:light-dark(#55607a,#b9b6ad);
-  --card:light-dark(#fffdf8,#1E2A44);--line:light-dark(#e4dccb,#2e3b5a);--gold:#C9A24A;--goldt:light-dark(#8A6420,#D9B565);
-  --band:#1E2A44;--sage:#7D8F72;--clay:#B4694E}
+  --bg:light-dark(#F7F8F9,#141c2f);--ink:light-dark(#111827,#F6F1E7);--muted:light-dark(#55607a,#b9b6ad);
+  --card:light-dark(#ffffff,#1E2A44);--line:light-dark(#dfe3e8,#2e3b5a);--gold:#0b6e7f;--goldt:light-dark(#0b6e7f,#8fd3df);
+  --band:#0f4c5c;--sage:#7D8F72;--clay:#B4694E}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Lexend,system-ui,sans-serif;overflow-x:clip}
 a{color:var(--goldt);text-underline-offset:3px}
 a:focus-visible,button:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:6px}
-h1,h2,h3{font-family:Fraunces,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+h1,h2,h3{font-family:Lexend,system-ui,sans-serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
 h1{font-size:clamp(32px,6vw,48px)}h2{font-size:clamp(26px,4vw,32px)}h3{font-size:19px;font-family:Lexend,system-ui,sans-serif;font-weight:600;line-height:1.3}
 .wrap{max-width:760px;margin:0 auto}
 .band{padding:clamp(28px,5vw,56px) max(5vw,16px)}
@@ -49,7 +49,7 @@ ol.steps>li::before{content:counter(s);position:absolute;left:14px;top:13px;widt
 @media(prefers-color-scheme:dark){:root:not([data-theme=light]) ol.steps>li::before{background:#2e3b5a}}
 ol.steps b{font-weight:600}
 .btn{display:inline-block;font-weight:500;background:var(--band);color:#F6F1E7;border:1px solid #F6F1E7;padding:2px 9px;border-radius:7px;font-size:14px;white-space:nowrap}
-.tip{margin-top:16px;padding:14px 16px;border-radius:14px;background:light-dark(#efe6d2,#232f4b);border-left:4px solid var(--gold)}
+.tip{margin-top:16px;padding:14px 16px;border-radius:14px;background:light-dark(#eaf4f5,#232f4b);border-left:4px solid var(--gold)}
 .tip p{margin:0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 0;padding:0;list-style:none}
 .chips li{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
@@ -150,7 +150,7 @@ footer p{margin:4px 0}
   <h2>Link the tablet</h2>
   <p class="where">On your child’s Fire tablet or iPad, with the Learning Garage app open.</p>
   <ol class="steps">
-    <li>Tap <span class="btn">Grown-ups</span> at the bottom of the kids’ screen, then answer the quick grown-ups question.</li>
+    <li>Tap <span class="btn">Grown-ups</span> at the bottom of the kids’ screen, then enter your parent PIN. The first time, you choose one: 4 to 6 numbers.</li>
     <li>Open the <b>Settings</b> tab and scroll to <b>Parent account</b>.</li>
     <li>Tap <span class="btn">Sign in with Google</span> and choose the same Google account you used on the website.</li>
     <li>Under “Link this child to a child on your account”, tap <span class="btn">Link</span> next to your child’s name. Haven’t added them on the website yet? Tap <span class="btn">Add this child to my account</span> instead.</li>
@@ -196,7 +196,7 @@ footer p{margin:4px 0}
   <h2>Switch editions</h2>
   <p class="where">Both editions have the same games, lessons, progress and reports. Only the colours and a few words change.</p>
   <div class="two">
-    <div class="ed"><h3>Classic</h3><p>Warm linen, navy and gold. The standard Learning Garage look.</p></div>
+    <div class="ed"><h3>Classic</h3><p>Clean white with a teal accent. The standard Learning Garage look.</p></div>
     <div class="ed lamp"><h3>Lamplight (faith)</h3><p>The same calm look with gentle words of encouragement, and an optional daily verse for grown-ups.</p></div>
   </div>
   <ol class="steps" style="margin-top:14px">
@@ -209,8 +209,9 @@ footer p{margin:4px 0}
 <section id="faq">
   <h2>Common questions</h2>
   <details><summary>What if the tablet is offline?</summary><div><p>Your child can keep playing. Progress is saved on the tablet and sends itself to your account the next time the tablet is online. To send it right away, go to Grown-ups, then Settings, then tap <b>Sync now</b>.</p></div></details>
-  <details><summary>How do I add a second child?</summary><div><p>On the website, tap <b>+ Add a child</b> on the home page. If they share a tablet, open Grown-ups on the tablet, go to the <b>Children</b> tab and add them there too. Tap <b>Play as</b> their name, then link them under Settings, then Parent account, the same way as the first child.</p></div></details>
-  <details><summary>How do I reset a child’s progress?</summary><div><p>On the website, open <b>Manage children</b> and tap <b>Reset progress</b> next to the child. Skills, stars, prizes and history start over on every device. Their name, theme and settings stay.</p><p>On a tablet that isn’t signed in, open Grown-ups, then the <b>Children</b> tab, and tap <b>Reset progress</b>. <b>Delete profile</b> in Manage children removes a child and all their progress for good.</p></div></details>
+  <details><summary>How do I add a second child?</summary><div><p>On the website, tap <b>+ Add a child</b> on the home page. If they share a tablet, open Grown-ups on the tablet, go to the <b>Children</b> tab and add them there too. Tap <b>Switch to</b> their name, then link them under Settings, then Parent account, the same way as the first child.</p></div></details>
+  <details><summary>How do I reset a child’s progress?</summary><div><p>On the website, open <b>Children</b> and tap <b>Reset progress</b> next to the child. Skills, stars, prizes and history start over on every device. Their name, theme and settings stay.</p><p>On a tablet that isn’t signed in, open Grown-ups, then the <b>Children</b> tab, and tap <b>Reset progress</b>. <b>Delete profile</b> in Manage children removes a child and all their progress for good.</p></div></details>
+  <details><summary>I forgot the parent PIN.</summary><div><p>Tap <b>Forgot PIN?</b> and sign in with your Google account, then choose a new one. Each tablet or computer has its own PIN.</p></div></details>
   <details><summary>I can’t sign in.</summary><div><p>Sign-in uses your Google account, so your password is managed by Google. If you’ve forgotten it, recover it at <a href="https://accounts.google.com/signin/recovery">accounts.google.com</a>, then try again.</p></div></details>
   <details><summary>Something isn’t working, or I have an idea.</summary><div><p>Tap <b>Report a problem or idea</b> at the bottom of the parent website, or the <b>Feedback</b> button where you see one. It goes straight to the team.</p></div></details>
   <details><summary>We got a new tablet.</summary><div><p>Install the app, then follow <a href="#tablet">Link the tablet</a> and tap Link next to your child’s name. Their progress comes back from your account.</p></div></details>

@@ -1,4 +1,5 @@
-// Voice (Web Speech API: best voice on the device, fun buddy voices, recorded grown-up cheers) and small synthesized sound effects (Web Audio). No audio files, works offline.
+// Voice (the recorded Learning Garage voice in shared/voice.js; the device's own voice only when a line has no recording;
+// buddy voices, recorded grown-up cheers) and small synthesized sound effects (Web Audio).
 (function () {
   let rate = 0.85, soundOn = true, seqToken = 0;
 
@@ -29,7 +30,8 @@
       .map(v => ({ name: v.name, lang: v.lang, quality: quality(v), male: MALE.test(v.name), kid: KID.test(v.name) }));
   }
   // The voice name a grown-up picked lives on this device only (voice names differ from device to device).
-  const VOICE_KEY = 'lgVoiceName';
+  // Key renamed when the recorded voice arrived, so every device starts on it; a grown-up can still pick a device voice.
+  const VOICE_KEY = 'lgDeviceVoice';
   const pickedName = () => { try { return localStorage.getItem(VOICE_KEY) || ''; } catch (e) { return ''; } };
   function setVoiceName(n) { try { if (n) localStorage.setItem(VOICE_KEY, n); else localStorage.removeItem(VOICE_KEY); } catch (e) {} }
 
@@ -37,11 +39,11 @@
   // when the device has both). Pitch stays in a range where letter sounds are still clear. Some cloud voices
   // (Edge "Natural") ignore pitch, so there only speed changes.
   const CHARACTERS = [
-    { id: 'coach', icon: '😊', name: 'Friendly coach', pitch: 1.1, speed: 1, want: 'female', hello: "Hi! I'm your coach. Let's learn together!" },
-    { id: 'racer', icon: '🏁', name: 'Race announcer', pitch: 0.9, speed: 1.12, want: 'male', hello: 'And they are off! What a driver! Let us go!' },
-    { id: 'robot', icon: '🤖', name: 'Robot buddy', pitch: 0.6, speed: 0.9, want: 'male', beep: true, hello: 'Beep boop. I am Robot Buddy. Learning mode on.' },
-    { id: 'mouse', icon: '🐭', name: 'Tiny mouse', pitch: 1.7, speed: 1.08, want: 'female', hello: "Squeak! I'm tiny but I'm fast! Let's play!" },
-    { id: 'truck', icon: '🚚', name: 'Big truck', pitch: 0.6, speed: 0.88, want: 'male', hello: 'Honk honk! I am a big strong truck. Let us roll!' }
+    { id: 'coach', icon: '😊', name: 'Friendly coach', pitch: 1.1, speed: 1, tune: 1, want: 'female', hello: "Hi! I'm your coach. Let's learn together!" },
+    { id: 'racer', icon: '🏁', name: 'Race announcer', pitch: 0.9, speed: 1.12, tune: 1, want: 'male', hello: 'And they are off! What a driver! Let us go!' },
+    { id: 'robot', icon: '🤖', name: 'Robot buddy', pitch: 0.6, speed: 0.9, tune: 0.86, want: 'male', beep: true, hello: 'Beep boop. I am Robot Buddy. Learning mode on.' },
+    { id: 'mouse', icon: '🐭', name: 'Tiny mouse', pitch: 1.7, speed: 1.08, tune: 1.28, want: 'female', hello: "Squeak! I'm tiny but I'm fast! Let's play!" },
+    { id: 'truck', icon: '🚚', name: 'Big truck', pitch: 0.6, speed: 0.88, tune: 0.78, want: 'male', hello: 'Honk honk! I am a big strong truck. Let us roll!' }
   ];
   let character = CHARACTERS[0];
   function setCharacter(id) { character = CHARACTERS.find(c => c.id === id) || CHARACTERS[0]; }
@@ -61,12 +63,25 @@
     const v = voice(ch); if (v) { try { u.voice = v; u.lang = v.lang || 'en-US'; } catch (e) { /* not a real device voice */ } }
     return u;
   }
+  // The recorded voice, unless a grown-up picked a device voice or a line has no recording. True when it took the line.
+  function recorded(parts, r, ch, gap, fallback) {
+    const V = window.LGVoice;
+    if (!V || pickedName() || !parts.every(V.has)) return false;
+    if (window.speechSynthesis) speechSynthesis.cancel();
+    if (ch.beep) robotBeep();
+    // 0.85 is the normal speed in Settings, and the speed the clips were recorded for.
+    V.play(parts, { rate: (r || rate) / 0.85 * (ch.tune === 1 ? ch.speed : 1), tune: ch.tune === 1 ? 0 : ch.tune, gap, fail: fallback });
+    return true;
+  }
+  const hush = () => { if (window.LGVoice) LGVoice.stop(); if (window.speechSynthesis) speechSynthesis.cancel(); };
   // Says one thing, cutting off anything still talking.
   function speak(text, r) {
     seqToken++;
-    window.LGLastSpoken = text;
+    window.LGLastSpoken = text; hush();
+    if (!recorded([text], r, character, 0, () => device(text, r))) device(text, r);
+  }
+  function device(text, r) {
     if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
     if (character.beep) robotBeep();
     speechSynthesis.speak(utter(text, r));
   }
@@ -74,9 +89,8 @@
   function preview(id) {
     const ch = CHARACTERS.find(c => c.id === id) || CHARACTERS[0];
     seqToken++;
-    window.LGLastSpoken = ch.hello;
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    window.LGLastSpoken = ch.hello; hush();
+    if (recorded([ch.hello], null, ch) || !('speechSynthesis' in window)) return;
     if (ch.beep) robotBeep();
     speechSynthesis.speak(utter(ch.hello, null, ch));
   }
@@ -84,9 +98,8 @@
   // Says parts one after another with a pause between (for "cup ... cake").
   function speakParts(parts, gap = 450, r) {
     const token = ++seqToken;
-    window.LGLastSpoken = parts.join(' ');
-    if (!('speechSynthesis' in window)) return;
-    speechSynthesis.cancel();
+    window.LGLastSpoken = parts.join(' '); hush();
+    if (recorded(parts, r, character, gap) || !('speechSynthesis' in window)) return;
     let i = 0;
     const next = () => {
       if (token !== seqToken || i >= parts.length) return;
@@ -144,7 +157,7 @@
     return new Promise(res => {
       try {
         if (playing) playing.pause();
-        if ('speechSynthesis' in window) speechSynthesis.cancel();
+        hush();
         const a = new Audio(URL.createObjectURL(blob)); playing = a;
         a.onended = a.onerror = () => { URL.revokeObjectURL(a.src); res(true); };
         a.play().catch(() => res(false));
@@ -234,6 +247,6 @@
   window.LGAudio = { speak, speakParts, sfx, tone, setRate: r => { rate = r; }, setSound: on => { soundOn = on; },
     voices, voice: () => { const v = voice(); return v ? v.name : ''; }, setVoiceName, pickedName, CHARACTERS, setCharacter,
     character: () => character.id, preview, clips, deleteClip, startRecording, stopRecording, playCheer, playBlob, MAX_CLIPS,
-    stop: () => { seqToken++; if ('speechSynthesis' in window) speechSynthesis.cancel(); } };
+    stop: () => { seqToken++; hush(); } };
   if ('speechSynthesis' in window) { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); }
 })();
