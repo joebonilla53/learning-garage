@@ -6,10 +6,13 @@
 
 // Paint colours must match LGCars.PAINT keys in js/cars.js (silver a shade darker so it reads as silver, not white).
 export const PAINT = { orange: '#ff7a00', black: '#1c1d22', blue: '#1f5fd6', red: '#d81b2a', white: '#eef1f5', silver: '#8b939d', lime: '#7cdb1e',
-  yellow: '#ffc400', purple: '#7b2ff0', pink: '#ff3d9a', teal: '#00b3a4', gold: '#c9a227' };
+  yellow: '#ffc400', purple: '#7b2ff0', pink: '#ff3d9a', teal: '#00b3a4', gold: '#c9a227', army: '#5a6332' };
 const GUN = { color: '#3b3f45', metalness: 0.85, roughness: 0.35 };
 // pm = paint material; hue = paint hue when baked into one texture (recoloured in the shader); gm = grey remaps inside
 // that texture (glass, trim, wheels); mats = per-material fixes; rot = extra turn so the nose points +X.
+// dark = paint only the near-black pixels of the texture (black-and-white police cars keep their white doors);
+// flat = drop the paint material's texture; sat = how colourful a texture pixel must be to count as paint (default 0.35).
+// stock = the paint colour that means "as it came" (livery, bare steel): that colour keeps the model's own look.
 export const CARS = {
   supra: { pm: 'Mk4', hue: 0, ref: 0.2, gm: [[0x6a, '#0b0d11'], [0xc5, '#4a4f56'], [0x48, '#121316']],
     looks: { street: { paint: '#ff7a00', dec: [   // street-racer look: orange with black tribal side graphic
@@ -27,8 +30,8 @@ export const CARS = {
     looks: { street: { paint: '#7cdb1e', dec: [   // street-racer look: lime with purple and black side graphics
       { c: '#5b1fb0', side: [[0.03, 0.4, 0.56], [0.35, 0.34, 0.6], [0.7, 0.3, 0.44], [0.95, 0.33, 0.38]] },
       { c: '#111214', side: [[0.1, 0.3, 0.34], [0.5, 0.26, 0.3], [0.85, 0.27, 0.29]] }] } } },
-  evo: {},   // rally livery is one texture: original colours only
-  ae86: {},  // panda paint is one texture: original colours only
+  evo: { stock: 'red', pm: '^(Car_Body_Paint|Mud_Flaps)$', hue: 5, ref: 0.2 },   // rally livery: only the red changes
+  ae86: { stock: 'white', pm: '^Material\\.001$' },   // panda: the white half changes, black half and door sign stay
   // Dec 2026 roster: more street, tuner, American, electric and army cars (same rules as scripts/render-cars.mjs).
   r35: { pm: '^body$' },
   c7: { pm: '^Car_Paint$', hide: '^Shadow$' },
@@ -36,11 +39,33 @@ export const CARS = {
   model3: { rot: 180, pm: '^primary$' },
   nsx: { pm: '^CAR_BODY_PAINT$' },
   sti: { rot: 180, pm: '^M_CarPaint_Max$' },
-  cyber: {},                 // bare steel: stock only
-  civic: {},                 // paint is in a texture: stock only
-  s15: {},                   // drift livery texture: stock only
-  huracan: { rot: 45 },      // race livery: stock only; this model sits 45 degrees off its axes
-  willys: { rot: 180 }       // army jeep: stock only
+  cyber: { stock: 'silver', pm: '^Material$' },
+  civic: { stock: 'white', pm: '^Cube0071Mtl$' },
+  s15: { stock: 'yellow', pm: '^Paint_Lightning_Yellow', hue: 50, ref: 0.5 },   // drift livery: black graphics stay
+  huracan: { stock: 'lime', rot: 45, pm: '^(Material\\.(023|035|054)|material_0)$', hue: 90, ref: 0.4 },   // this model sits 45 degrees off its axes
+  willys: { stock: 'army', rot: 180, pm: '^(Jeep|Wheel)$', hue: 50, ref: 0.08, sat: 0.2 },
+  // Jan 2027 roster: classics, supercars, more tuners and police cars.
+  miata: { pm: '^Material\\.002$' },
+  integra: { pm: '^paint$' },
+  e30: { pm: '^BMW_E30_M3_PAINT$' },
+  camaro: { pm: '^(PAINT(\\.001)?|Material\\.00[14])$' },
+  evo6: { pm: '^material$', hue: 0, ref: 0.2 },
+  malibu: { rot: 180, pm: '^Car_Paint$' },
+  phoenix: { pm: '^Phoenix445_Bodymat$' },
+  c4: { rot: 180, pm: '^Carpaint_Flakes_Ruby$' },
+  mustang: { pm: '^surfaceShader9SG$', hue: 226, ref: 0.02 },
+  modelt: { rot: 180, pm: '^body_true$', flat: true },
+  gullwing: { pm: '^main_color$' },
+  p930: { pm: '^(paint|coat)$', flat: true, hide: '^material_0$' },
+  police: { stock: 'black', pm: '^body$', dark: 0.05 },
+  sheriff: { stock: 'black', rot: 180, pm: '^Bodycolor$', dark: 0.05 },
+  roadster: { pm: '^car_main_paint$' },
+  gt40: { pm: '^ID07_aluminum_polishedsatin_rearviewmirror_a\\.002$' },
+  countach: { pm: '^BodyMetal$' },
+  f40: { pm: '^material$' },
+  revuelto: { pm: '^Body$' },
+  p918: { pm: '^Body_Paint_-_GT_Silver_Metalic$' },
+  laferrari: { pm: '^Body$' }
 };
 export const LENGTH = 4.4;   // metres, every car is scaled to this
 
@@ -121,7 +146,7 @@ function charger(THREE, car, paint, movie) {
 // look = a famous street-racer livery from CARS[id].looks (its own paint, decals, movie parts); null = plain paint.
 export function prepare(THREE, car, id, paint, look) {
   const c = CARS[id] || {}, lk = (c.looks || {})[look] || null;
-  const hex = lk ? lk.paint : paint ? (PAINT[paint] || paint) : null;
+  const hex = lk ? lk.paint : paint && paint !== c.stock ? (PAINT[paint] || paint) : null;
   const U = { box: { value: new THREE.Vector4(-2.2, 2.2, 1.3, 0.9) }, inv: { value: new THREE.Matrix4() } }, dcode = lk && lk.dec ? decalCode(lk.dec) : '';
   if (id === 'charger') charger(THREE, car, hex, !!(lk && lk.movie));
   if (c.hide) { const re = new RegExp(c.hide); car.traverse(o => { if (re.test(o.name) || (o.isMesh && [].concat(o.material).some(m => re.test(m.name)))) o.visible = false; }); }
@@ -136,18 +161,18 @@ export function prepare(THREE, car, id, paint, look) {
   if (hex && c.pm && id !== 'charger') {
     const re = new RegExp(c.pm), tgt = new THREE.Color(hex);
     each(car, m => { if (!re.test(m.name)) return;
-      if (c.hue == null || !m.map) { m.color.copy(tgt);
+      if ((c.hue == null && !c.dark) || !m.map) { m.color.copy(tgt); if (c.flat) { m.map = null; m.needsUpdate = true; }
         if (dcode) { m.onBeforeCompile = sh => addDecals(sh, dcode, U); m.customProgramCacheKey = () => id + look; m.needsUpdate = true; } return; }
       const lin = v => Math.pow(v / 255, 2.2), greys = (c.gm || []).map(([g, h]) => { const t = new THREE.Color(h);
         return `\n if (sat < 0.08 && abs(mx - ${lin(g).toFixed(5)}) < ${(lin(g) * 0.12 + 0.002).toFixed(5)}) diffuseColor.rgb = vec3(${t.r.toFixed(4)}, ${t.g.toFixed(4)}, ${t.b.toFixed(4)});`; }).join('');
-      m.onBeforeCompile = sh => { sh.uniforms.uT = { value: tgt }; sh.uniforms.uH = { value: c.hue / 360 }; sh.uniforms.uR = { value: c.ref || 0.25 };
+      m.onBeforeCompile = sh => { sh.uniforms.uT = { value: tgt }; sh.uniforms.uH = { value: (c.hue || 0) / 360 }; sh.uniforms.uR = { value: c.ref || 0.25 };
         sh.fragmentShader = 'uniform vec3 uT; uniform float uH; uniform float uR;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
           { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
             float h = 0.0; if (d > 1e-4) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
             float sat = mx > 0.0 ? d / mx : 0.0; float dh = abs(h - uH); dh = min(dh, 1.0 - dh);
-            float k = (1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(0.25, 0.45, sat);
+            float k = ${c.dark ? `1.0 - smoothstep(${c.dark.toFixed(3)}, ${(c.dark * 2).toFixed(3)}, mx)` : `(1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(${((c.sat || 0.35) - 0.1).toFixed(2)}, ${((c.sat || 0.35) + 0.1).toFixed(2)}, sat)`};
             float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-            diffuseColor.rgb = mix(c, clamp(uT * (lum / uR), 0.0, 1.0), k);${greys} }`);
+            diffuseColor.rgb = mix(c, ${c.dark ? 'uT' : 'clamp(uT * (lum / uR), 0.0, 1.0)'}, k);${greys} }`);
         if (dcode) addDecals(sh, dcode, U); };
       m.customProgramCacheKey = () => id + hex + (look || '');
       m.needsUpdate = true; });

@@ -947,8 +947,7 @@
     const t = theme();
     $('#garageTitle').textContent = 'My ' + t.place;
     const have = state.garage;
-    const next = M.STARS_PER_PRIZE - (state.stars % M.STARS_PER_PRIZE);
-    $('#garageNext').textContent = next + ' more ⭐ for the next prize';
+    $('#garageNext').textContent = M.nextPrize(state).left + ' more ⭐ for the next prize';
     $('#garageGrid').innerHTML = t.collect.map(c => {
       const got = have.includes(state.theme + ':' + c[0]);
       return '<button class="prize' + (got ? '' : ' locked') + '" data-name="' + esc(c[1]) + '">' + (got ? art(c[0]) : '❔') + '</button>';
@@ -1092,19 +1091,25 @@
     const have = M.cash(state);
     let h = '';
     if (shopTab === 'cars') {
-      const next = M.STARS_PER_PRIZE - (state.stars % M.STARS_PER_PRIZE);
+      const np = M.nextPrize(state), driving = M.rideKey(state);
       h = theme().collect.map((c, i) => {
-        const key = c[0].slice(4), spec = C2.PRESETS[key][0];
+        const key = c[0].slice(4);
         const won = i === 0 || state.garage.includes(state.theme + ':' + c[0]); // the orange coupe is every driver's first car
-        const on = won && ride.shape === spec.shape && ride.paint === spec.paint && (ride.look || '') === (spec.look || '');
-        return '<button class="part car' + (won ? '' : ' locked') + (on ? ' on' : '') + '" data-car="' + key + '" data-name="' + esc(c[1]) + '">' +
-          C2.render(spec, 'art') + '<span class="pn">' + (won ? esc(c[1]) : '???') + '</span><span class="pp">' + (on ? 'Driving' : won ? 'Drive it' : '⭐ prize') + '</span></button>';
+        const on = won && key === driving, isNext = np.item && np.item[0] === c[0];
+        const spec = on ? ride : won && (state.tunes || {})[key] || C2.PRESETS[key][0];   // won cars show the child's own paint and parts
+        const tag = on ? 'Driving' : won ? 'Drive it' : isNext ? np.have + ' of ' + np.cost + ' ⭐' : '🔒 ' + M.prizeCost(state.theme, i) + ' ⭐';
+        return '<button class="part car' + (won ? '' : ' locked') + (isNext ? ' next' : '') + (on ? ' on' : '') + '" data-car="' + key + '" data-name="' + esc(c[1]) + '">' +
+          C2.render(spec, 'art') + '<span class="pn">' + (won ? esc(c[1]) : '???') + '</span>' + (isNext ? '<i class="nbar"><b style="width:' + Math.round(100 * np.have / np.cost) + '%"></b></i>' : '') + '<span class="pp">' + tag + '</span></button>';
       }).join('');
-      $('#shopNote').textContent = next + ' more ⭐ wins the next car';
+      $('#shopNote').textContent = np.item ? np.left + ' more ⭐ wins the next car' : 'You won every car!';
     } else {
       const cat = C2.SHOP.find(x => x.id === shopTab);
-      h = Object.entries(cat.list).map(([id, v]) => {
-        const price = cat.price(v), owned = price === 0 || M.owns(state, cat.id, id), on = ride[cat.id] === id;
+      const fixed = cat.id === 'wing' && (C2.PHOTO[ride.shape] || {}).fixedWing, key = M.rideKey(state), orig = key && C2.PRESETS[key];
+      const same = orig && ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance', 'look'].every(k => (ride[k] || '') === (orig[0][k] || ''));
+      // First tile on the Paint tab: put the car back the way it was won, movie or race livery included.
+      if (cat.id === 'paint' && orig) h = '<button class="part' + (same ? ' on' : '') + '" data-orig="' + key + '" data-name="' + esc(orig[1]) + '">' + C2.render(orig[0], 'art') + '<span class="pn">Like new</span><span class="pp">' + (same ? 'On your car' : 'Free') + '</span></button>';
+      h += fixed ? '<p class="shop-fixed">This car has its own wing built in. 🏁<br>Try wings on another car!</p>' : Object.entries(cat.list).map(([id, v]) => {
+        const price = cat.price(v), owned = price === 0 || M.owns(state, cat.id, id), on = ride[cat.id] === id && !(cat.id === 'paint' && ride.look);
         const preview = C2.render(Object.assign({}, ride, { [cat.id]: id }), 'art');
         const tag = on ? 'On your car' : owned ? 'Owned' : money(price);
         return '<button class="part' + (on ? ' on' : '') + (!owned && price > have ? ' short' : '') + '" data-part="' + id + '" data-price="' + price + '" data-name="' + esc(cat.name(v)) + '">' +
@@ -1117,13 +1122,11 @@
   }
   function tapPart(b) {
     if (b.dataset.car) {
-      if (b.classList.contains('locked')) { A.speak('Win more stars to unlock this car!'); return; }
-      state.ride = Object.assign({}, C2.PRESETS[b.dataset.car][0]);
-      // The parts that came on a car you won are yours to swap back to for free.
-      const owned = state.owned || (state.owned = []);
-      ['paint', 'rims', 'wing', 'neon', 'vinyl', 'stance'].forEach(k => { const key = k + ':' + state.ride[k]; if (!owned.includes(key)) owned.push(key); });
-      state.metaAt = Date.now(); M.touch(state); save();
+      if (b.classList.contains('locked')) { const np = M.nextPrize(state); A.speak(b.classList.contains('next') ? np.left + (np.left === 1 ? ' more star' : ' more stars') + ' to win this car!' : 'Win the cars before this one first!'); return; }
+      M.driveCar(state, b.dataset.car); save();
       A.sfx.vroom(); A.speak('Vroom! ' + b.dataset.name + '!');
+    } else if (b.dataset.orig) {
+      M.driveCar(state, b.dataset.orig, true); save(); A.sfx.vroom(); A.speak('Good as new! ' + b.dataset.name + '!');
     } else {
       const res = M.buyPart(state, shopTab, b.dataset.part, +b.dataset.price);
       if (res === 'short') {

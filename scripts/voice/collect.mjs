@@ -52,6 +52,7 @@ add(await page.evaluate(() => {
   M.BADGES.forEach(b => say('You are a ' + b[0] + '!'));
   J.JOBS.forEach(j => { say(j.blurb); J.RANKS.forEach(r => say('You are now a ' + r[1] + ' ' + j.label + '!')); });
   Object.values(LGCars.PRESETS).forEach(x => { say(x[1] + '!'); });
+  for (let n = 1; n <= Math.max(...M.CAR_PRICES.map(c => c[1])); n++) say(n + (n === 1 ? ' more star' : ' more stars') + ' to win this car!');
   LGCars.SHOP.forEach(s => { say(s.label); s.list.forEach && s.list.forEach(v => { say(s.name(v) + '!'); }); if (!s.list.forEach) Object.values(s.list).forEach(v => { say(s.name(v) + '!'); }); });
   if (window.LGRacer) Object.values(LGRacer.QUESTS).forEach(x => { say(x.title + '. ' + x.blurb); say(x.title + '!'); });
   M.allItems(LG_SKILL['words.spell'] || LG_SKILL['words.sight']).forEach(w => { say('Spell ' + w + '!'); say(w + '.'); say(w + '!'); say('What sound does ' + w + ' start with?'); say('What sound does ' + w + ' end with?'); say('What sound is in the middle of ' + w + '?'); say('Say it slowly: ' + w + '.'); say(w.split('').join(', ') + '.'); });

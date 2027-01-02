@@ -38,6 +38,7 @@ function addBlower(THREE, parent, x, y, z) {
   [...g.children].forEach(m => { if (m.geometry.type === 'CylinderGeometry' && m.position.z > 0.3 && m.material !== black) m.rotation.x = 0; });
   return g;
 }
+let S = null;
 window.go = async () => {
   const draco = new DRACOLoader().setDecoderPath('/three/examples/jsm/libs/draco/gltf/');
   const g = await new GLTFLoader().setDRACOLoader(draco).setMeshoptDecoder(MeshoptDecoder).loadAsync('/models/' + q.get('m') + '/' + (q.get('f') || 'scene.gltf'));
@@ -102,10 +103,12 @@ window.go = async () => {
     sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
     sh.fragmentShader = 'uniform vec4 uBox; varying vec3 vWP; varying vec3 vWN;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
         { float u = (vWP.x - uBox.x) / (uBox.y - uBox.x), v = vWP.y / uBox.z, w = abs(vWP.z) / uBox.w;${decals} }`); };
+  const plain = []; let tgt = null;
+  const dark = +(q.get('dark') || 0), sat0 = +(q.get('sat') || 0.35), srcHue = q.get('hue');
   if (q.get('paint') && q.get('pm')) {
-    const re = new RegExp(q.get('pm')), tgt = new THREE.Color(q.get('paint')), srcHue = q.get('hue'), ref = +(q.get('ref') || 0.25);
+    tgt = new THREE.Color(q.get('paint')); const re = new RegExp(q.get('pm')), srcHue = q.get('hue'), ref = +(q.get('ref') || 0.25), dark = +(q.get('dark') || 0), sat0 = +(q.get('sat') || 0.35);
     car.traverse(o => { if (o.isMesh) [].concat(o.material).forEach(m => { if (!re.test(m.name)) return;
-      if (srcHue == null || !m.map) { m.color.copy(tgt); if (decals) { m.onBeforeCompile = decalSetup; m.needsUpdate = true; } return; }
+      if ((srcHue == null && !dark) || !m.map) { m.color.copy(tgt); plain.push(m); if (q.get('flat')) { m.map = null; m.needsUpdate = true; } if (decals) { m.onBeforeCompile = decalSetup; m.needsUpdate = true; } return; }
       // gm = grey remaps for the same texture: [[sRGB grey 0-255, new colour], ...] e.g. tinted glass, black trim.
       const lin = v => Math.pow(v / 255, 2.2), greys = JSON.parse(q.get('gm') || '[]').map(([g, hex]) => { const t = new THREE.Color(hex);
         return `\n            if (sat < 0.08 && abs(mx - ${lin(g).toFixed(5)}) < ${(lin(g) * 0.12 + 0.002).toFixed(5)}) diffuseColor.rgb = vec3(${t.r.toFixed(4)}, ${t.g.toFixed(4)}, ${t.b.toFixed(4)});`; }).join('');
@@ -114,9 +117,9 @@ window.go = async () => {
           { vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn;
             float h = 0.0; if (d > 1e-4) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
             float sat = mx > 0.0 ? d / mx : 0.0; float dh = abs(h - uH); dh = min(dh, 1.0 - dh);
-            float k = (1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(0.25, 0.45, sat);
+            float k = ${dark ? `1.0 - smoothstep(${dark.toFixed(3)}, ${(dark * 2).toFixed(3)}, mx)` : `(1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(${(sat0 - 0.1).toFixed(2)}, ${(sat0 + 0.1).toFixed(2)}, sat)`};
             float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-            diffuseColor.rgb = mix(c, clamp(uT * (lum / uR), 0.0, 1.0), k);${greys} }`);
+            diffuseColor.rgb = mix(c, ${dark ? 'uT' : 'clamp(uT * (lum / uR), 0.0, 1.0)'}, k);${greys} }`);
         decalSetup(sh); };
       m.needsUpdate = true; }); });
   }
@@ -146,11 +149,109 @@ window.go = async () => {
   let x0 = W, x1 = 0, y0 = H, y1 = 0;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (px[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   const OW = +(q.get('ow') || 640), OH = Math.round(OW * 3 / 8), cw = x1 - x0 + 1, ch = y1 - y0 + 1;
-  const k = Math.min(OW * 0.97 / cw, OH * 0.97 / ch), out = document.createElement('canvas'); out.width = OW; out.height = OH;
-  const ctx = out.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+  const k = Math.min(OW * 0.97 / cw, OH * 0.97 / ch);
   // readPixels is bottom-up: y0 here is the bottom of the car on screen.
-  ctx.drawImage(renderer.domElement, x0, H - 1 - y1, cw, ch, (OW - cw * k) / 2, OH - ch * k - OH * 0.015, cw * k, ch * k);
-  return out.toDataURL('image/webp', +(q.get('qual') || 0.82));
+  const picture = () => { const out = document.createElement('canvas'); out.width = OW; out.height = OH; const ctx = out.getContext('2d'); ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(renderer.domElement, x0, H - 1 - y1, cw, ch, (OW - cw * k) / 2, OH - ch * k - OH * 0.015, cw * k, ch * k);
+    return out.toDataURL('image/webp', +(q.get('qual') || 0.82)); };
+  // Same car, same shot, next colour: much quicker than loading the model again.
+  window.repaint = hex => { tgt.set(hex); plain.forEach(m => m.color.copy(tgt)); renderer.render(scene, cam); return picture(); };
+  // Tune Shop layers (wheels, vinyl, wings) are drawn later with this same camera and crop, so they sit right on the car.
+  // Their canvas is 60 px taller at the top, room for a tall wing.
+  const crop = (cv, top) => { const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high'; const X = (OW - cw * k) / 2, Y = OH - ch * k - OH * 0.015;
+    x.drawImage(renderer.domElement, 0, 0, W, H, X - x0 * k, top + Y - (H - 1 - y1) * k, W * k, H * k); };
+  S = { car, cam, scene, ground, crop, OW, OH, size: fitBox(), dark, srcHue, sat0 };
+  return picture();
+};
+
+// ---------- Tune Shop layers ----------
+// Finds the front and rear wheel on the camera side: the connected piece of mesh that touches the ground there.
+window.wheels = () => {
+  const { car, size } = S, found = [], v = new THREE.Vector3(), zMax = size.max.z;
+  for (const front of [true, false]) {
+    let best = null;
+    const inside = v => (front ? v.x > 0.5 : v.x < -0.5) && Math.abs(v.x) < 2 && v.z > zMax * 0.45;
+    car.traverse(o => { if (!o.isMesh || !o.visible) return; const p = o.geometry.attributes.position;
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (inside(v) && (!best || v.y < best.y - 1e-4)) best = { y: v.y, x: v.x, o, i }; } });
+    if (!best) { found.push(null); continue; }
+    const o = best.o, p = o.geometry.attributes.position, ix = o.geometry.index, n = ix ? ix.count : p.count, id = new Map(), par = [], w = new Int32Array(p.count);
+    const root = a => { while (par[a] !== a) a = par[a] = par[par[a]]; return a; };
+    for (let i = 0; i < p.count; i++) { const key = p.getX(i).toFixed(4) + ',' + p.getY(i).toFixed(4) + ',' + p.getZ(i).toFixed(4); let j = id.get(key); if (j == null) { j = par.length; par.push(j); id.set(key, j); } w[i] = j; }
+    for (let t = 0; t < n; t += 3) { const [a, b, c] = [0, 1, 2].map(e => root(w[ix ? ix.getX(t + e) : t + e])); par[b] = a; par[root(c)] = root(a); }
+    const r = root(w[best.i]), b = new THREE.Box3();
+    for (let i = 0; i < p.count; i++) if (root(w[i]) === r) b.expandByPoint(v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld));
+    found.push([(b.min.x + b.max.x) / 2, (b.min.y + b.max.y) / 2, Math.min(b.max.z, zMax), (b.max.y - b.min.y) / 2, (b.max.x - b.min.x) / 2].map(x => +x.toFixed(3)));
+  }
+  return found;
+};
+// Vinyl art. Side art is drawn on a 1024 x 320 sheet, tail to nose, roof to ground; "top" art is nose-to-tail across the width.
+const VINYL = {
+  stripes: { top: x => { x.fillStyle = '#fff'; x.fillRect(0, 118, 1024, 30); x.fillRect(0, 172, 1024, 30); } },
+  side: { side: x => { x.fillStyle = '#fff'; x.beginPath(); x.moveTo(40, 172); x.lineTo(985, 186); x.lineTo(985, 196); x.lineTo(40, 204); x.fill(); x.fillRect(120, 212, 760, 7); } },
+  number: { side: x => { x.fillStyle = '#fff'; x.strokeStyle = '#111'; x.lineWidth = 6; x.beginPath(); x.arc(490, 188, 50, 0, 7); x.fill(); x.stroke();
+    x.fillStyle = '#111'; x.font = '900 62px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('86', 490, 192); } },
+  panda: { all: true, side: x => { x.fillStyle = '#121317'; x.fillRect(0, 196, 1024, 124); } },
+  checker: { side: x => { for (let i = 0; i < 22; i++) for (let j = 0; j < 4; j++) { x.fillStyle = (i + j) % 2 ? '#fff' : '#111'; x.globalAlpha = i < 14 ? 1 : 1 - (i - 14) / 8; x.fillRect(60 + i * 26, 146 + j * 21, 26, 21); } } },
+  bolt: { side: x => { x.fillStyle = '#ffd400'; x.strokeStyle = '#111'; x.lineWidth = 5; x.beginPath();
+    [[900, 168], [590, 214], [620, 184], [330, 226], [368, 196], [110, 204], [420, 158], [392, 188], [650, 150], [622, 178]].forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); x.stroke(); } }
+};
+// Rear wings, built on the car's own boot lid. White parts take the paint colour in the app; dark parts stay carbon black.
+function buildWing(kind) {
+  const { car, size } = S, g = new THREE.Group(), ray = new THREE.Raycaster(), tail = size.min.x, white = new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.35 });
+  const carbon = new THREE.MeshStandardMaterial({ color: 0x17181b, metalness: 0.3, roughness: 0.4 });
+  const top = (x, z) => { ray.set(new THREE.Vector3(x, 5, z), new THREE.Vector3(0, -1, 0)); const h = ray.intersectObject(car, true).find(h => h.object.visible); return h ? h.point.y : null; };
+  const box = (m, sx, sy, sz, x, y, z, rz) => { const b = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), m); b.position.set(x, y, z); b.rotation.z = rz || 0; g.add(b); };
+  let xd = tail + 0.1; const peak = size.max.y; while (xd < tail + 0.9 && !(top(xd, 0.3) > peak * 0.55)) xd += 0.02;   // where the boot lid starts
+  xd += 0.04; const y = Math.max(top(xd, 0.3) || 0, top(xd, 0) || 0), hw = Math.min(size.max.z * 0.72, 0.68);
+  if (kind === 'lip') box(white, 0.16, 0.035, hw * 2, xd, y + 0.03, 0, -0.25);
+  if (kind === 'duck') { const s = new THREE.Shape([[-0.14, 0.15], [-0.1, 0.16], [0.2, 0], [-0.08, -0.03]].map(p => new THREE.Vector2(...p))); const m = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: hw * 2, bevelEnabled: false }), white); m.position.set(xd, y, -hw); g.add(m); }
+  if (kind === 'gt') { for (const z of [-0.36, 0.36]) box(carbon, 0.1, 0.3, 0.025, xd + 0.1, y + 0.13, z); box(carbon, 0.27, 0.03, hw * 2 + 0.16, xd + 0.04, y + 0.29, 0, -0.12); for (const z of [-1, 1]) box(white, 0.32, 0.15, 0.02, xd + 0.04, y + 0.27, z * (hw + 0.09)); }
+  if (kind === 'hoop') { const c = new THREE.CatmullRomCurve3([[0.16, -0.04, -hw], [0.05, 0.17, -hw * 0.98], [0, 0.25, -hw * 0.8], [0, 0.27, 0], [0, 0.25, hw * 0.8], [0.05, 0.17, hw * 0.98], [0.16, -0.04, hw]].map(p => new THREE.Vector3(...p)), false, 'catmullrom', 0.3);
+    const m = new THREE.Mesh(new THREE.TubeGeometry(c, 60, 0.055, 12), white); m.scale.set(1.5, 1, 1); m.position.set(xd + 0.02, y, 0); g.add(m); }
+  if (kind === 'roof') { let xr = 0.2; while (xr > tail + 0.3 && top(xr, 0) > peak * 0.93) xr -= 0.02; const yr = top(xr + 0.04, 0) || peak; const w = Math.min(hw, 0.52);
+    box(white, 0.3, 0.03, w * 2, xr - 0.06, yr + 0.045, 0, 0.1); for (const z of [-1, 1]) box(white, 0.24, 0.08, 0.02, xr - 0.04, yr + 0.02, z * w); }
+  return g;
+}
+// kind: 'rims' | 'vinyl' | 'wing'. Everything else on the car is drawn see-through but still hides what is behind it.
+window.layer = (kind, name, opt) => {
+  S.ground.visible = false; const { car, cam, scene, size } = S, old = new Map(), art = VINYL[name], wing = kind === 'wing' ? buildWing(name) : null;
+  const blank = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, blending: THREE.NoBlending }); blank.onBeforeCompile = sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <dithering_fragment>', 'gl_FragColor = vec4(0.0);'); };
+  const world = (m, code, extra) => { m.onBeforeCompile = sh => { Object.assign(sh.uniforms, extra || {});
+    sh.vertexShader = 'varying vec3 vWP; varying vec3 vWN;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n vWP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWN = normalize(mat3(modelMatrix) * objectNormal);');
+    sh.fragmentShader = 'varying vec3 vWP; varying vec3 vWN; uniform sampler2D uArt; uniform vec4 uW[2]; uniform vec2 uRim;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n float A = 0.0;' + code).replace('#include <dithering_fragment>', 'gl_FragColor = vec4(gl_FragColor.rgb * A, A);'); }; m.customProgramCacheKey = () => kind + name + code; return m; };
+  let tex = null;
+  if (art) { const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 320; (art.side || art.top)(cv.getContext('2d')); tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8; }
+  const pm = new RegExp(q.get('pm') || '$^');
+  const f = n => n.toFixed(4);
+  const make = m => {
+    if (kind === 'rims') return world(new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.55, roughness: 0.32, side: THREE.DoubleSide }), `
+      for (int i = 0; i < 2; i++) { float d = distance(vWP.xy, uW[i].xy), in1 = uW[i].z - vWP.z;
+        if (d < uW[i].w && in1 < uRim.x && vWP.z > 0.0) { A = 1.0 - smoothstep(uW[i].w - 0.008, uW[i].w, d); diffuseColor.rgb *= mix(1.0, 0.25, smoothstep(uRim.x * 0.45, uRim.x, in1)); } }`,
+      { uW: { value: opt.wheels.map(w => new THREE.Vector4(...w)) }, uRim: { value: new THREE.Vector2(opt.depth || 0.12, 0) } });
+    if (kind === 'vinyl' && pm.test(m.name)) { const useHue = S.srcHue != null && m.map && opt.hueMask;
+      return world(new THREE.MeshStandardMaterial({ color: 0xffffff, map: useHue ? m.map : null, metalness: 0.1, roughness: 0.4, side: THREE.DoubleSide }), `
+        float k = 1.0; ${useHue ? `{ vec3 c = diffuseColor.rgb; float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b)), d = mx - mn, h = 0.0;
+          if (d > 1e-4) { if (mx == c.r) h = mod((c.g - c.b) / d, 6.0); else if (mx == c.g) h = (c.b - c.r) / d + 2.0; else h = (c.r - c.g) / d + 4.0; h /= 6.0; }
+          float dh = abs(h - ${f(S.srcHue / 360)}); dh = min(dh, 1.0 - dh); k = (1.0 - smoothstep(0.05, 0.1, dh)) * smoothstep(${f(S.sat0 - 0.1)}, ${f(S.sat0 + 0.1)}, mx > 0.0 ? d / mx : 0.0); }` : ''}
+        vec3 N = normalize(vWN) * (gl_FrontFacing ? 1.0 : -1.0); float u = (vWP.x - ${f(size.min.x)}) / ${f(size.max.x - size.min.x)};
+        vec4 t = texture2D(uArt, ${art.side ? `vec2(u, vWP.y / ${f(size.max.y)})` : `vec2(u, 0.5 + 0.5 * vWP.z / ${f(size.max.z)})`});
+        A = t.a * k * ${art.all ? '1.0' : art.side ? 'smoothstep(0.35, 0.55, N.z)' : 'smoothstep(0.35, 0.55, abs(N.y))'}; diffuseColor.rgb = t.rgb / max(t.a, 0.001) * (t.a > 0.0 ? t.a : 0.0);`, { uArt: { value: tex } }); }
+    return blank; };
+  car.traverse(o => { if (!o.isMesh) return; old.set(o, o.material); o.material = Array.isArray(o.material) ? o.material.map(make) : make(o.material); });
+  if (wing) scene.add(wing);
+  renderer.shadowMap.enabled = false; renderer.setClearColor(0, 0); renderer.render(scene, cam);
+  const out = document.createElement('canvas'); out.width = S.OW; out.height = S.OH + 60; S.crop(out, 60);
+  if (wing) scene.remove(wing); old.forEach((m, o) => { o.material = m; });
+  if (kind === 'rims') {
+    // Keep the real wheel's own light and dark (spokes, gaps, brakes) inside that mask: grey it and stretch it to full range.
+    renderer.render(scene, cam); const c2 = document.createElement('canvas'); c2.width = out.width; c2.height = out.height; S.crop(c2, 60);
+    const x = c2.getContext('2d'); x.globalCompositeOperation = 'destination-in'; x.drawImage(out, 0, 0);
+    const im = x.getImageData(0, 0, c2.width, c2.height), d = im.data, ls = []; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 200) ls.push(0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2]);
+    ls.sort((a, b) => a - b); const lo = ls[ls.length * 0.08 | 0], hi = Math.max(lo + 12, ls[ls.length * 0.9 | 0]);
+    for (let i = 0; i < d.length; i += 4) { const t = Math.min(1, Math.max(0, (0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2] - lo) / (hi - lo))); d[i] = d[i + 1] = d[i + 2] = 22 + 233 * Math.pow(t, 0.8); }
+    x.putImageData(im, 0, 0); return c2.toDataURL('image/webp', 0.85);
+  }
+  return out.toDataURL('image/webp', 0.82);
 };
 window.ready = true;
 </script></body></html>

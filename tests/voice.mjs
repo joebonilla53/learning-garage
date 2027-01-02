@@ -102,6 +102,11 @@ async function sit(page, sid, ability) {
   check('early learning: at least 99% of question lines are recorded (VOI-01)', c.miss.length / c.n < 0.01, c.miss.length + ' of ' + c.n + ' missing: ' + c.miss.slice(0, 4).join(' / '));
   const fixed = await page.evaluate(() => ['Hi! What do you want to play?', "Let's go!", 'You made it! Great job!', 'Job done!', 'Level up!', 'Who is learning today?', 'Pick a buddy voice!', 'Welcome to the Tune Shop! What will you pick?'].filter(x => !LGVoice.has(x)));
   check('early learning: everyday lines are recorded (VOI-01)', !fixed.length, fixed.join(' / '));
+  const cars = await page.evaluate(() => { const out = ['Win the cars before this one first!'], say = l => out.push(l);
+    Object.values(LGCars.PRESETS).forEach(x => { say('Vroom! ' + x[1] + '!'); say('Good as new! ' + x[1] + '!'); });
+    for (let n = 1; n <= Math.max(...LGModel.CAR_PRICES.map(c => c[1])); n++) say(n + (n === 1 ? ' more star' : ' more stars') + ' to win this car!');
+    return out.filter(x => !LGVoice.has(x)); });
+  check('every car in the Tune Shop is spoken in the recorded voice (VOI-01)', !cars.length, cars.slice(0, 4).join(' / '));
   await page.mouse.click(5, 300); clips.length = 0;
   await page.evaluate(() => LGAudio.speak('Great job! You did it!')); await settle(page, 2500);
   check('speaking plays the clips in order (VOI-01)', new Set(clips).size >= 2, clips.join());

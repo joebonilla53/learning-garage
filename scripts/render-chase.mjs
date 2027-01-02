@@ -1,4 +1,4 @@
-// Renders the chase-camera sprite strips for the Race game (js/race.js): each car from behind, turned to five
+// Renders the chase-camera sprite strips for the Race game (js/racer.js): each car from behind, turned to five
 // angles, one WebP strip per car per paint colour in img/race/. Same models, paint rules and credits as
 // scripts/render-cars.mjs (Joe's Sketchfab cars, CC BY 4.0, img/cars/credits.html).
 // Usage: node scripts/render-chase.mjs <folder with the unzipped models> [car id regex]

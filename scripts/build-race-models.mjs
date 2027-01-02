@@ -27,10 +27,14 @@ const CARS = {
   charger: 'charger70_szymonpasterczyk', eclipse: 'eclipse_azura_mk2design', evo: 'evo9_justgame', ae86: 'ae86_lexyc16',
   // Dec 2026 roster (models zipped in the project files, jdm-cars/models/; each zip has its license.txt)
   r35: 'r35_vecarz', c7: 'c7_bexxie', c8: 'c8_hari31', model3: 'model3_ameer', nsx: 'nsxr_badkarma', sti: 'sti_galaxy',
-  cyber: 'cybertruck_lexyc16', civic: 'civicfd2_claries', s15: 's15_sidewalknz', huracan: 'huracan_sdc', willys: 'willys_ranger08'
+  cyber: 'cybertruck_lexyc16', civic: 'civicfd2_claries', s15: 's15_sidewalknz', huracan: 'huracan_sdc', willys: 'willys_ranger08',
+  // Jan 2027 roster (same place)
+  miata: 'miata_lexyc16', integra: 'integra_myedsu', e30: 'e30_martintrafas', camaro: 'camaro85_tony', evo6: 'evo6_vecarz', malibu: 'malibu65_jokop', phoenix: 'phoenix71_zhabotinsky',
+  c4: 'c4_ricy', mustang: 'mustang65_lagrange', modelt: 'modelt_libau', gullwing: 'gullwing_lexyc16', p930: 'p930_lionsharp', police: 'police_wolinski', sheriff: 'police80_zhabotinsky',
+  roadster: 'roadster_metarex', gt40: 'gt40_vecarz', countach: 'countach_sinnik', f40: 'f40_blacksnow', revuelto: 'revuelto_alieeen', p918: 'p918_niccheung', laferrari: 'laferrari_vecarz'
 };
 // Very detailed meshes (over 1.5 MB after compression) are simplified a little (0.05% error) so a race still loads fast.
-const SIMPLIFY = new Set(['r35', 'c7', 'c8', 'model3', 'willys']);
+const SIMPLIFY = new Set(['r35', 'c7', 'c8', 'model3', 'willys', 'malibu', 'p930', 'police', 'roadster', 'gt40', 'f40', 'p918', 'laferrari']);
 const bin = process.env.GLTF_TRANSFORM || 'gltf-transform';
 const out = join(root, 'img', 'race3d'); mkdirSync(out, { recursive: true });
 

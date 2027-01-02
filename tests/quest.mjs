@@ -62,8 +62,9 @@ await page.evaluate(() => document.querySelector('.screen.active [data-go="home"
 check('RACE-01 home has a Quest Race button', await page.isVisible('#questBtn'));
 check('RACE-01 Quest Race button is on the first phone screen, above the menu', await page.evaluate(() => document.getElementById('questBtn').getBoundingClientRect().bottom <= document.getElementById('kidnav').getBoundingClientRect().top));
 await page.click('#questBtn');
+// Each won car is listed once: the tuned Skyline is the won blue Skyline, so it takes that car's place.
 check('RACE-02 pick screen lists the cars the child owns (tuned ride first)', await page.evaluate(() => {
-  const b = [...document.querySelectorAll('#rCars .rcar')]; return b.length === 3 && b[0].textContent.includes('My Skyline') && b.some(x => x.textContent.includes('orange Supra')); }));
+  const b = [...document.querySelectorAll('#rCars .rcar')]; return b.length === 2 && b[0].textContent.includes('My Skyline') && b.some(x => x.textContent.includes('orange Supra')); }));
 check('RACE-02 locked prize cars are not offered', await page.evaluate(() => !document.querySelector('#rCars').textContent.includes('RX-7')));
 check('RACE-03 every car has a chase picture for every paint', await page.evaluate(async () => {
   const specs = Object.values(LGCars.PRESETS).map(p => p[0]).concat(Object.keys(LGCars.PAINT).map(paint => ({ shape: 'coupe', paint })));

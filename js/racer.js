@@ -191,7 +191,7 @@
 
   function spriteFor(spec) {
     const s = Object.assign({}, C.STARTER, spec || {}), ph = C.PHOTO[s.shape] && C.PHOTO[s.shape].race !== false ? C.PHOTO[s.shape] : C.PHOTO.coupe; // race: false = no chase sprites yet
-    return 'img/race/' + ph.file + '-' + (ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : 'stock') + '.webp';
+    return 'img/race/' + ph.file + '-' + (ph.stock ? 'stock' : s.paint === 'army' ? 'lime' : C.PAINT[s.paint] ? s.paint : 'orange') + '.webp';
   }
   function loadImg(src) {
     if (imgs[src]) return imgs[src];
@@ -201,26 +201,28 @@
     return imgs[src];
   }
 
+  const carKey = spec => [spec.shape, spec.paint, spec.look || '', spec.neon || 'none'].join();
   // Cars the child owns: their own tuned ride first, then every street prize car they have won.
   function ownedCars(state) {
     const list = [], seen = new Set(), ride = Object.assign({}, C.STARTER, state.ride || {});
     if (!C.PHOTO[ride.shape]) ride.shape = 'coupe';
-    list.push({ id: 'ride', spec: ride, name: 'My ' + ((C.PHOTO[ride.shape] || {}).name || 'car'), mine: true }); seen.add(spriteFor(ride));
+    list.push({ id: 'ride', spec: ride, name: 'My ' + ((C.PHOTO[ride.shape] || {}).name || 'car'), mine: true }); seen.add(carKey(ride));
+    const driving = M.rideKey(state);
     const street = (M.THEMES.street || {}).collect || [];
     street.forEach((c, i) => {
       const key = c[0].slice(4), won = i === 0 || (state.garage || []).includes('street:' + c[0]);
       const p = C.PRESETS[key]; if (!won || !p) return;
-      const src = spriteFor(p[0]); if (seen.has(src)) return; seen.add(src);
-      list.push({ id: key, spec: p[0], name: p[1] });
+      const tuned = (state.tunes || {})[key], spec = tuned || p[0], id = carKey(spec); if (key === driving || seen.has(id)) return; seen.add(id);
+      list.push({ id: key, spec, name: tuned ? 'My ' + C.PHOTO[spec.shape].name : p[1] });
     });
     return list;
   }
   // Rivals: two cars the child does not drive in this race, prize cars they have not won yet first (something to chase).
   function rivalsFor(state, mine) {
-    const street = (M.THEMES.street || {}).collect || [], out = [], used = new Set([spriteFor(mine)]);
+    const street = (M.THEMES.street || {}).collect || [], out = [], used = new Set([carKey(mine)]);
     const order = street.map((c, i) => ({ key: c[0].slice(4), won: i === 0 || (state.garage || []).includes('street:' + c[0]), name: c[1] }))
       .sort((a, b) => (a.won - b.won));
-    for (const o of order) { const p = C.PRESETS[o.key]; if (!p) continue; const src = spriteFor(p[0]); if (used.has(src)) continue; used.add(src); out.push({ spec: p[0], name: o.name, src }); if (out.length === 2) break; }
+    for (const o of order) { const p = C.PRESETS[o.key]; if (!p) continue; const src = spriteFor(p[0]), id = carKey(p[0]); if (used.has(id)) continue; used.add(id); out.push({ spec: p[0], name: o.name, src }); if (out.length === 2) break; }
     return out;
   }
   // Quests offered: up to three ready skills, the ones the child is working on first.
@@ -323,7 +325,7 @@
       el.go.classList.add('loading'); el.go.querySelector('.lbl') && (el.go.querySelector('.lbl').textContent = 'Loading cars…');
       try {
         r3mod = r3mod || await import(new URL('race3d.js', ME).href);
-        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: ph.paints ? (C.PAINT[s.paint] ? s.paint : 'orange') : null, look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; };
+        const id = spec => { const s = Object.assign({}, C.STARTER, spec), ph = C.PHOTO[s.shape] || C.PHOTO.coupe; return { id: ph.file, paint: C.PAINT[s.paint] ? s.paint : ph.stock || 'orange', look: ph.looks && ph.looks[s.look] ? s.look : null, neon: (C.NEON[s.neon] || [null])[0] }; };
         r3 = await r3mod.create({ canvas: $('#rGL'), world, W: WORLDS[world], segs, SEG, S: buildSprites.cache[world], L: buildLayers.cache[world],
           cars: [id(car.spec), ...rivals.map(r => Object.assign(id(r.spec), { neon: null }))], base: new URL('../', ME).href,
           playerZ: () => PLAYER_Z, lanes: LANES, startZ: (Math.floor(PLAYER_Z / SEG) + 5) * SEG });

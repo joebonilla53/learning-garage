@@ -347,7 +347,7 @@
       stars: stars, step: step, plan: plan, planPending: !!planPending, earned: earned, upcoming: upcoming,
       waiting: earned.filter(function (e) { return !e.given; }), badge: level ? M.badgeFor(level * step) : null,
       cash: M.cash(p), spent: p.spent | 0, parts: (p.owned || []).length, garage: garage,
-      themePrizeEvery: M.STARS_PER_PRIZE, nextThemePrize: M.STARS_PER_PRIZE - (stars % M.STARS_PER_PRIZE),
+      themePrizeEvery: M.nextPrize(p).cost, nextThemePrize: M.nextPrize(p).left,
       defaults: M.DEFAULT_REWARDS, tierSteps: [200, 300, 500, 750, 1000]
     };
   }
