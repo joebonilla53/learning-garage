@@ -397,6 +397,21 @@
   }
   function paint(dt) { game.r3.render(game, dt); if ((mapT -= dt) <= 0) { mapT = 0.1; drawMap(); } }
 
+  // Everything this file can say, for the recorded voice (scripts/voice/collect.mjs). tests/cruise.mjs fails when a spoken line is missing here.
+  function lines() {
+    const out = ['Welcome to Cruise Town!', 'The town could not open. Let us race!', 'Park on it!', 'Yes! One more.', 'Try another spot!', 'Sandwiches are ready! Thank you, driver.', 'That is just right. The bottles are in your car!',
+      'The sign is up! Look, the garage is opening. Let us eat together!', 'That is exactly enough.', 'Park on the mat again!', 'Now count them: 1, 2.', 'The box holds ten bottles. How many more fill it? Drive over them, then park on the green mat.',
+      'Get enough bottles for both, then park on the green mat.', 'Drive into the letters in order.', 'You spelled it! Now go down the driveway.', 'You kept trying! Which letter comes next?', 'Train coming! Stop, look and listen.',
+      'The Desert Strip! Hit the ramps and knock down the cones.', 'You found every gold lug nut in town!', 'You found a gold lug nut!', ...Object.values(INTRO)];
+    Object.values(PLACES).forEach(p => out.push(p.name + '. Follow the arrows!'));
+    for (let n = 0; n <= 20; n++) { out.push(n + '!', String(n), 'It has ' + n + '.', 'You have ' + n + '. We need ' + n + '. Get ' + n + ' more.', 'That is ' + n + '. That is ' + n + ' too many. I put ' + n + ' back.', 'Please get ' + n + (n === 1 ? ' blue bottle.' : ' blue bottles.')); }
+    M.allItems(LG_SKILL['numbers.add']).forEach(i => { const [a, b] = i.split('+'); out.push('The red car needs ' + a + ' and the blue car needs ' + b + '.'); });
+    M.allItems(LG_SKILL['words.spell']).forEach(w => out.push('Spell ' + w + ' for the barbecue sign!', w + '!', 'Say it slowly: ' + w + '.', 'What sound does ' + w + ' start with?', 'What sound does ' + w + ' end with?', 'What sound is in the middle of ' + w + '?', w.split('').join(', ') + '.'));
+    for (let i = 0; i < 26; i++) { const c = String.fromCharCode(65 + i); out.push(c + '!', 'That is ' + c + '.', 'That is ' + c.toLowerCase() + '.'); }
+    ['letters.names', 'letters.lowercase', 'letters.sounds', 'numbers.numerals', 'words.sight'].forEach(s => M.allItems(LG_SKILL[s]).forEach(i => out.push('That is ' + i + '.')));
+    return out;
+  }
+
   const layout = { ROADS, PLACES, SOLID, RAMPS, CONES, NUTS, RAIL_Z, AREAS };
   // Test hooks: a driver that follows the arrows (or any points) with the same controls and physics as the child.
   const debug = {
@@ -415,5 +430,5 @@
     },
     route, place(x, z, h) { Object.assign(game, { x, z, h, v: 0, y: 0, snap: true }); }, paint: () => game && paint(1 / 30)
   };
-  window.LGCruise = { start, stop, layout, debug };
+  window.LGCruise = { start, stop, layout, lines, debug };
 })();

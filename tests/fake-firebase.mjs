@@ -125,7 +125,11 @@ export async function signInWithPopup(auth, provider) {
 }
 export async function signInWithRedirect() { throw err('auth/operation-not-supported-in-this-environment'); }
 export async function getRedirectResult() { return null; }
-export async function reauthenticateWithPopup(user) { return { user }; }
+export async function reauthenticateWithPopup(user) {
+  const u = window.__fakeGoogleUser; // the real SDK refuses a different account
+  if (u && u.uid !== user.uid) throw Object.assign(new Error('auth/user-mismatch'), { code: 'auth/user-mismatch' });
+  return { user };
+}
 export function onAuthStateChanged(auth, fn) { g.listeners.push(fn); setTimeout(() => fn(authObj.currentUser), 0); return () => { g.listeners = g.listeners.filter(x => x !== fn); }; }
 export async function signOut() { const s = load(); s.uid = null; s.calls.push({ op: 'signOut', path: '' }); save(s); notify(); }
 export async function deleteUser(user) { const s = load(); delete s.users[user.uid]; s.uid = null; s.calls.push({ op: 'deleteUser', path: '' }); save(s); notify(); }

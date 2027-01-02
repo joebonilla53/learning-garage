@@ -37,6 +37,7 @@ p { margin: 0 0 .75rem; }
   body.menu-open .topnav { display: flex; }
   .topnav a { width: 100%; }
 }
+@media (min-width: 761px) and (max-width: 1000px) { .topnav a { padding: .6rem .5rem; font-size: .95rem; } .brand em { display: none; } }
 .banner { background: var(--warn-soft); color: #5b3a00; padding: .6rem 1rem; font-size: .95rem; text-align: center; }
 .banner a { color: #5b3a00; font-weight: 600; }
 main { flex: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 1rem; outline: none; }
@@ -267,3 +268,12 @@ form[data-sub] section.gone { display: none !important; }
 .subj { border-top: 1px solid #e3e7ee; padding: .5rem 0; }
 .subj summary { cursor: pointer; min-height: 32px; }
 .subj .subst { margin-left: .5rem; }
+
+.avatar.letter { font-size: 1.35rem; font-weight: 700; background: #0f4c5c; color: #fff; }
+.trust { margin: .4rem 0 .6rem; }
+.trust ol { padding-left: 1.2rem; }
+.subj summary .badge { margin-left: .4rem; }
+main:focus-visible { outline: none; }
+main > .kids, main > .card { margin-bottom: 1rem; }
+/* Phones: tighter spacing, so long reports need less scrolling. */
+@media (max-width: 600px) { .card { padding: .9rem; } .stack > * + * { margin-top: .75rem; } .grid { gap: .75rem; } main > .kids, main > .card { margin-bottom: .75rem; } }

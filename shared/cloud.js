@@ -200,6 +200,20 @@
       throw wrap(e);
     }
   }
+  // The parent proves who they are with Google (or Apple) again: shared/gate.js, forgotten PIN. owner: the account that
+  // set the PIN, when known. A learner's own sign-in is refused.
+  async function confirmParent(owner) {
+    var s = await load(), u = s.auth.currentUser;
+    if (u) {
+      try {
+        if (usedApple(u)) { if (isNative()) await s.Au.reauthenticateWithCredential(u, (await nativeAppleCredential(s)).cred); else await s.Au.reauthenticateWithPopup(u, appleProvider(s)); }
+        else if (isNative()) await s.Au.reauthenticateWithCredential(u, await nativeGoogleCredential(s));
+        else await s.Au.reauthenticateWithPopup(u, provider(s));
+      } catch (e) { throw e && e.code === 'auth/user-mismatch' ? CloudError('Use the account that is signed in on this device.', 403, 'mismatch') : wrap(e); }
+    } else if (!await signInWithGoogle()) throw CloudError('Finish signing in, then try again.', 401, 'redirect');
+    var now = session(), wrong = owner && now.user.id !== owner ? 'Use the parent account that set this PIN.' : await myStudentLink() ? 'That is a learner\'s account. Use a parent\'s.' : '';
+    if (wrong) { if (!u) await signOut(); throw CloudError(wrong, 403, 'not_parent'); }
+  }
   async function signOut() {
     try { if (sdk) { var s = await load(); await s.Au.signOut(s.auth); } } catch (e) { /* signing out locally is what matters */ }
     if (isNative() && nativeInit) { try { await cap().nativePromise('SocialLogin', 'logout', { provider: 'google' }); } catch (e) { /* the phone keeps its own Google account either way */ } }
@@ -637,7 +651,7 @@
   window.LGCloud = {
     provider: 'firebase', sdkVersion: SDK_VERSION,
     enabled: enabled, ready: ready, session: session, currentUser: currentUser, onChange: onChange, isDeveloper: isDeveloper, showDevLinks: showDevLinks,
-    signInWithGoogle: signInWithGoogle, signInWithApple: signInWithApple, appleAvailable: appleAvailable, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
+    confirmParent: confirmParent, signInWithGoogle: signInWithGoogle, signInWithApple: signInWithApple, appleAvailable: appleAvailable, signOut: signOut, getAccountPrefs: getAccountPrefs, saveAccountPrefs: saveAccountPrefs,
     getFamily: getFamily, inviteParent: inviteParent, removeParent: removeParent, leaveFamily: leaveFamily,
     listChildren: listChildren, getChild: getChild, saveChild: saveChild, deleteChild: deleteChild, resetChildProgress: resetChildProgress,
     getSkillProgress: getSkillProgress, getDailyActivity: getDailyActivity, deleteMyAccount: deleteMyAccount,

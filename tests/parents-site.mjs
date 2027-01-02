@@ -1,5 +1,6 @@
 // Parent website checks (parents/). Called from tests/parents.mjs with a shared browser, server and fake Firebase.
 // Covers the REQ ids PS-03..PS-14 in docs/PARENT-SITE-PLAN.md and the UI QA/QC gate (axe, touch targets, text size, page length).
+import { passGate, TEST_PIN } from './pin.mjs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -66,10 +67,10 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     const links = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.textContent.trim()));
     const opened = await page.isVisible('#topnav') && (await page.getAttribute('#menuBtn', 'aria-expanded')) === 'true';
     await uiGate(page, 'menu-390');
-    await page.click('#topnav a[data-nav="privacy"]'); await settle(page);
-    check('site: phone menu opens, lists Home, Kids\' app and Privacy, and closes after a tap (NAV-01)',
-      folded && opened && ['Home', "Kids' app", 'Privacy'].every(l => links.includes(l)) && !(await page.isVisible('#topnav'))
-      && (await page.getAttribute('#topnav a[data-nav="privacy"]', 'aria-current')) === 'page');
+    await page.click('#topnav a[data-nav="home"]'); await settle(page);
+    check('site: phone menu opens, lists Home, Early learning, School and Adult study, and closes after a tap (NAV-01)',
+      folded && opened && ['Home', 'Early learning', 'School', 'Adult study'].every(l => links.includes(l)) && !(await page.isVisible('#topnav'))
+      && (await page.getAttribute('#topnav a[data-nav="home"]', 'aria-current')) === 'page');
     check('site: no script errors (welcome)', page.errors.length === 0, page.errors.join(' | '));
     await ctx.close();
   }
@@ -84,9 +85,9 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     await page.waitForSelector('.kid');
     const kids = await page.$$('.kid');
     const navs = await page.$$eval('#topnav a:not([hidden])', as => as.map(a => a.dataset.nav));
-    if (vp.tag === '1440') check('site: desktop menu is always visible with Home, Kids\' app, Privacy and Account (NAV-01)',
+    if (vp.tag === '1440') check('site: desktop menu is always visible (NAV-01)',
       await page.isVisible('#topnav') && !(await page.isVisible('#menuBtn'))
-      && ['home', 'kids', 'privacy', 'account'].every(n => navs.includes(n))
+      && ['home', 'kids', 'school', 'account'].every(n => navs.includes(n))
       && (await page.getAttribute('#topnav a[data-nav="home"]', 'href')) === '#/family');
     if (vp.tag === '390') check('site: demo family shows two children with weekly numbers (PS-04)', kids.length === 2 && (await text(page, '.kid')).includes('min this week'));
     await uiGate(page, 'family-' + vp.tag); await shot(page, 'family-' + vp.tag);
@@ -223,13 +224,11 @@ export default async function ({ browser, base, check, root, useFakeFirebase, fa
     });
     await page.reload();
     await page.click('#useDevice');
-    await page.fill('#gate', '999'); await page.click('.modal .btn.primary');
-    const blocked = await page.isVisible('.modal .error');
-    const q = await text(page, '.modal p');
-    const [a, b] = q.match(/(\d+) \+ (\d+)/).slice(1).map(Number);
-    await page.fill('#gate', String(a + b)); await page.click('.modal .btn.primary');
+    await page.waitForSelector('#lggate'); await page.keyboard.press('Escape');
+    const blocked = !(await page.isVisible('.kid'));
+    await page.click('#useDevice'); await passGate(page);
     await page.waitForSelector('.kid');
-    check('site: this-device mode is behind a grown-up check (PS-12)', blocked);
+    check('site: this-device mode is behind the parent PIN (PS-12)', blocked);
     const fam = await text(page, 'main');
     check('site: this-device mode shows the child from the kids\' app (PS-12)', fam.includes('Kiddo') && fam.includes('days played'));
     await page.click('.kid'); await page.waitForSelector('.kpis');

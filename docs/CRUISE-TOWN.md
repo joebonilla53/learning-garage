@@ -52,6 +52,7 @@ The day moves with the story: day, golden hour at the barbecue, night for the ra
 | CRUISE-07 | Lug nuts are reachable and kept; ramps and cones work; no stars paid |
 | CRUISE-08 | The train is safe; slow devices draw less |
 | CRUISE-09 | Home stops it; progress merges between devices; no button without WebGL |
+| CRUISE-10 | Every line said in the town has a recording in the app's own voice (`LGCruise.lines()` lists them for `scripts/voice/`) |
 
 Not covered by tests: frame rate on a real phone or Fire tablet, and whether a child enjoys it.
 

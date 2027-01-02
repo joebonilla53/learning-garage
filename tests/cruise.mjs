@@ -126,7 +126,10 @@ check('CRUISE-09 progress survives a merge between devices', await ev(() => { co
 // A slow tablet: the picture gets lighter by itself instead of stuttering.
 await ev(() => document.querySelector('[data-go="quest"]').click()); await page.click('#rCruise'); await page.waitForFunction(() => LGCruise.debug.game(), null, { timeout: 60000 });
 check('CRUISE-08 slow frames lower the drawing load step by step, fast ones do not', await ev(() => { const r = LGCruise.debug.game().r3, run = ms => { for (let i = 0; i < 45; i++) r.pace(ms); return r.level(); }; const a = [run(16), run(60), run(60), run(60), run(60)]; LGCruise.debug.paint(); return a.join() === '0,1,2,3,3'; }));
-const p2 = await browser.newPage(); await p2.addInitScript(() => { window.LG_RACE_2D = true; }); await p2.goto(base); await p2.evaluate(() => document.getElementById('questBtn').click());
+// The recorded voice: nothing said in the town may fall back to the device's robotic one (docs/VOICE.md).
+const voice = await ev(() => ({ miss: [...new Set([...said, ...LGCruise.lines()])].filter(l => !LGVoice.has(l)), n: said.length }));
+check('CRUISE-10 every line said in the town has a recording', voice.n > 10 && !voice.miss.length, voice.miss.length + ' missing: ' + voice.miss.slice(0, 6).join(' / '));
+const p2 = await browser.newPage(); await p2.addInitScript(() => { window.LG_RACE_2D = true; }); await p2.goto(base + 'index.html'); await p2.evaluate(() => document.getElementById('questBtn').click());
 check('CRUISE-09 a device without 3D does not show the button', !(await p2.isVisible('#rCruise')));
 check('CRUISE: no errors', errors.length === 0, errors.slice(0, 3).join(' | '));
 

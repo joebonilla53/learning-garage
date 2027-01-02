@@ -276,15 +276,15 @@
     return '<div class="row tier"><input class="rwAt" type="number" min="100" step="100" value="' + esc(at) + '" aria-label="Stars"> <span class="muted small">stars</span><input class="rwPrize" maxlength="40" value="' + esc(pr) + '" aria-label="Prize"><button class="pbtn ghost danger" data-act="rwDel">✕</button></div>';
   }
 
-  // ---------- Voice (docs/TROPHY-ROOM.md VOICE-01..04): best device voice, buddy voice, recorded grown-up cheers ----------
+  // ---------- Voice (docs/TROPHY-ROOM.md VOICE-01..04, docs/VOICE.md): recorded voice, buddy voice, recorded grown-up cheers ----------
   function voiceCard(p) {
     const A = window.LGAudio; if (!A || !A.voices) return '';
-    const list = A.voices(), picked = A.pickedName(), using = A.voice();
+    const list = A.voices(), picked = A.pickedName();
     const tag = v => v.quality === 3 ? ' ✨ natural' : v.quality === 2 ? ' · good' : '';
     const ch = A.CHARACTERS.find(c => c.id === (p.settings.voice || 'coach')) || A.CHARACTERS[0];
-    let h = '<div class="card2" id="voiceCard"><details' + (sessionStorage.getItem('lgVoiceOpen') ? ' open' : '') + '><summary><h3 style="display:inline">Voice</h3> <span class="small muted">' + ch.icon + ' ' + esc(ch.name) + ' · ' + esc(using || 'device voice') + '</span></summary>';
-    h += '<p class="small">The app speaks with this device\'s own voices. The ones marked ✨ natural sound most like a real person (Edge, newer Android and Chromebooks have them; on iPad add an "Enhanced" or "Premium" voice in Settings › Accessibility › Spoken Content). Natural voices on Edge and Android need the internet.</p>';
-    h += '<label class="fld">Voice on this device<select id="voicePick"><option value="">Best available (now: ' + esc(using || 'none found') + ')</option>' +
+    let h = '<div class="card2" id="voiceCard"><details' + (sessionStorage.getItem('lgVoiceOpen') ? ' open' : '') + '><summary><h3 style="display:inline">Voice</h3> <span class="small muted">' + ch.icon + ' ' + esc(ch.name) + ' · ' + esc(picked || 'Learning Garage voice') + '</span></summary>';
+    h += '<p class="small">The app speaks with its own recorded, natural voice. You can choose one of this device\'s voices instead. A cheer you type is always read by the device.</p>';
+    h += '<label class="fld">Voice on this device<select id="voicePick"><option value="">Learning Garage voice (recommended)</option>' +
       list.slice(0, 40).map(v => '<option value="' + esc(v.name) + '"' + (v.name === picked ? ' selected' : '') + '>' + esc(v.name) + tag(v) + '</option>').join('') + '</select></label>';
     h += '<div class="fld">Buddy voice <span class="muted small">(the child can change it in the Trophy Room)</span><div class="seg">' + A.CHARACTERS.map(c => '<button data-buddyvoice="' + c.id + '" class="' + ((p.settings.voice || 'coach') === c.id ? 'on' : '') + '">' + c.icon + ' ' + esc(c.name) + '</button>').join('') + '</div></div>';
     h += '<div class="fld">Grown-up cheers <span class="muted small">(up to ' + A.MAX_CLIPS + ' clips of 5 seconds, e.g. "Way to go, buddy! I\'m so proud of you!". Played at the finish line and for new medals. Saved on this device only, never uploaded.)</span>' +
@@ -355,7 +355,7 @@
     h += kids.map(k => {
       const t = M.THEMES[k.theme] || M.THEMES.cars, last = lastPlayed(k), started = Object.values(k.skills || {}).filter(s => Object.keys(s.items || {}).length).length;
       const facts = [esc(t.label) + ' theme', k.stars + ' ⭐', started + ' skill' + (started === 1 ? '' : 's') + ' started', last ? 'last played ' + esc(last) : 'not played yet', k.created ? 'added ' + esc(k.created) : '', k.cloudId ? 'synced to the parent account' : ''].filter(Boolean);
-      let row = '<div class="card2 kidcard' + (dupIds.includes(k.id) ? ' dup' : '') + '" data-kid="' + k.id + '"><div class="sh"><span class="av">' + art(t.mascot) + '</span><div class="grow"><h3>' + esc(k.name || 'Player') +
+      let row = '<div class="card2 kidcard' + (dupIds.includes(k.id) ? ' dup' : '') + '" data-kid="' + k.id + '"><div class="sh"><span class="av">' + art(t.mascot) + '</span><div class="grow"><h3>' + esc(k.name || 'My profile') +
         (k.id === p.id ? ' <span class="badge b-ok">Playing now</span>' : '') + (dupIds.includes(k.id) ? ' <span class="badge b-mid">Same name</span>' : '') + '</h3><div class="muted small">' + facts.join(' · ') + '</div></div></div>';
       const c = confirmKid && confirmKid.id === k.id ? confirmKid.act : null;
       if (c === 'rename') {
@@ -367,7 +367,7 @@
           (k.cloudId ? (c === 'reset' ? ' Their copy on your parent account is reset too.' : ' Their copy on your parent account stays; delete it on the parent website under Manage children.') : '') + ' This can\'t be undone.</p>' +
           '<button class="pbtn danger-solid" data-kact="' + c + '-ok" data-id="' + k.id + '">' + (c === 'reset' ? 'Yes, reset' : 'Yes, remove') + '</button><button class="pbtn ghost" data-kact="cancel">Cancel</button><p class="small" id="kMsg"></p></div>';
       } else {
-        row += '<div class="row">' + (k.id === p.id ? '' : '<button class="pbtn" data-kact="play" data-id="' + k.id + '">Play as ' + esc(k.name || 'Player') + '</button>') +
+        row += '<div class="row">' + (k.id === p.id ? '' : '<button class="pbtn" data-kact="play" data-id="' + k.id + '">Switch to ' + esc(k.name || 'My profile') + '</button>') +
           '<button class="pbtn ghost" data-kact="rename" data-id="' + k.id + '">Rename</button><button class="pbtn ghost" data-kact="reset" data-id="' + k.id + '">Reset progress</button>' +
           (only ? '' : '<button class="pbtn ghost danger" data-kact="remove" data-id="' + k.id + '">Remove</button>') + '</div>';
       }

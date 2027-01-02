@@ -87,14 +87,14 @@ check('TROPHY-03 the voice cheers the new gold medal', (await said()).some(t => 
 await shot('room');
 await page.evaluate(() => { window.__said = []; LGApp.openTrophies(); });
 await wait(300);
-check('TROPHY-03 the second visit has no NEW stickers and reads the shelf instead', await page.evaluate(() => document.querySelectorAll('#trBook .stk.fresh').length) === 0 && (await said()).some(t => /You have \d+ stars/.test(t)));
+check('TROPHY-03 the second visit has no NEW stickers and reads the shelf instead', await page.evaluate(() => document.querySelectorAll('#trBook .stk.fresh').length) === 0 && (await said()).some(t => /You found \d+ sticker/.test(t)));
 
 // TROPHY-04: tapping a sticker says what it is and how many more to learn; dots show items; Play starts practice.
 await page.click('#trBook [data-stk="letters.sounds"]');
 await wait(200);
 const det = await page.evaluate(() => ({ shown: !document.querySelector('#trDetail').hidden, dots: document.querySelectorAll('#tdDots i').length, on: document.querySelectorAll('#tdDots i.on').length }));
 check('TROPHY-04 sticker detail shows one dot per item, filled for mastered', det.shown && det.dots === 26 && det.on === 4, JSON.stringify(det));
-check('TROPHY-04 the voice says how many more for bronze', (await said()).some(t => /Letter sounds\. You know 4 of 26\. Learn 5 more for bronze/.test(t)), (await said()).slice(-1)[0]);
+check('TROPHY-04 the voice says how many more for bronze', (await said()).some(t => /Letter sounds\. You know 4! Learn a few more for bronze/.test(t)), (await said()).slice(-1)[0]);
 await shot('detail');
 
 // TROPHY-05: Show my grown-up. Not linked: no send button, a hint instead. Linked: sends a proud moment in progress.
@@ -145,7 +145,7 @@ await page.click('#voiceCard summary');
 const opts = await page.$$eval('#voicePick option', o => o.map(x => x.textContent));
 check('VOICE-03 Grown-ups > Settings lists device voices with natural ones marked', opts.length >= 4 && opts.some(t => /✨ natural/.test(t)), opts.join(' | '));
 await page.selectOption('#voicePick', 'Google US English');
-check('VOICE-03 the picked voice is used', await page.evaluate(() => LGAudio.voice()) === 'Google US English' && await page.evaluate(() => localStorage.getItem('lgVoiceName')) === 'Google US English');
+check('VOICE-03 the picked voice is used', await page.evaluate(() => LGAudio.voice()) === 'Google US English' && await page.evaluate(() => localStorage.getItem('lgDeviceVoice')) === 'Google US English');
 check('VOICE-04 record-a-cheer button is there', await page.$('#recBtn') !== null);
 
 // Grown-ups can verify every objective: the Rewards tab lists each skill with its standard and mastered count.
@@ -156,7 +156,7 @@ check('TROPHY-07 grown-ups see every learning objective with proof of mastery', 
 check('PACE-03 rewards text says stars are for first tries and theme prizes every 25', /first try/.test(await page.textContent('#parentBody')) && /Every 25 stars wins a theme prize/.test(await page.textContent('#parentBody')));
 
 // PACE-01: a right answer after a miss earns praise but no star; a first-try right answer earns one.
-await page.evaluate(() => { localStorage.removeItem('lgVoiceName'); LGApp.goHome(true); LGApp.startPractice('letters.names'); });
+await page.evaluate(() => { localStorage.removeItem('lgDeviceVoice'); LGApp.goHome(true); LGApp.startPractice('letters.names'); });
 await page.waitForFunction(() => window.Q && !Q.locked && Q.options && Q.options.length >= 2);
 let s0 = await page.evaluate(() => state.stars);
 const wrongKey = await page.evaluate(() => Q.options.find(o => o.key !== Q.answer).key);

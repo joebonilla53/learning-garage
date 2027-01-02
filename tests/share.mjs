@@ -5,6 +5,7 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { passGate } from './pin.mjs';
 import { useFakeFirebase } from './fake-firebase.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -60,8 +61,8 @@ async function axe(page) {
 {
   const { ctx, page } = await newPage();
   await page.goto(base + 'parents/index.html');
-  check('parent site: Share in the main menu and the footer', !!(await page.$('#topnav a[data-share]')) && !!(await page.$('.foot a[data-share]')));
-  await page.click('#topnav a[data-share]');
+  check('parent site: Share in the footer', !!(await page.$('.foot a[data-share]')));
+  await page.click('.foot a[data-share]');
   await page.waitForSelector('.lgshare');
   const link = await page.inputValue('#lgs-link');
   check('parent site: link points at the public parent site with a share tag', link === SITE + 'parents/?ref=share-copy', link);
@@ -89,8 +90,7 @@ async function axe(page) {
   const { ctx, page } = await newPage({ native: true });
   await page.goto(base + 'parents/index.html');
   await page.click('#useDevice');
-  const [ga, gb] = (await page.textContent('.modal p')).match(/(\d+) \+ (\d+)/).slice(1).map(Number);
-  await page.fill('#gate', String(ga + gb)); await page.click('.modal .btn.primary');
+  await passGate(page);
   await page.waitForSelector('#sharecard');
   await page.click('#sharecard [data-share]');
   const shared = await page.evaluate(() => window.__shared);
