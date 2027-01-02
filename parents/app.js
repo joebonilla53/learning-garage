@@ -85,19 +85,16 @@
     modal('<h2 id="mtitle">' + esc(title) + '</h2><p>' + esc(text) + '</p><div class="row" style="justify-content:flex-end"><button class="btn ghost" data-x>Cancel</button><button class="btn danger" data-ok>' + esc(okLabel) + '</button></div>',
       function (bg, close) { $('[data-x]', bg).onclick = close; $('[data-ok]', bg).onclick = function () { close(); onOk(); }; });
   }
-  // Same kind of grown-up check the kids' app uses, so a child can't wander in on a shared tablet.
-  function grownUpGate(onPass) {
-    var a = 3 + Math.floor(Math.random() * 6), b = 4 + Math.floor(Math.random() * 6);
-    modal('<h2 id="mtitle">Grown-ups only</h2><p>To continue, answer: what is ' + a + ' + ' + b + '?</p><form><div class="field"><label for="gate">Answer</label><input id="gate" type="number" inputmode="numeric" autocomplete="off" required></div><div id="gerr"></div><div class="row" style="justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn primary">Continue</button></div></form>',
-      function (bg, close) {
-        $('[data-x]', bg).onclick = close;
-        $('form', bg).onsubmit = function (e) {
-          e.preventDefault();
-          if (+$('#gate', bg).value === a + b) { close(); onPass(); }
-          else $('#gerr', bg).innerHTML = '<p class="error">That’s not quite right. Try again.</p>';
-        };
-      });
+  // With a parent PIN set on this device, the dashboard stays closed until it is entered (shared/gate.js).
+  function lockedPage() {
+    paint('<div class="card empty" id="locked"><h1>The family dashboard is locked</h1><p>Enter the parent PIN for this device to see reports and settings.</p><button class="btn primary" id="unlock">Enter PIN</button></div>', 'Locked');
+    $('#unlock').onclick = function () { LGGate.ask(render); };
   }
+  function pinCard() {
+    var on = LGGate.hasPin();
+    return '<section class="card" id="pincard"><h2>Parent PIN on this device</h2><p class="muted small">' + (on ? 'On. This dashboard and the Grown-ups area of the kids’ app ask for it after 10 minutes, or when the kids’ home screen opens.' : 'Not set. Anyone using this device can open this dashboard. Set a PIN if a child uses it too.') + ' Each device has its own PIN.</p><button class="btn ' + (on ? 'ghost' : 'primary') + '" id="pinset">' + (on ? 'Change PIN' : 'Set a PIN') + '</button></section>';
+  }
+  ['click', 'keydown'].forEach(function (t) { document.addEventListener(t, function () { LGGate.touch(); }); });
 
   // ---------- Router ----------
   async function render() {
@@ -108,6 +105,7 @@
     var cur = (r === '' || r === 'welcome' || (store && (r === 'family' || r === 'child' || r === 'report'))) ? 'home' : r === 'add' ? 'children' : r;
     $$('.topnav a').forEach(function (a) { if (a.dataset.nav === cur) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     navState();
+    if (store && store.mode !== 'demo' && r !== 'privacy' && LGGate.hasPin() && !LGGate.unlocked()) return lockedPage();
     var open = { '': 1, welcome: 1, signin: 1, signup: 1, forgot: 1, reset: 1, privacy: 1 };
     if (!store && !open[r]) r = '';
     if (store && (r === '' || r === 'welcome' || (r === 'signin' && store.mode === 'cloud'))) r = 'family';
@@ -167,7 +165,7 @@
       '<button class="btn ghost block" id="useDevice">Use on this device</button>' +
       '<button class="btn link block" id="demo">See a demo with sample children</button></div></section>', 'Welcome');
     $('#demo').onclick = function () { setMode('demo'); go('#/family'); };
-    $('#useDevice').onclick = function () { grownUpGate(function () { setMode('device'); go('#/family'); }); };
+    $('#useDevice').onclick = function () { LGGate.ask(function () { setMode('device'); go('#/family'); }); };
   }
   function needCloud() {
     if (LGCloud.enabled()) return false;
@@ -192,7 +190,7 @@
       btn.disabled = true;
       try {
         var s = await (btn.id === 'apple' ? LGCloud.signInWithApple() : LGCloud.signInWithGoogle());
-        if (s) { if (window.LGMetrics) LGMetrics.track('signin:' + (btn.id === 'apple' ? 'apple' : 'google')); setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
+        if (s) { LGGate.unlock(); if (window.LGMetrics) LGMetrics.track('signin:' + (btn.id === 'apple' ? 'apple' : 'google')); setMode('cloud'); var kids = await store.listChildren(); go(kids.length ? '#/family' : '#/add'); }
       } catch (err) { msg.innerHTML = '<p class="error">' + esc(err.message) + '</p>'; }
       btn.disabled = false;
     };
@@ -247,27 +245,48 @@
   function schoolSummary(c) { return store.mode === 'cloud' ? LGCloud.getCourse({ child: c.id }, 'summary').catch(function () { return null; }) : Promise.resolve(null); }
   function schoolKidCard(c, sum) {
     var k = sum && sum._check;
-    return '<a class="card kid" style="--theme:#3b5bdb" href="#/child/' + encodeURIComponent(c.id) + '/overview"><div class="row"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><div class="name">' + esc(nameOf(c)) + '</div><div class="muted small">' + esc(LGP.gradeText(c)) + ' · School</div></div></div>' +
+    return '<a class="card kid" style="--theme:#3b5bdb" href="#/child/' + encodeURIComponent(c.id) + '/overview"><div class="row"><div class="avatar letter" aria-hidden="true">' + esc((nameOf(c) || '?').charAt(0).toUpperCase()) + '</div><div><div class="name">' + esc(nameOf(c)) + '</div><div class="muted small">' + esc(LGP.gradeText(c)) + ' · School</div></div></div>' +
       (k ? '<div class="small">Skills check, ' + k.subjects.length + ' of ' + k.of + ' parts done</div>' + (k.focus.length ? '<div class="small"><b>Work on first:</b> ' + esc(k.focus[0].name) + '</div>' : '') : '<div class="small"><b>Next step:</b> take the skills check to see strengths and gaps</div>') + '</a>';
   }
   var SCHOOL_TABS = [['overview', 'Overview'], ['settings', 'Settings']];
   function schoolHeader(c, tab) {
     var href = '#/child/' + encodeURIComponent(c.id) + '/';
     return crumbs([['#/family', 'Family'], tab === 'overview' ? [null, nameOf(c)] : [href + 'overview', nameOf(c)]].concat(tab === 'overview' ? [] : [[null, 'Settings']])) +
-      '<div class="childhead"><div class="avatar" aria-hidden="true">' + esc(c.avatar) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(LGP.gradeText(c)) + '</div></div><div class="row noprint headbtns"><a class="btn primary" data-openschool="' + esc(c.id) + '" href="../school/index.html">Open School</a></div></div>' +
+      '<div class="childhead"><div class="avatar letter" aria-hidden="true">' + esc((nameOf(c) || '?').charAt(0).toUpperCase()) + '</div><div><h1>' + esc(nameOf(c)) + '</h1><div class="muted small">' + esc(LGP.gradeText(c)) + '</div></div><div class="row noprint headbtns"><a class="btn primary" data-openschool="' + esc(c.id) + '" href="../school/index.html">Open School</a></div></div>' +
       '<nav class="tabs" aria-label="' + esc(nameOf(c)) + ' sections">' + SCHOOL_TABS.map(function (x) { return '<a href="' + href + x[0] + '"' + (x[0] === tab ? ' aria-current="page"' : '') + '>' + x[1] + '</a>'; }).join('') + '</nav>';
   }
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('[data-openschool]'); if (!a) return;
     try { if (a.dataset.openschool) localStorage.setItem('lgSchoolActive', JSON.stringify(a.dataset.openschool)); else localStorage.removeItem('lgSchoolActive'); } catch (er) {}
   });
-  function checkReport(k) {
+  // How far to trust a result: what the test page saw, and whether a parent confirmed it. The confirmation is saved in the
+  // child's settings, which only parents can change, so a learner cannot mark their own work.
+  function trustTag(c, key, t) {
+    var done = (c.settings.confirmed || {})[key];
+    return done ? done.how === 'unsure' ? '<span class="badge practising">Could not explain it</span>' : '<span class="badge mastered">Confirmed by a parent</span>' : t && t.flag ? '<span class="badge practising">Worth a retake</span>' : '<span class="badge new">Done alone</span>';
+  }
+  function trustHtml(c, key, t, talk) {
+    var done = (c.settings.confirmed || {})[key], why = [];
+    if (t && t.left) why.push('left the page ' + t.left + (t.left === 1 ? ' time' : ' times') + ' (' + t.away + ' seconds in all)');
+    if (t && t.fast) why.push(t.fast + (t.fast === 1 ? ' answer' : ' answers') + ' too fast to have read the question');
+    var btn = function (how, label) { return '<button type="button" class="btn ghost" data-confirm="' + esc(key) + '" data-how="' + how + '">' + label + '</button>'; };
+    return '<div class="trust"><span class="muted small">' + (done ? { watched: 'You watched', talked: 'Explained the answers to you', unsure: 'Go over the lessons, then take it again' }[done.how] + ', ' + fmtWhen(done.at) + '. ' : '') + (t ? why.length ? 'Test page: ' + why.join(', ') + '.' : 'Stayed on the test page.' : '') + '</span>' +
+      (done ? '' : '<div class="noprint">' + (talk && talk.length ? '<p class="small"><b>Talk it through.</b> Ask how ' + esc(nameOf(c)) + ' worked these out. They were all answered right.</p><ol class="small">' + talk.map(function (x) { return '<li>' + esc(x.q) + ' <span class="muted">Answer: ' + esc(x.a) + '</span></li>'; }).join('') + '</ol>' : '') +
+        '<div class="row">' + (talk && talk.length ? btn('talked', 'Explained them well') + btn('unsure', 'Could not explain') : '') + btn('watched', 'I watched this test') + '</div></div>') + '</div>';
+  }
+  function testRows(c, sum) {
+    var all = []; Object.keys(sum || {}).forEach(function (k) { (sum[k].tests || []).forEach(function (t) { all.push({ k: k, c: sum[k].title, t: t }); }); });
+    all.sort(function (a, b) { return b.t.at - a.t.at; });
+    return all.length ? '<section class="card" id="testcard"><h2>Recent tests</h2>' + all.slice(0, 5).map(function (x) {
+      return '<details class="subj"><summary><b>' + esc(x.c + ': ' + x.t.name) + '</b> <span class="subst"><b>' + x.t.score + '</b> <span class="muted small">' + x.t.right + ' of ' + x.t.n + ' right, ' + fmtWhen(x.t.at) + '</span></span> ' + trustTag(c, 'exam-' + x.k + '-' + x.t.at, x.t.trust) + '</summary>' + trustHtml(c, 'exam-' + x.k + '-' + x.t.at, x.t.trust) + '</details>'; }).join('') + '</section>' : '';
+  }
+  function checkReport(k, c) {
     if (!k) return '<section class="card" id="skillsreport"><h2>Skills check</h2><p>Not started yet. It covers English, math, science, world cultures, history and civics, and health and technology, based on the Texas standards (TEKS) for 6th to 8th grade. It takes about two hours in all, and it can be spread over several days.</p></section>';
     return '<section class="card" id="skillsreport"><h2>Skills check report</h2><p class="muted small">' + fmtWhen(k.done || k.t || k.at) + ' · compared with ' + k.grade + 'th grade' + (k.done ? '' : ' · ' + k.subjects.length + ' of ' + k.of + ' parts finished so far') + '</p>' +
       '<div class="grid two"><div><h3>Work on these first</h3>' + (k.focus.length ? '<ol>' + k.focus.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + '</li>'; }).join('') + '</ol>' : '<p>No gaps found so far.</p>') + '</div>' +
       '<div><h3>Strengths</h3>' + (k.strengths.length ? '<ul>' + k.strengths.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + '</li>'; }).join('') + '</ul>' : '<p>Nothing at grade level yet.</p>') + '</div></div>' +
       '<h3>By subject</h3>' + k.subjects.map(function (s) {
-        return '<details class="subj"><summary><b>' + esc(s.name) + '</b> <span class="subst">' + statusBadge(s.status) + ' <span class="muted small">' + s.right + ' of ' + s.n + ' right</span></span></summary><ul>' + s.strands.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + ' <span class="muted small">' + x.right + ' of ' + x.n + (x.later ? ' · taught in ' + x.later + 'th grade, so gaps are expected' : '') + (x.stds.length ? ' · missed: ' + esc(x.stds.join(', ')) : '') + '</span></li>'; }).join('') + '</ul></details>';
+        return '<details class="subj"><summary><b>' + esc(s.name) + '</b> <span class="subst">' + statusBadge(s.status) + ' <span class="muted small">' + s.right + ' of ' + s.n + ' right</span></span>' + (s.key ? ' ' + trustTag(c, s.key, s.trust) : '') + '</summary>' + (s.key ? trustHtml(c, s.key, s.trust, s.talk) : '') + '<ul>' + s.strands.map(function (x) { return '<li>' + esc(x.name) + ' ' + statusBadge(x.status) + ' <span class="muted small">' + x.right + ' of ' + x.n + (x.later ? ' · taught in ' + x.later + 'th grade, so gaps are expected' : '') + (x.stds.length ? ' · missed: ' + esc(x.stds.join(', ')) : '') + '</span></li>'; }).join('') + '</ul></details>';
       }).join('') +
       '<p class="muted small" style="margin-top:.75rem">The questions get harder after right answers, so most learners get some wrong: go by the label, not the count. Each skill has 4 or 5 questions, so treat it as a first look. This is not a STAAR score or an official grade.</p></section>';
   }
@@ -277,11 +296,11 @@
     if (g.n < 7 && !mail) return '';
     return '<section class="card noprint" id="signincard"><h2>' + esc(possessive(c)) + ' own sign-in</h2>' + (mail
       ? '<p>Signs in at School with <b>' + esc(mail) + '</b>. That sign-in opens only this school profile. It can’t see brothers, sisters or this dashboard.</p><button type="button" class="btn ghost" id="unlinkS">Remove this sign-in</button>'
-      : '<p>Optional. Add the learner’s own Google account so lessons and results follow them to any device. It opens only this school profile, never this dashboard or another child.</p><form id="linkForm"><div class="field"><label for="semail">Learner’s Google email</label><input id="semail" type="email" autocomplete="off" maxlength="120"></div><label class="check"><input type="checkbox" id="is13"> This learner is 13 or older, and I allow this sign-in.</label><button class="btn primary">Add sign-in</button></form><p class="muted small" style="margin-top:.75rem">Without it, use School on a device where you are signed in, and pick ' + esc(nameOf(c)) + ' under “Who is learning?”.</p>') + '</section>';
+      : '<p>Optional. Add the learner’s own Google account so lessons and results follow them to any device. It opens only this school profile, never this dashboard or another child.</p><form id="linkForm"><div class="field"><label for="semail">Learner’s Google email</label><input id="semail" type="email" autocomplete="off" maxlength="120"></div><label class="check"><input type="checkbox" id="is13"> This learner is 13 or older, and I allow this sign-in.</label><button class="btn primary">Add sign-in</button></form><p class="muted small" style="margin-top:.75rem">Without it, use School on a device where you are signed in, and choose ' + esc(nameOf(c)) + '’s profile.</p>') + '</section>';
   }
   async function schoolChild(c) {
     var sum = await schoolSummary(c), rows = schoolRows(sum, c.id);
-    paint(schoolHeader(c, 'overview') + '<div class="stack">' + checkReport(sum && sum._check) +
+    paint(schoolHeader(c, 'overview') + '<div class="stack">' + checkReport(sum && sum._check, c) + testRows(c, sum) +
       '<section class="card schoolcard"><h2>Lessons and tests</h2>' + (rows ? '<p class="small muted">Mastery out of 100 for each subject. 80 or more is Mastered.</p><ul>' + rows + '</ul>' : '<p>No lessons started yet.</p>') + '</section>' + signinCard(c) + '</div>', nameOf(c));
     var again = function () { go('#/child/' + encodeURIComponent(c.id) + '/overview'); };
     var f = $('#linkForm'); if (f) f.onsubmit = async function (e) {
@@ -290,6 +309,15 @@
       var b = $('button', f); b.disabled = true;
       try { var m = await LGCloud.linkStudent(c.id, $('#semail').value); toast(m + ' can now sign in at School'); again(); } catch (err) { b.disabled = false; toast(err.message); }
     };
+    $$('[data-confirm]').forEach(function (b) { b.onclick = async function () {
+      b.disabled = true;
+      try {
+        var kid = JSON.parse(JSON.stringify((await store.loadView(c.id)).child)), all = kid.settings.confirmed = kid.settings.confirmed || {};
+        all[b.dataset.confirm] = { how: b.dataset.how, at: Date.now() };
+        Object.keys(all).sort(function (x, y) { return all[y].at - all[x].at; }).slice(60).forEach(function (x) { delete all[x]; });
+        await store.saveChild(kid); toast('Saved'); render();
+      } catch (err) { b.disabled = false; toast(err.message); }
+    }; });
     var u = $('#unlinkS'); if (u) u.onclick = function () { confirmBox('Remove this sign-in?', nameOf(c) + ' will no longer be able to open this profile with ' + c.settings.student_email + '. Lessons and results stay here.', 'Remove sign-in', async function () { try { await LGCloud.unlinkStudent(c.id); toast('Sign-in removed'); again(); } catch (err) { toast(err.message); } }); };
   }
   // A learner who signs in here with their own account belongs in School, not on the parents' dashboard.
@@ -869,10 +897,12 @@
       (cloud ? '<p class="small muted" style="margin-top:1rem">' + (LGCloud.pendingCount() ? LGCloud.pendingCount() + ' update(s) waiting to sync from this device.' : 'Everything on this device is synced.') + '</p>' : '') + '</section>' +
       '<section class="card"><h2>Your data</h2><p class="muted small">Download everything stored about your family, or delete it.</p><div class="row"><button class="btn ghost" id="export">Download my data</button>' +
       (cloud ? '<button class="btn danger" id="delAcct">Delete account</button>' : '') + '</div><p class="small" style="margin-top:.75rem"><a href="#/privacy">What we store and why</a></p></section></div>' +
+      (store.mode === 'demo' ? '' : '<div style="margin-top:1rem">' + pinCard() + '</div>') +
       (cloud ? '<section class="card" id="famcard" style="margin-top:1rem"><h2>Family sharing</h2><p class="muted small">Loading…</p></section>' : '') +
       '<div style="margin-top:1rem">' + editionCard(false) + '</div>' + statsCard(), 'Account');
     wireEdition(); wireStats();
     if (cloud) familyCard();
+    var ps = $('#pinset'); if (ps) ps.onclick = function () { LGGate.change(function () { toast('PIN saved'); render(); }); };
     var so = $('#signout'); if (so) so.onclick = async function () { await LGCloud.signOut(); setMode(null); toast('Signed out'); go('#/'); };
     var lv = $('#leave'); if (lv) lv.onclick = function () { setMode(null); go('#/'); };
     $('#export').onclick = async function () {
@@ -950,7 +980,7 @@
   function privacy() {
     paint('<div class="card" style="max-width:760px;margin:0 auto"><h1>Privacy</h1>' +
       '<p>Learning Garage is a family learning app. It has no ads, no in-app purchases, no ad tracking and no third-party analytics.</p>' +
-      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li><li><b>School (3rd grade and up):</b> grade, scores, skills check answers and results, and the Google email of a learner aged 13 or older if you add their sign-in.</li></ul>' +
+      '<h2>What we store</h2><ul><li><b>Parent account:</b> you sign in with your Google account. We keep your name and email from Google so you can see who is signed in; we never see your Google password. Accounts and data are kept on Google Firebase.</li><li><b>Each child:</b> an optional first name or nickname, an emoji picture, a theme, an age group, and the learning settings you choose.</li><li><b>Progress:</b> how many answers were tried and right per skill, mastery levels, and minutes and stars per day.</li><li><b>School (3rd grade and up):</b> grade, scores, skills check answers and results, how often a learner left the page during a test and how long answers took, and the Google email of a learner aged 13 or older if you add their sign-in.</li></ul>' +
       '<h2>What we never collect</h2><ul><li>No birthdate, last name, photo, voice recording, location, contacts, device identifiers or advertising identifiers.</li><li>Children under 13 never create an account or type an email. No learner of any age can chat with anyone.</li></ul>' +
       '<h2>Anonymous usage stats</h2><p>To fix problems and see what helps children learn, the app counts how it is used: minutes of use, which screens, games and courses are opened, how many questions are answered right on the first try, the kind of device (phone, tablet or computer), and whether a visitor came from a shared link. Each copy of the app is counted by a random number it makes for itself, so we can tell how many people return; it is not tied to a name, an account, a child or the device. These counts go only to our own database, are seen only by the developer, and are never sold or used for ads. Turn them off for a device under Account → Anonymous usage stats. Browsers that send “Global Privacy Control” or “Do Not Track” are never counted.</p>' +
       '<h2>Without an account</h2><p>If you don’t create an account, your child’s progress stays in the browser on your device; only the anonymous usage counts above are sent.</p>' +

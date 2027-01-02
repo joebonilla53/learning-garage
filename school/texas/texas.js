@@ -40,8 +40,36 @@
 
   // ---------- A round: one sitting or several, one subject at a time ----------
   function newRound(grade, now) { return { id: 'c' + (now || Date.now()).toString(36), at: now || Date.now(), t: now || Date.now(), grade: grade, a: [], done: 0 }; }
+  // A part can be taken again: a 'redo' entry makes only the answers after it count. The list of answers only ever grows,
+  // because copies on two devices are merged by keeping the longer one (learn/engine.js).
+  function attempt(round, sid) { return round.a.filter(function (a) { return a.id === 'redo' && a.sid === sid; }).length; }
+  function latest(round, sid) {
+    if (!sid) return round.a;
+    var from = 0; round.a.forEach(function (a, i) { if (a.id === 'redo' && a.sid === sid) from = i + 1; });
+    return from ? round.a.slice(from) : round.a;
+  }
+  function redo(round, sid) { round.a.push({ id: 'redo', sid: sid }); round.done = 0; round.t = Date.now(); }
+  // The learner left the page while a question was open: note it, and do not use that question again in this part.
+  // secs 0: they stopped or reloaded, which swaps the question but does not count as leaving.
+  function left(round, sid, qid, secs) { round.a.push({ id: 'left', sid: sid, q: qid, s: Math.round(secs || 0) }); round.t = Date.now(); }
+  // How far to trust one part: times and seconds away, and answers given faster than the question can be read (under half
+  // the reading time at 240 words a minute). The 30% line is the one NWEA uses for MAP Growth retests.
+  function tooFast(it, secs) { return secs < Math.max(2, (it.q + ' ' + (it.passage || '') + ' ' + it.choices.join(' ')).split(/\s+/).length / 8); }
+  function flagged(t) { return t.left >= 3 || t.away >= 60 || (t.n > 0 && t.fast / t.n >= 0.3); }
+  function trust(round, sid) {
+    var gone = latest(round, sid).filter(function (a) { return a.id === 'left' && a.sid === sid && a.s > 0; }), got = answersIn(round, sid);
+    var t = { left: gone.length, away: gone.reduce(function (n, a) { return n + a.s; }, 0), n: got.length, fast: got.filter(function (a) { return a.s != null && a.r !== -1 && tooFast(byId[a.id], a.s); }).length };
+    t.flag = flagged(t); return t;
+  }
+  // Three right answers, hardest first and from different skills, for a parent to ask about aloud.
+  function talk(round, sid) {
+    var seen = {}, first = [], more = [];
+    answersIn(round, sid).filter(function (a) { return a.r === 1 && !byId[a.id].passage; }).map(function (a) { return byId[a.id]; }).sort(function (a, b) { return b.level - a.level; })
+      .forEach(function (it) { (seen[it.strand] ? more : first).push(it); seen[it.strand] = 1; });
+    return first.concat(more).slice(0, 3).map(function (it) { return { q: it.q, a: it.choices[0] }; });
+  }
   function answersIn(round, sid, strandId) {
-    return round.a.filter(function (a) { var it = byId[a.id]; return it && (!sid || strandById[it.strand].subject.id === sid) && (!strandId || it.strand === strandId); });
+    return latest(round, sid).filter(function (a) { var it = byId[a.id]; return it && (!sid || strandById[it.strand].subject.id === sid) && (!strandId || it.strand === strandId); });
   }
   function total(s) { return s.ask * s.strands.length; }
   function progress(round, s) { return { n: answersIn(round, s.id).length, of: total(s) }; }
@@ -53,14 +81,17 @@
     var mine = answersIn(round, sid, st.id), used = {}, old = {};
     mine.forEach(function (a) { used[a.id] = 1; });
     (earlier || []).forEach(function (r) { r.a.forEach(function (a) { old[a.id] = 1; }); });
+    var gone = {}; latest(round, sid).forEach(function (a) { if (a.id === 'left') gone[a.q] = 1; });
+    latest(round, sid) === round.a || round.a.forEach(function (a) { old[a.id] = 1; });
     var level = estimate(mine.length ? mine : got.slice(-4)).level;
-    return st.items.filter(function (i) { return !used[i.id]; }).sort(function (a, b) {
+    var open = st.items.filter(function (i) { return !used[i.id]; }), fresh = open.filter(function (i) { return !gone[i.id]; });
+    return (fresh.length ? fresh : open).sort(function (a, b) {
       return (Math.abs(a.level - level) + (old[a.id] ? 0.8 : 0)) - (Math.abs(b.level - level) + (old[b.id] ? 0.8 : 0));
     })[0];
   }
   // r: 1 right, 0 wrong, -1 "I don't know yet"
-  function answer(round, id, r, now) {
-    round.a.push({ id: id, r: r }); round.t = now || Date.now();
+  function answer(round, id, r, now, secs) {
+    round.a.push(secs == null ? { id: id, r: r } : { id: id, r: r, s: Math.round(secs) }); round.t = now || Date.now();
     if (subjects.every(function (s) { return answersIn(round, s.id).length >= total(s); })) round.done = round.t;
     return round;
   }
@@ -80,6 +111,7 @@
       var a = answersIn(round, s.id); if (a.length < total(s)) return null;
       var e = estimate(a);
       return { id: s.id, name: s.name, status: statusOf(e.level, g), level: Math.round(e.level * 10) / 10, n: a.length, right: a.filter(function (x) { return x.r === 1; }).length,
+        trust: trust(round, s.id), key: round.id + '-' + s.id + '-' + attempt(round, s.id), talk: talk(round, s.id),
         strands: s.strands.map(function (st) {
           var b = answersIn(round, s.id, st.id), se = estimate(b);
           return { id: st.id, name: st.name, status: statusOf(se.level, g), level: Math.round(se.level * 10) / 10, n: b.length, right: b.filter(function (x) { return x.r === 1; }).length,
@@ -120,5 +152,5 @@
   }
 
   window.LGTexas = { ID: ID, subject: subject, finish: finish, subjects: subjects, item: function (id) { return byId[id]; }, strand: function (id) { return strandById[id]; },
-    chance: chance, estimate: estimate, newRound: newRound, next: next, answer: answer, progress: progress, total: total, report: report, statusOf: statusOf, words: words, STATUS: STATUS };
+    chance: chance, estimate: estimate, newRound: newRound, next: next, answer: answer, progress: progress, total: total, report: report, redo: redo, left: left, trust: trust, flagged: flagged, tooFast: tooFast, statusOf: statusOf, words: words, STATUS: STATUS };
 })();

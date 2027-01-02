@@ -64,3 +64,7 @@ device-only profiles work, and adding a sign-in or backing up a learner's work i
 | SKC-10 | A learner's sign-in needs 13+ confirmation and the learner's yes, and ends when removed |
 | SKC-11 | A learner on the parents' site is sent to School |
 | SKC-12 | Parents see each learner's report on any device |
+
+## Protected test page
+
+Each part starts with the rules, runs on a protected page, and reports how it was taken. A parent confirms results on the family dashboard. See [ACCOUNTS-AND-TESTS.md](ACCOUNTS-AND-TESTS.md) (ACC-07 to ACC-12).

@@ -18,7 +18,7 @@ Tests live in `tests/smoke.mjs` and run with `npm test` locally and on every PR 
 | EDU-05 | Letters never show C, K and Q together | Claude | smoke 4 | Done |
 | EDU-06 | Today's Drive: one guided session (5 words, 3 counting, 3 letters) ending at a finish line | Claude | smoke 6 | Done |
 | EDU-07 | Spaced review: mastered words from earlier weeks come back about 1 in 4 rounds | Claude | code review | Done |
-| PAR-01 | Grown-up check-in behind a math gate: levels, accuracy, words to practice, last 7 days, offline activity | Claude | smoke 7 | Done |
+| PAR-01 | Grown-up check-in behind the parent PIN: levels, accuracy, words to practice, last 7 days, offline activity | Claude | smoke 7 | Done |
 | PAR-02 | Child's first name is set on the device only, never stored in the repo | Claude | smoke 1, 7 | Done |
 | SAFE-01 | No accounts, no ads, no links out, no data leaves the device (child-safety, COPPA) | Claude | code review: no network calls besides loading the app | Done |
 | SAFE-02 | No child personal details in repo docs (R14, family-edtech profile) | Claude | grep review in PR | Done; repo renamed (J3) |
